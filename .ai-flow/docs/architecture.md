@@ -1,8 +1,8 @@
-# Lean Tracker — Architecture
+# Architecture
 
-**Based on:** [PRD](PRD.md) §18.1 | **Code rules:** [CODE_QUALITY.md](CODE_QUALITY.md)
+**Based on:** [PRD](prd.md) §18.1 | **Code rules:** [code-quality.md](code-quality.md)
 
-This document says how the code is structured and which way dependencies point. Product rules (BR-, FR-, NFR-) live in the PRD, code rules in CODE_QUALITY.md.
+This document says how the code is structured and which way dependencies point. Product rules (BR-, FR-, NFR-) live in the PRD, code rules in code-quality.md.
 
 ## Principles
 
@@ -55,23 +55,21 @@ The code is organised in rings. The inner rings hold what the app *is* (business
 
 - Every business rule is unit-tested without network, database or UI framework.
 
-## Layers
+## Stack
 
-| Layer | Holds | May depend on | Must not depend on |
-| --- | --- | --- | --- |
-| `domain` | Entities, value objects, business rules, ports | standard library, `kernel` | any other layer, any framework, any other module |
-| `application` | Use cases: one user intent each, orchestrating domain objects through ports | own `domain`, `kernel` | `infrastructure`, `presentation`/`transport`, frameworks |
-| `infrastructure` | Adapters implementing ports: database, HTTP clients, plugins, generated API client | own `application` and `domain`, `kernel`, the framework it adapts | `presentation`/`transport`, other modules' internals |
-| `presentation` (mobile) | Screens, widgets, view models; renders state, sends intents to use cases | own `application` and `domain`, `kernel`, `ui/`, Flutter | `infrastructure`, database, API client, plugins |
-| `transport` (API) | HTTP handlers: validate input, call one use case, map result and errors | own `application` and `domain`, `kernel`, `net/http` | `infrastructure`, SQL |
+| Part | Technology | Role |
+| --- | --- | --- |
+| Mobile app (`apps/mobile`) | Flutter, Dart | UI and the offline-first client |
+| Mobile state and routing | Riverpod, `go_router` | Providers declared in `app/`; routing in `app/` (AD9) |
+| Device storage | Drift (SQLite) | Local database; each module owns its tables (AD12) |
+| Mobile auth client | `supabase_flutter` | Talks to Supabase Auth; used only in `infrastructure` |
+| API (`apps/api`) | Go, `net/http` | HTTP server; module `transport` implements the generated server interface |
+| API data access | pgx, SQL migrations | Postgres access from `infrastructure` repositories; migrations are forward-only |
+| Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml` |
+| Contract | OpenAPI (`apps/api/openapi.yaml`) | Wire contract; Go server stubs and the Dart client are generated from it |
+| Tooling | Makefile, Docker-run toolchain, `golangci-lint` | `make gen`, `make lint`, `make test`, local database and API |
 
-Shared building blocks outside modules:
-
-- `kernel` — small framework-free primitives (`Result`, `Clock`, `Uuid`, `LocalDate`, rule values). No business rule of any module.
-- `ui/` (mobile) — theme, shared widgets, localization. Used by `presentation` and `app/` only.
-- `platform/` (API) — technical services (config, database pool, JWT verifier, HTTP server). Built in `cmd/api` and passed into modules; modules never import it.
-
-## Layout
+## Directory layout
 
 ```
 apps/mobile/                      Flutter application
@@ -109,9 +107,12 @@ apps/api/                         Go application
 Makefile                          Docker-run toolchain: gen, lint, test, local database
 compose.yaml                      local Postgres (`supabase/postgres`), local Supabase Auth with an nginx gateway that serves GoTrue under `/auth/v1` like a hosted project (profile `auth`), and the API image (profile `app`)
 apps/web/                         reserved for post-MVP; not created now
+.ai-flow/                         AI Flow documents (`docs/`) and tasks (`tasks/`)
 ```
 
-## Modules
+New code goes into the module that owns the capability, then into the layer that fits it. The project is a monorepo split by feature module first and by layer second. Tests live beside each app (`apps/mobile/test/<module>/` mirrors `lib/<module>/`).
+
+### Modules
 
 PRD 18.1 names nine capabilities. A module exists in an application only where that application has behavior for it (AD2):
 
@@ -127,7 +128,21 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 | `sync` | yes | yes |
 | `account` | yes | yes |
 
+### Shared building blocks
+
+- `kernel` — small framework-free primitives (`Result`, `Clock`, `Uuid`, `LocalDate`, rule values). No business rule of any module.
+- `ui/` (mobile) — theme, shared widgets, localization. Used by `presentation` and `app/` only.
+- `platform/` (API) — technical services (config, database pool, JWT verifier, HTTP server). Built in `cmd/api` and passed into modules; modules never import it.
+
 ## Dependency rules
+
+| Layer | Holds | May depend on | Must not depend on |
+| --- | --- | --- | --- |
+| `domain` | Entities, value objects, business rules, ports | standard library, `kernel` | any other layer, any framework, any other module |
+| `application` | Use cases: one user intent each, orchestrating domain objects through ports | own `domain`, `kernel` | `infrastructure`, `presentation`/`transport`, frameworks |
+| `infrastructure` | Adapters implementing ports: database, HTTP clients, plugins, generated API client | own `application` and `domain`, `kernel`, the framework it adapts | `presentation`/`transport`, other modules' internals |
+| `presentation` (mobile) | Screens, widgets, view models; renders state, sends intents to use cases | own `application` and `domain`, `kernel`, `ui/`, Flutter | `infrastructure`, database, API client, plugins |
+| `transport` (API) | HTTP handlers: validate input, call one use case, map result and errors | own `application` and `domain`, `kernel`, `net/http` | `infrastructure`, SQL |
 
 - `domain` imports only its own `domain`, the standard library and `kernel`.
 - `application` imports only its own `domain` and `kernel`; it reaches the outside through ports.
@@ -140,7 +155,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 - Mobile: Flutter, Drift, `supabase_flutter`, plugins and `lib/gen/` appear only in `infrastructure` (Flutter also in `presentation`, `ui/`, `app/`). Drift tables belong to the module that owns the data; `app/database.dart` only lists them and passes a `GeneratedDatabase` to each module's adapter (AD12).
 - API: SQL only in `infrastructure` repositories; Go `internal/` keeps a module's layers private to it.
 
-## Cross-layer flow
+### Cross-layer flow
 
 - **Device:** widget → view model → use case → port → adapter (Drift or API client). Results and errors come back the same way.
 - **API:** router → handler (validate) → use case → port → repository.
@@ -149,21 +164,50 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 
 ## Decisions
 
-| # | Decision |
-| --- | --- |
-| AD1 | Monorepo, applications separated by directory, no shared code, one OpenAPI contract |
-| AD2 | A module exists in an application only where it has behavior there (`summary` and `reminders` are mobile-only) |
-| AD3 | Cross-module data shapes are declared by the consumer, not imported from the producer |
-| AD4 | `sync` is generic: modules expose syncable data through a `SyncSource` port registered in `app/`; `sync` imports no feature module |
-| AD5 | Errors cross layers as typed domain errors, mapped only at the edge |
-| AD6 | Rule values both applications need are mirrored in each `kernel/limits` and compared with the contract by a test |
-| AD7 | The generated Go server lives in `internal/gen/openapi`, not in `platform/`, so a module's `transport` can implement it without importing `platform/` |
-| AD8 | The authenticated user id travels in the request `context` through `kernel/requestuser`; `platform/jwtauth` sets it, `transport` reads it |
-| AD9 | Riverpod providers are declared in `app/`; routing uses `go_router`. A module's screens need use cases without importing `app/`, so the module declares the providers they read, with its port provider (`authGatewayProvider`, `goalsRepositoryProvider`) as an override point; `app/` plugs in the real adapter (`appOverrides()`) and derives what the router watches |
-| AD10 | The API owns the contract (`apps/api/openapi.yaml`) and the schema (`apps/api/db/`); each client keeps a committed copy of the contract checked by `make check-contract` (PRD D-70) |
-| AD11 | A Go module's public package builds its own adapters from a database handle and a clock that `cmd/api` passes in, because Go's `internal/` rule hides `settings/internal/infrastructure` from `cmd/api`. `cmd/api` stays the composition root: it creates the pool and the clock and embeds each module's handler in one server struct |
-| AD12 | Each mobile module owns its Drift tables in `infrastructure/`, generated in modular mode and exported through its public file. `app/` composes the single `AppDatabase` from them and gives each module's adapter a `GeneratedDatabase` (plus the user id), so a module never imports `app/` and its queries are typed |
+1. **AD1** — Monorepo, applications separated by directory, no shared code, one OpenAPI contract.
+2. **AD2** — A module exists in an application only where it has behavior there (`summary` and `reminders` are mobile-only).
+3. **AD3** — Cross-module data shapes are declared by the consumer, not imported from the producer.
+4. **AD4** — `sync` is generic: modules expose syncable data through a `SyncSource` port registered in `app/`; `sync` imports no feature module.
+5. **AD5** — Errors cross layers as typed domain errors, mapped only at the edge.
+6. **AD6** — Rule values both applications need are mirrored in each `kernel/limits` and compared with the contract by a test.
+7. **AD7** — The generated Go server lives in `internal/gen/openapi`, not in `platform/`, so a module's `transport` can implement it without importing `platform/`.
+8. **AD8** — The authenticated user id travels in the request `context` through `kernel/requestuser`; `platform/jwtauth` sets it, `transport` reads it.
+9. **AD9** — Riverpod providers are declared in `app/`; routing uses `go_router`. A module's screens need use cases without importing `app/`, so the module declares the providers they read, with its port provider (`authGatewayProvider`, `goalsRepositoryProvider`) as an override point; `app/` plugs in the real adapter (`appOverrides()`) and derives what the router watches.
+10. **AD10** — The API owns the contract (`apps/api/openapi.yaml`) and the schema (`apps/api/db/`); each client keeps a committed copy of the contract checked by `make check-contract` (PRD D-70).
+11. **AD11** — A Go module's public package builds its own adapters from a database handle and a clock that `cmd/api` passes in, because Go's `internal/` rule hides `settings/internal/infrastructure` from `cmd/api`. `cmd/api` stays the composition root: it creates the pool and the clock and embeds each module's handler in one server struct.
+12. **AD12** — Each mobile module owns its Drift tables in `infrastructure/`, generated in modular mode and exported through its public file. `app/` composes the single `AppDatabase` from them and gives each module's adapter a `GeneratedDatabase` (plus the user id), so a module never imports `app/` and its queries are typed.
 
-## Open items
+Open item: **M6** — shape of the `SyncSource` port and the sync contract.
 
-1. **M6** — shape of the `SyncSource` port and the sync contract.
+## Diagrams
+
+### Layers and dependencies
+
+Each arrow points from the dependent layer to the layer it may depend on. Forbidden imports are not drawn.
+
+```mermaid
+flowchart TD
+    presentation["presentation / transport"] --> application
+    infrastructure --> application
+    application --> domain
+    infrastructure --> domain
+    presentation --> domain
+    domain --> kernel
+    application --> kernel
+    presentation --> ui["ui (mobile)"]
+    app["app / cmd/api (composition root)"] --> presentation
+    app --> infrastructure
+```
+
+### System context
+
+The system is the Lean Tracker mobile app and its API; the user, Supabase Auth and Postgres are outside it.
+
+```mermaid
+flowchart LR
+    user(["User"]) -->|logs meals, reads totals| mobile["Lean Tracker mobile app (Flutter, Drift)"]
+    mobile -->|sign in, tokens| auth["Supabase Auth (GoTrue)"]
+    mobile -->|HTTP, OpenAPI contract| api["Lean Tracker API (Go)"]
+    api -->|SQL via pgx| db[("Postgres")]
+    api -->|verifies JWT| auth
+```
