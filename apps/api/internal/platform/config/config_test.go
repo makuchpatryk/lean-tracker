@@ -109,3 +109,16 @@ func TestLoadErrorNeverContainsValues(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadDatabaseURL(t *testing.T) {
+	const url = "postgres://u:secret@h/db" //nolint:gosec // G101: a fake URL, not a credential
+	got, err := config.LoadDatabaseURL(env(map[string]string{"DATABASE_URL": url}))
+	if err != nil || got != url {
+		t.Errorf("got %q, %v, want the URL", got, err)
+	}
+	// Only DATABASE_URL is needed: no JWKS URL, no port.
+	_, err = config.LoadDatabaseURL(env(nil))
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL is required") {
+		t.Errorf("missing URL: err = %v, want it to name DATABASE_URL", err)
+	}
+}

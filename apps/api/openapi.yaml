@@ -1,5 +1,5 @@
 openapi: 3.0.3
-info: { title: Lean Tracker API, version: 0.2.0 }
+info: { title: Lean Tracker API, version: 0.3.0 }
 servers: [{ url: http://localhost:8080 }]
 security: [{ bearerAuth: [] }]
 paths:
@@ -29,6 +29,70 @@ paths:
         '400': { description: Invalid goals or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /v1/products/search:
+    get:
+      operationId: searchProducts
+      summary: Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
+      tags: [products]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 30 } }
+      responses:
+        '200': { description: Matching products (empty when none or when the search timed out), content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
+        '400': { description: Query shorter than 2 or longer than 30 characters (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/products/barcode/{code}:
+    get:
+      operationId: getProductsByBarcode
+      summary: Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
+      tags: [products]
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, minLength: 8, maxLength: 13, pattern: '^[0-9]+$' } }
+      responses:
+        '200': { description: Candidates in priority order (empty when the barcode is unknown), content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
+        '400': { description: Not 8-13 digits (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/products:
+    post:
+      operationId: createProduct
+      summary: Create an own product, private unless is_shared is true (FR-008).
+      tags: [products]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProductCreate' } } } }
+      responses:
+        '201': { description: Created product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '400': { description: Invalid product or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: The caller already has a live product with this barcode (DUPLICATE_BARCODE), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/products/{id}:
+    put:
+      operationId: updateProduct
+      summary: Replace an own product; only its author may (BR-009).
+      tags: [products]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProductInput' } } } }
+      responses:
+        '200': { description: Stored product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '400': { description: Invalid product or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: The product is visible to the caller but belongs to someone else (FORBIDDEN), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: No such product visible to the caller (PRODUCT_NOT_FOUND), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: The caller already has a live product with this barcode (DUPLICATE_BARCODE), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      operationId: deleteProduct
+      summary: Soft-delete an own product; only its author may. Diary entries keep their snapshot (BR-007).
+      tags: [products]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: The product is visible to the caller but belongs to someone else (FORBIDDEN), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: No such product visible to the caller (PRODUCT_NOT_FOUND), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -55,7 +119,58 @@ components:
         goal_carbs_g:   { type: integer, minimum: 0, maximum: 1000 }
     ErrorCode:
       type: string
-      enum: [UNAUTHORIZED, VALIDATION_ERROR, SETTINGS_NOT_FOUND, INTERNAL_ERROR] # closed list; later milestones append codes
+      enum: [UNAUTHORIZED, VALIDATION_ERROR, SETTINGS_NOT_FOUND, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR] # closed list; later milestones append codes
+    ProductInput:
+      type: object
+      required: [name, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100]
+      properties:
+        name:            { type: string, minLength: 1, maxLength: 120 }
+        brand:           { type: string, maxLength: 80, nullable: true }
+        barcode:         { type: string, minLength: 8, maxLength: 13, pattern: '^[0-9]+$', nullable: true }
+        base_unit:       { $ref: '#/components/schemas/BaseUnit' }
+        kcal_per_100:    { type: number, format: double, minimum: 0, maximum: 9999 }
+        protein_per_100: { type: number, format: double, minimum: 0, maximum: 100 }
+        fat_per_100:     { type: number, format: double, minimum: 0, maximum: 100 }
+        carbs_per_100:   { type: number, format: double, minimum: 0, maximum: 100 }
+        serving_size:    { type: number, format: double, minimum: 0.1, maximum: 10000, nullable: true }
+        is_shared:       { type: boolean, default: false }
+    ProductCreate:
+      description: A product input with the client-generated id (PRD 13).
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+    BaseUnit:
+      type: string
+      enum: [g, ml]
+    ProductSource:
+      type: string
+      enum: [off, own]
+    Product:
+      type: object
+      required: [id, source, name, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100, is_shared, is_mine, updated_at]
+      properties:
+        id:              { type: string, format: uuid }
+        source:          { $ref: '#/components/schemas/ProductSource' }
+        name:            { type: string }
+        brand:           { type: string, nullable: true }
+        barcode:         { type: string, nullable: true }
+        base_unit:       { $ref: '#/components/schemas/BaseUnit' }
+        kcal_per_100:    { type: number, format: double }
+        protein_per_100: { type: number, format: double }
+        fat_per_100:     { type: number, format: double }
+        carbs_per_100:   { type: number, format: double }
+        serving_size:    { type: number, format: double, nullable: true }
+        is_shared:       { type: boolean }
+        is_mine:         { type: boolean, description: True when the caller is the author. }
+        updated_at:      { type: string, format: date-time }
+    ProductList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
     Error:
       type: object
       required: [code, message]

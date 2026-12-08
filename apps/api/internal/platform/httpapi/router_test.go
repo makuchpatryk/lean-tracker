@@ -18,7 +18,12 @@ import (
 )
 
 // testAPI is the whole generated server interface for router tests: real health, stub settings.
-type testAPI struct{ health *httpapi.HealthServer }
+// The embedded interface is nil, so a route the tests do not stub panics instead of passing silently,
+// and a new route in the contract does not break compilation.
+type testAPI struct {
+	openapi.StrictServerInterface
+	health *httpapi.HealthServer
+}
 
 func newTestAPI(db httpapi.Pinger) testAPI { return testAPI{health: httpapi.NewHealthServer(db)} }
 

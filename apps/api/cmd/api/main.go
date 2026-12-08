@@ -18,6 +18,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/database"
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
+	"example.com/lean-tracker/apps/api/internal/products"
 	"example.com/lean-tracker/apps/api/internal/settings"
 )
 
@@ -50,8 +51,9 @@ func run(getenv func(string) string) error {
 	}
 
 	api := apiServer{
-		HealthServer: httpapi.NewHealthServer(pool),
-		Handler:      settings.New(pool, clock.System{}),
+		HealthServer:   httpapi.NewHealthServer(pool),
+		Handler:        settings.New(pool, clock.System{}),
+		ProductHandler: products.New(pool, clock.System{}),
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
