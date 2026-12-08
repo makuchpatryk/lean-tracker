@@ -240,9 +240,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noProducts => 'No products yet';
-
-  @override
   String per100(String kcal, String unit) {
     return '$kcal kcal / 100 $unit';
   }
@@ -315,4 +312,163 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get a11yNegative => 'minus';
+
+  @override
+  String get productsSearchLabel => 'Search products';
+
+  @override
+  String get productsScan => 'Scan barcode';
+
+  @override
+  String get productsNoResults => 'No products found';
+
+  @override
+  String get productsAddOwn => 'Add own product';
+
+  @override
+  String get productsEnterWithout => 'Enter without a product';
+
+  @override
+  String get productsOfflineResults =>
+      'No connection: showing only products stored on this device.';
+
+  @override
+  String get productsMine => 'Your product';
+
+  @override
+  String get productsShared => 'Shared';
+
+  @override
+  String get productsEditProduct => 'Edit product';
+
+  @override
+  String get scanTitle => 'Scan barcode';
+
+  @override
+  String get scanPermissionDenied =>
+      'Camera access is off. Allow it in the system settings to scan barcodes.';
+
+  @override
+  String get scanOpenSettings => 'Open settings';
+
+  @override
+  String get scanCameraUnavailable => 'The camera is not available.';
+
+  @override
+  String get scanLookingUp => 'Looking up the product…';
+
+  @override
+  String get scanOfflineUnavailable =>
+      'No connection, and this product is not stored on this device.';
+
+  @override
+  String scanNotFound(String barcode) {
+    return 'No product has the barcode $barcode.';
+  }
+
+  @override
+  String get scanPickTitle => 'Pick the product';
+
+  @override
+  String get scanSearchByName => 'Search by name';
+
+  @override
+  String get productFormNewTitle => 'New product';
+
+  @override
+  String get productFormEditTitle => 'Edit product';
+
+  @override
+  String get productFormManualTitle => 'Enter without a product';
+
+  @override
+  String get productNameLabel => 'Name';
+
+  @override
+  String get productBrandLabel => 'Brand (optional)';
+
+  @override
+  String get productBarcodeLabel => 'Barcode (optional)';
+
+  @override
+  String get productKcalLabel => 'Energy per 100 (kcal)';
+
+  @override
+  String get productProteinLabel => 'Protein per 100 (g)';
+
+  @override
+  String get productFatLabel => 'Fat per 100 (g)';
+
+  @override
+  String get productCarbsLabel => 'Carbohydrates per 100 (g)';
+
+  @override
+  String get productServingLabel => 'Serving size (optional)';
+
+  @override
+  String get productPer100g => 'per 100 g';
+
+  @override
+  String get productPer100ml => 'per 100 ml';
+
+  @override
+  String get productShare => 'Share with other users';
+
+  @override
+  String get productShareHint =>
+      'Others can find it by name or barcode. You can turn this off any time.';
+
+  @override
+  String get productSave => 'Save product';
+
+  @override
+  String get productContinue => 'Continue';
+
+  @override
+  String get productDelete => 'Delete product';
+
+  @override
+  String get productDeleteQuestion =>
+      'Delete this product? Entries you already logged stay as they are.';
+
+  @override
+  String get productNotSaved => 'Could not save the product.';
+
+  @override
+  String get productErrorName => 'Enter a name of 1 to 120 characters.';
+
+  @override
+  String get productErrorBrand => 'The brand can have up to 80 characters.';
+
+  @override
+  String get productErrorBarcode => 'Enter 8 to 13 digits.';
+
+  @override
+  String get productErrorDuplicateBarcode =>
+      'You already have a product with this barcode.';
+
+  @override
+  String get productErrorKcal => 'Enter kcal from 0 to 9999.';
+
+  @override
+  String get productErrorMacro => 'Enter a value from 0 to 100.';
+
+  @override
+  String get productErrorServing => 'Enter a size from 0.1 to 10000.';
+
+  @override
+  String get productAddFromEntry => 'Add as product';
+
+  @override
+  String get productAddedFromEntry => 'Added to your products.';
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutOffAttribution =>
+      'Food data comes from Open Food Facts (openfoodfacts.org), made available under the Open Database License (ODbL). Individual contents are under the Database Contents License.';
+
+  @override
+  String get settingsAbout => 'About and data sources';
 }

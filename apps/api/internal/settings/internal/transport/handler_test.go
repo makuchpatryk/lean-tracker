@@ -46,11 +46,15 @@ func (r *fakeRepo) Upsert(_ context.Context, userID string, g domain.Goals, _ ti
 	return nil
 }
 
-// testAPI completes the generated server interface: the settings handler under test plus an unused health route.
-type testAPI struct{ *transport.Handler }
+// notUnderTest holds a nil interface for every route this package does not test: a stray call panics and
+// fails the test, and a new route in the contract does not break compilation. It sits one level deeper
+// than the handler, so the handler's methods win the promotion.
+type notUnderTest struct{ openapi.StrictServerInterface }
 
-func (testAPI) GetHealth(context.Context, openapi.GetHealthRequestObject) (openapi.GetHealthResponseObject, error) {
-	return openapi.GetHealth200JSONResponse{Status: openapi.HealthStatusOk}, nil
+// testAPI completes the generated server interface: the settings handler under test plus unused routes.
+type testAPI struct {
+	*transport.Handler
+	notUnderTest
 }
 
 // newServer serves the generated strict handler. A request carrying the X-Test-User header gets that
@@ -58,7 +62,7 @@ func (testAPI) GetHealth(context.Context, openapi.GetHealthRequestObject) (opena
 func newServer(repo *fakeRepo) http.Handler {
 	h := transport.NewHandler(application.NewGetGoals(repo), application.NewSaveGoals(repo, fixedClock{}))
 	mux := http.NewServeMux()
-	openapi.HandlerWithOptions(openapi.NewStrictHandler(testAPI{h}, nil), openapi.StdHTTPServerOptions{BaseRouter: mux})
+	openapi.HandlerWithOptions(openapi.NewStrictHandler(testAPI{Handler: h}, nil), openapi.StdHTTPServerOptions{BaseRouter: mux})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if user := r.Header.Get("X-Test-User"); user != "" {
 			r = r.WithContext(requestuser.WithUserID(r.Context(), user))

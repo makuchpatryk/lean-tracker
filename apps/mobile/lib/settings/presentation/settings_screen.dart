@@ -8,16 +8,18 @@ import '../../ui/tokens.dart';
 import '../application/goals_repository.dart';
 import 'goals_providers.dart';
 
-/// Board "Ustawienia" for M2: Goals, Language and theme (info only) and Sign out (UF-006). Reminders
+/// Board "Ustawienia" for M2: Goals, Language and theme (info only), About (data sources) and Sign out (UF-006). Reminders
 /// and Delete account arrive in M7.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({
     required this.onEditGoals,
+    required this.onOpenAbout,
     required this.onSignOut,
     super.key,
   });
 
   final VoidCallback onEditGoals;
+  final VoidCallback onOpenAbout;
   final VoidCallback onSignOut;
 
   @override
@@ -128,6 +130,23 @@ class SettingsScreen extends ConsumerWidget {
                           14,
                           AppWeights.regular,
                           color: palette.muted,
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  section(l10n.aboutTitle, [
+                    row(
+                      l10n.settingsAbout,
+                      '',
+                      trailing: IconButton(
+                        tooltip: l10n.settingsAbout,
+                        onPressed: onOpenAbout,
+                        icon: const Icon(Icons.chevron_right),
+                        color: palette.ink,
+                        constraints: const BoxConstraints.tightFor(
+                          width: AppSpacing.touchTarget,
+                          height: AppSpacing.touchTarget,
                         ),
                       ),
                     ),

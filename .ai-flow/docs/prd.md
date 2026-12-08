@@ -183,7 +183,7 @@
 - **Scale:** the author and friends, about 50 users at most.
 - **Distribution:** internal testing only (TestFlight, Google Play internal testing). No public store release.
 - **Legal:** the app processes email and nutrition diary data; GDPR applies. Account deletion in app (BR-017) is required.
-- **Existing systems to reuse:** Open Food Facts API, Supabase Auth and Postgres.
+- **Existing systems to reuse:** Open Food Facts data (imported dump), Supabase Auth and Postgres.
 
 # Part II — Product
 
@@ -324,7 +324,7 @@
 
 ### FR-007: Open Food Facts mapping
 - **Implements:** BR-003, BR-006
-- **Description:** The API must map Open Food Facts fields to the product model: `product_name` → name, `brands` → brand, `nutriments.energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g` → values per 100, `serving_quantity` → serving_size. Base unit must be `ml` when `product_quantity_unit` is `ml` or `l`, otherwise `g`. The API must discard products without name or without kcal value.
+- **Description:** The API must map Open Food Facts fields to the product model: `product_name` → name, `brands` → brand, `nutriments.energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g` → values per 100, `serving_quantity` → serving_size. Base unit must be `ml` when `product_quantity_unit` is `ml` or `l`, otherwise `g`. Products without name or without kcal value are not offered to users: the import stores them hidden and lists them in the gaps report until the author fixes them (D-76).
 - **Edge cases:** missing protein, fat or carbohydrate values map to 0.
 - **Acceptance criteria:**
   - Given an Open Food Facts product with `energy-kcal_100g = 52`, when mapped, then `kcal_per_100 = 52`.
@@ -410,7 +410,7 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 | Field | Type | Required | Constraints | Notes |
 |-------|------|----------|-------------|-------|
 | id | uuid | yes | PK | |
-| owner_id | uuid | yes | FK auth.users | own products only; Open Food Facts products are not stored server-side |
+| owner_id | uuid | no | FK auth.users | set for own products, null for Open Food Facts rows (`source = off`) |
 | name | text | yes | 1–120 chars | |
 | brand | text | no | ≤ 80 chars | |
 | barcode | text | no | 8–13 digits; unique per owner | |
@@ -423,8 +423,11 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 | is_shared | boolean | yes | default false | |
 | updated_at | timestamptz | yes | | |
 | deleted_at | timestamptz | no | | |
+| source | text | yes | `off` or `own`, default `own` | `off` rows come from the Open Food Facts import (D-76); `source = own` exactly when `owner_id` is set |
+| manual_fields | jsonb | yes | array of field names, default `[]` | fields the author fixed by hand; the import never overwrites them |
 - **Relations:** many per user.
 - **Retention / deletion:** deleted with the account; soft delete through `deleted_at`.
+- **Open Food Facts rows:** one live row per barcode; `name` and `kcal_per_100` may be null only for an OFF row that is hidden (`deleted_at` set) until the author fixes it.
 
 ### diary_entries
 | Field | Type | Required | Constraints | Notes |
@@ -484,7 +487,7 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 ## 15. Integrations
 | Service | Purpose | Data exchanged | Failure handling |
 |---------|---------|----------------|------------------|
-| Open Food Facts API | Barcode lookup and name search | Barcode or query → product fields (FR-007) | Timeout 5 s; on failure return `OFF_UNAVAILABLE` and the app shows "Product database unavailable." with option to add own product |
+| Open Food Facts dump | Product data for barcode lookup and name search | JSONL dump → `products` rows via `offsync` (FR-007) | Run by hand; the app and API never call Open Food Facts at runtime, so there is no OFF failure at request time |
 | Supabase Auth | Sign-in, tokens, deletion | Credentials, JWT, admin delete | Errors displayed per UF-001 |
 | Google and Apple sign-in | Social login | OAuth tokens via Supabase | Error "Sign-in failed. Try again." |
 
@@ -524,7 +527,7 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 ## 18. Tech Stack
 | Layer | Choice | Version (if fixed) |
 |-------|--------|--------------------|
-| Frontend | Flutter (Dart), Material 3, `flutter_riverpod` (state), `go_router` (routing), Drift (SQLite), supabase_flutter, mobile scanner plugin, local notifications plugin | latest stable at project start |
+| Frontend | Flutter (Dart), Material 3, `flutter_riverpod` (state), `go_router` (routing), Drift (SQLite), supabase_flutter, `mobile_scanner` (barcode scan) and `app_settings` (opens system settings), local notifications plugin | latest stable at project start |
 | Backend | Go REST API on `net/http` (`pgx` for Postgres, `golang-jwt` + `keyfunc` for JWT/JWKS), OpenAPI 3 contract, server generated with `oapi-codegen` (strict std-http), Dart client generated with `swagger_parser` (`dio` + `retrofit`) | latest stable Go at project start |
 | Database | Supabase Postgres (Free plan) + Supabase Auth | — |
 | Hosting / Deployment | Google Cloud Run (Docker container) for the Go API; TestFlight and Google Play internal testing for the app | — |
@@ -577,7 +580,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 - **Definition of done:** entries can be created, edited, deleted offline; totals match the FR-003 criterion.
 
 ### M4: Products, scan, search
-- **Includes:** FR-005, FR-006, FR-007, FR-008, UF-004, BP-001, BP-002; API endpoints for products and Open Food Facts.
+- **Includes:** FR-005, FR-006, FR-007, FR-008, UF-004, BP-001, BP-002; API endpoints for products and the `offsync` import tool.
 - **Depends on:** M3.
 - **Definition of done:** acceptance criteria of FR-005–FR-008 pass on a physical device; NFR-001 measured.
 
@@ -654,7 +657,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 | D-46 | Basic accessibility | None | User choice |
 | D-47 | Validation ranges: quantity 0.1–10000, kcal goal 500–10000 | Narrower ranges | User choice |
 | D-48 | AI limit day and month in Europe/Warsaw | UTC; device time zone | User choice (deferred to post-MVP, see D-59) |
-| D-49 | Open Food Facts is not stored server-side; products are copied into entry snapshots | Server cache | Implementation detail derived from D-26 and offline requirement; not confirmed separately |
+| D-49 | Superseded by D-76. Open Food Facts is not stored server-side; products are copied into entry snapshots | Server cache | Implementation detail derived from D-26 and offline requirement; not confirmed separately |
 | D-50 | Future desktop application is a web application (browser), planned post-MVP; the user declined changes to the AI model and distribution for now | Native desktop (Windows/macOS/Linux) | User choice |
 | D-51 | Monorepo with Clean Architecture, module-per-capability, strict application and module boundaries | Layered without strict boundaries | User requirement; the concrete layer names, module list and directory names are derived from it and not confirmed separately |
 | D-52 | One environment (`test`); no production in the MVP | Test + production | User choice |
@@ -681,6 +684,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 | D-73 | In M2 the goals are stored only through the API (`GET` and `PUT /v1/settings`, one `Settings` schema without `updated_at`); there is no local cache until Drift arrives in M3; the error codes `VALIDATION_ERROR`, `SETTINGS_NOT_FOUND` and `INTERNAL_ERROR` are generic and reused by later routes | Local cache now (throwaway before Drift); route-specific codes; separate input and output schemas | User choice |
 | D-74 | The session is kept with `flutter_secure_storage` (PRD §14), `yaml` is a dev dependency for the AD6 limits test, and `API_BASE_URL` is a non-secret `--dart-define` next to `SUPABASE_URL` and `SUPABASE_ANON_KEY` | The `supabase_flutter` default (SharedPreferences) | Owner-approved 2026-11-27; §14 requires secure storage |
 | D-75 | M3 local data choices: the goals are cached in Drift per user and read when the API is unreachable, while goal edits stay online-only until sync (M6); one device database with `user_id` on every row and one repository per user scope; numbers stored as REAL; entries come from debug-only seed products behind a `ProductSource` port until M4; delete is a soft delete (`deleted_at`) after a confirmation dialog; `drift_flutter` is added to open the database (not in §18); the Diary has no 5-day strip and the quantity form no quick-amount chips | Goals through the API only (breaks BR-014); one database file per user; integer tenths for numbers; a manual product form in M3; a hard delete; `drift` with `path_provider` | User choice; owner-approved `drift_flutter` 2026-11-27 |
+| D-76 | M4 products: Open Food Facts is imported into our Postgres `products` table by `apps/api/cmd/offsync` (JSONL dump, run by hand), in one table with `source` (`off`/`own`) and `manual_fields`, OFF rows have `owner_id` null; a product without name or kcal is stored hidden, listed by `offsync --report` and completed with `offsync --fix`, which protects the field from later imports; a product gone from OFF is soft-deleted; search is one SQL statement ordered own, shared, OFF with a `pg_trgm` index and a statement timeout; the device stores only own products, favorites and recents (Drift schema v2); the full OFF import may exceed the 500 MB Supabase Free limit (D-3, D-4), accepted by the owner and measured before the first hosted import; `mobile_scanner` scans and `app_settings` opens the system settings when the camera is denied; the ODbL attribution is in Settings > About | Live Open Food Facts API (D-49); a separate OFF table; a system user for OFF rows; a scheduled sync; no settings link | Owner choice in M4 planning; `app_settings` approved 2026-12-08 |
 
 ## 21. Open Questions
 None.

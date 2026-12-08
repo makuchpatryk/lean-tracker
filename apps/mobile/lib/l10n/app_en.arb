@@ -320,10 +320,6 @@
       }
     }
   },
-  "noProducts": "No products yet",
-  "@noProducts": {
-    "description": "Shown on Add entry when there is no product source (M3 release builds)."
-  },
   "per100": "{kcal} kcal / 100 {unit}",
   "@per100": {
     "description": "Energy per 100 g or ml of a product.",
@@ -440,5 +436,210 @@
   "a11yNegative": "minus",
   "@a11yNegative": {
     "description": "Spoken in place of the minus sign before a negative number."
+  },
+  "productsSearchLabel": "Search products",
+  "@productsSearchLabel": {
+    "description": "Label of the product search field."
+  },
+  "productsScan": "Scan barcode",
+  "@productsScan": {
+    "description": "Button that opens the barcode scanner."
+  },
+  "productsNoResults": "No products found",
+  "@productsNoResults": {
+    "description": "Shown when a name search finds nothing."
+  },
+  "productsAddOwn": "Add own product",
+  "@productsAddOwn": {
+    "description": "Option to create an own product."
+  },
+  "productsEnterWithout": "Enter without a product",
+  "@productsEnterWithout": {
+    "description": "Option to log food by typing its values without saving a product."
+  },
+  "productsOfflineResults": "No connection: showing only products stored on this device.",
+  "@productsOfflineResults": {
+    "description": "Note above the results when the API cannot be reached (BR-014)."
+  },
+  "productsMine": "Your product",
+  "@productsMine": {
+    "description": "Tag on the user's own product in a list."
+  },
+  "productsShared": "Shared",
+  "@productsShared": {
+    "description": "Tag on a product another user shared."
+  },
+  "productsEditProduct": "Edit product",
+  "@productsEditProduct": {
+    "description": "Screen reader label of the edit button on an own product."
+  },
+  "scanTitle": "Scan barcode",
+  "@scanTitle": {
+    "description": "Title of the scan screen."
+  },
+  "scanPermissionDenied": "Camera access is off. Allow it in the system settings to scan barcodes.",
+  "@scanPermissionDenied": {
+    "description": "Shown when the camera permission is denied (BP-001)."
+  },
+  "scanOpenSettings": "Open settings",
+  "@scanOpenSettings": {
+    "description": "Link to the system settings of the app."
+  },
+  "scanCameraUnavailable": "The camera is not available.",
+  "@scanCameraUnavailable": {
+    "description": "Shown when the camera cannot start."
+  },
+  "scanLookingUp": "Looking up the product…",
+  "@scanLookingUp": {
+    "description": "Shown while a scanned barcode is looked up."
+  },
+  "scanOfflineUnavailable": "No connection, and this product is not stored on this device.",
+  "@scanOfflineUnavailable": {
+    "description": "OFFLINE_LOOKUP_UNAVAILABLE message (FR-005, BR-014)."
+  },
+  "scanNotFound": "No product has the barcode {barcode}.",
+  "@scanNotFound": {
+    "description": "Shown when a scanned barcode is unknown (BR-008).",
+    "placeholders": {
+      "barcode": {
+        "type": "String"
+      }
+    }
+  },
+  "scanPickTitle": "Pick the product",
+  "@scanPickTitle": {
+    "description": "Title above several products with the same barcode."
+  },
+  "scanSearchByName": "Search by name",
+  "@scanSearchByName": {
+    "description": "Option to go back to the name search."
+  },
+  "productFormNewTitle": "New product",
+  "@productFormNewTitle": {
+    "description": "Title of the own-product form for a new product."
+  },
+  "productFormEditTitle": "Edit product",
+  "@productFormEditTitle": {
+    "description": "Title of the own-product form for an existing product."
+  },
+  "productFormManualTitle": "Enter without a product",
+  "@productFormManualTitle": {
+    "description": "Title of the form that logs values without saving a product."
+  },
+  "productNameLabel": "Name",
+  "@productNameLabel": {
+    "description": "Label of the product name field."
+  },
+  "productBrandLabel": "Brand (optional)",
+  "@productBrandLabel": {
+    "description": "Label of the product brand field."
+  },
+  "productBarcodeLabel": "Barcode (optional)",
+  "@productBarcodeLabel": {
+    "description": "Label of the product barcode field."
+  },
+  "productKcalLabel": "Energy per 100 (kcal)",
+  "@productKcalLabel": {
+    "description": "Label of the product energy field."
+  },
+  "productProteinLabel": "Protein per 100 (g)",
+  "@productProteinLabel": {
+    "description": "Label of the product protein field."
+  },
+  "productFatLabel": "Fat per 100 (g)",
+  "@productFatLabel": {
+    "description": "Label of the product fat field."
+  },
+  "productCarbsLabel": "Carbohydrates per 100 (g)",
+  "@productCarbsLabel": {
+    "description": "Label of the product carbohydrates field."
+  },
+  "productServingLabel": "Serving size (optional)",
+  "@productServingLabel": {
+    "description": "Label of the product serving size field."
+  },
+  "productPer100g": "per 100 g",
+  "@productPer100g": {
+    "description": "Choice: values are stated per 100 grams."
+  },
+  "productPer100ml": "per 100 ml",
+  "@productPer100ml": {
+    "description": "Choice: values are stated per 100 milliliters."
+  },
+  "productShare": "Share with other users",
+  "@productShare": {
+    "description": "Switch that makes an own product visible to others (BR-009)."
+  },
+  "productShareHint": "Others can find it by name or barcode. You can turn this off any time.",
+  "@productShareHint": {
+    "description": "Hint under the share switch."
+  },
+  "productSave": "Save product",
+  "@productSave": {
+    "description": "Save button of the own-product form."
+  },
+  "productContinue": "Continue",
+  "@productContinue": {
+    "description": "Button of the form that logs values without saving a product."
+  },
+  "productDelete": "Delete product",
+  "@productDelete": {
+    "description": "Delete button of the own-product form."
+  },
+  "productDeleteQuestion": "Delete this product? Entries you already logged stay as they are.",
+  "@productDeleteQuestion": {
+    "description": "Question of the delete-product dialog (FR-008, BR-007)."
+  },
+  "productNotSaved": "Could not save the product.",
+  "@productNotSaved": {
+    "description": "Shown when an own product cannot be stored."
+  },
+  "productErrorName": "Enter a name of 1 to 120 characters.",
+  "@productErrorName": {
+    "description": "Error under the product name field."
+  },
+  "productErrorBrand": "The brand can have up to 80 characters.",
+  "@productErrorBrand": {
+    "description": "Error under the product brand field."
+  },
+  "productErrorBarcode": "Enter 8 to 13 digits.",
+  "@productErrorBarcode": {
+    "description": "Error under the product barcode field."
+  },
+  "productErrorDuplicateBarcode": "You already have a product with this barcode.",
+  "@productErrorDuplicateBarcode": {
+    "description": "Error under the barcode field when it is already used (D-68)."
+  },
+  "productErrorKcal": "Enter kcal from 0 to 9999.",
+  "@productErrorKcal": {
+    "description": "Error under the product energy field."
+  },
+  "productErrorMacro": "Enter a value from 0 to 100.",
+  "@productErrorMacro": {
+    "description": "Error under a product protein, fat or carbohydrates field."
+  },
+  "productErrorServing": "Enter a size from 0.1 to 10000.",
+  "@productErrorServing": {
+    "description": "Error under the product serving size field."
+  },
+  "productAddFromEntry": "Add as product",
+  "@productAddFromEntry": {
+    "description": "Button on an entry without a product that saves its values as an own product (UF-005)."
+  },
+  "productAddedFromEntry": "Added to your products.",
+  "@productAddedFromEntry": {
+    "description": "Confirmation after an entry's values were saved as a product."
+  },
+  "aboutTitle": "About",
+  "@aboutTitle": {
+    "description": "Title of the information screen."
+  },
+  "aboutOffAttribution": "Food data comes from Open Food Facts (openfoodfacts.org), made available under the Open Database License (ODbL). Individual contents are under the Database Contents License.",
+  "@aboutOffAttribution": {
+    "description": "Attribution required by the ODbL for Open Food Facts data."
+  },
+  "settingsAbout": "About and data sources",
+  "@settingsAbout": {
+    "description": "Settings row that opens the information screen."
   }
 }

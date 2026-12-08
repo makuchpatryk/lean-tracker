@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:lean_tracker/auth/auth.dart';
+import 'package:lean_tracker/diary/application/entry_product_creator.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
-import 'package:lean_tracker/diary/application/product_source.dart';
 import 'package:lean_tracker/diary/domain/diary_entry.dart';
 import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/kernel/clock.dart';
@@ -176,11 +176,16 @@ class FakeUuid implements Uuid {
   String v4() => 'id-${++_n}';
 }
 
-class FakeProductSource implements ProductSource {
-  const FakeProductSource([this._products = const []]);
+/// Records the snapshots it was asked to turn into products and answers with [saved].
+class FakeEntryProductCreator implements EntryProductCreator {
+  FakeEntryProductCreator({this.saved = true});
 
-  final List<ProductSnapshot> _products;
+  bool saved;
+  final created = <ProductSnapshot>[];
 
   @override
-  List<ProductSnapshot> products() => _products;
+  Future<bool> create(ProductSnapshot snapshot) async {
+    created.add(snapshot);
+    return saved;
+  }
 }

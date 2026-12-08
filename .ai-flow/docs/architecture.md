@@ -63,8 +63,9 @@ The code is organised in rings. The inner rings hold what the app *is* (business
 | Mobile state and routing | Riverpod, `go_router` | Providers declared in `app/`; routing in `app/` (AD9) |
 | Device storage | Drift (SQLite) | Local database; each module owns its tables (AD12) |
 | Mobile auth client | `supabase_flutter` | Talks to Supabase Auth; used only in `infrastructure` |
+| Barcode scan | `mobile_scanner`, `app_settings` | Camera scan and the link to system settings; used only in `infrastructure`, screens get them through builder providers set in `app/` |
 | API (`apps/api`) | Go, `net/http` | HTTP server; module `transport` implements the generated server interface |
-| API data access | pgx, SQL migrations | Postgres access from `infrastructure` repositories; migrations are forward-only |
+| API data access | pgx, SQL migrations | Postgres access from `infrastructure` repositories; `pg_trgm` trigram index for name search; migrations are forward-only |
 | Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml` |
 | Contract | OpenAPI (`apps/api/openapi.yaml`) | Wire contract; Go server stubs and the Dart client are generated from it |
 | Tooling | Makefile, Docker-run toolchain, `golangci-lint` | `make gen`, `make lint`, `make test`, local database and API |
@@ -96,6 +97,7 @@ apps/api/                         Go application
   db/local/                       local-only auth stand-in, not a migration, never applied to a hosted project
   cmd/api/main.go                 composition root
   cmd/devjwk/                     dev tool: writes the local Auth signing key (`make auth-keys`)
+  cmd/offsync/                    dev/ops tool and second entry point of the API application: imports the Open Food Facts dump, writes the gaps report, fixes a field (AD13); a composition root like `cmd/api`
   internal/<module>/<module>.go   the module's only public package (facade)
   internal/<module>/internal/domain/
   internal/<module>/internal/application/
@@ -176,6 +178,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 10. **AD10** — The API owns the contract (`apps/api/openapi.yaml`) and the schema (`apps/api/db/`); each client keeps a committed copy of the contract checked by `make check-contract` (PRD D-70).
 11. **AD11** — A Go module's public package builds its own adapters from a database handle and a clock that `cmd/api` passes in, because Go's `internal/` rule hides `settings/internal/infrastructure` from `cmd/api`. `cmd/api` stays the composition root: it creates the pool and the clock and embeds each module's handler in one server struct.
 12. **AD12** — Each mobile module owns its Drift tables in `infrastructure/`, generated in modular mode and exported through its public file. `app/` composes the single `AppDatabase` from them and gives each module's adapter a `GeneratedDatabase` (plus the user id), so a module never imports `app/` and its queries are typed.
+13. **AD13** — Open Food Facts products live in the same `products` table as own products (`source` `off`/`own`, `manual_fields` for author fixes, `owner_id` null for OFF rows), imported by `cmd/offsync` (the API application's second entry point) from a dump the author runs by hand; the app never calls Open Food Facts. `cmd/offsync` builds its adapters through the products facade (AD11) and takes one advisory lock for sync, report and fix.
 
 Open item: **M6** — shape of the `SyncSource` port and the sync contract.
 

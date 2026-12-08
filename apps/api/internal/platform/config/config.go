@@ -49,6 +49,16 @@ func Load(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
+// LoadDatabaseURL reads only DATABASE_URL, for command line tools such as offsync that need the
+// database and nothing else of the API's environment. The error never echoes the value.
+func LoadDatabaseURL(getenv func(string) string) (string, error) {
+	url := getenv("DATABASE_URL")
+	if url == "" {
+		return "", errors.New("config: DATABASE_URL is required")
+	}
+	return url, nil
+}
+
 func isAbsoluteHTTPURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""

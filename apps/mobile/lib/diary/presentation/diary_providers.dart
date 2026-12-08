@@ -7,8 +7,8 @@ import '../application/add_entry.dart';
 import '../application/daily_goals.dart';
 import '../application/delete_entry.dart';
 import '../application/edit_entry.dart';
+import '../application/entry_product_creator.dart';
 import '../application/entry_repository.dart';
-import '../application/product_source.dart';
 import '../application/watch_day.dart';
 import '../domain/diary_entry.dart';
 
@@ -20,9 +20,9 @@ final entryRepositoryProvider = Provider<EntryRepository>(
   ),
 );
 
-final productSourceProvider = Provider<ProductSource>(
+final entryProductCreatorProvider = Provider<EntryProductCreator>(
   (ref) => throw UnimplementedError(
-    'Override productSourceProvider in the ProviderScope.',
+    'Override entryProductCreatorProvider in the ProviderScope.',
   ),
 );
 

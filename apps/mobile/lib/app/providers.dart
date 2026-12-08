@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
@@ -10,10 +9,12 @@ import '../gen/rest_client.dart';
 import '../kernel/clock.dart';
 import '../kernel/local_date.dart';
 import '../kernel/uuid.dart';
+import '../products/products.dart';
 import '../settings/settings.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
+import 'product_adapters.dart';
 import 'route_guard.dart';
 
 /// Riverpod providers of the composition root (ARCHITECTURE AD9). The modules declare the providers
@@ -46,8 +47,21 @@ List<Override> appOverrides() => [
     if (userId == null) return const _SignedOutEntries();
     return DriftEntryRepository(ref.watch(appDatabaseProvider), userId);
   }),
-  productSourceProvider.overrideWithValue(
-    kDebugMode ? const DevSeedProductSource() : const NoProducts(),
+  // The device products of the signed-in user: own, favorites, recents (BR-001).
+  localProductsProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutProducts();
+    return DriftLocalProducts(ref.watch(appDatabaseProvider), userId);
+  }),
+  productsApiProvider.overrideWith(
+    (ref) => ApiProducts(ref.watch(restClientProvider).products),
+  ),
+  productsClockProvider.overrideWithValue(const SystemClock()),
+  productsUuidProvider.overrideWithValue(RandomUuid()),
+  scannerViewBuilderProvider.overrideWithValue(cameraScannerView),
+  openSystemSettingsProvider.overrideWithValue(openAppSettings),
+  entryProductCreatorProvider.overrideWith(
+    (ref) => ProductsEntryCreator(ref.watch(productFromEntryProvider)),
   ),
   dailyGoalsProvider.overrideWith((ref) {
     final load = ref.watch(goalsProvider).value;
@@ -78,14 +92,6 @@ final currentUserIdProvider = Provider<String?>((ref) {
   return ref.watch(authGatewayProvider).currentUserId;
 });
 
-/// No products source in release builds: M3 has none (M4 adds the products module).
-class NoProducts implements ProductSource {
-  const NoProducts();
-
-  @override
-  List<ProductSnapshot> products() => const [];
-}
-
 /// Stands in while nobody is signed in, so a screen that is still on its way out never reads or writes
 /// another user's rows (BR-001). It has no data and refuses every save.
 class _SignedOutEntries implements EntryRepository {
@@ -99,6 +105,27 @@ class _SignedOutEntries implements EntryRepository {
 
   @override
   Future<SaveResult> save(DiaryEntry entry) async => const SaveFailed();
+}
+
+/// Stands in for the device products while nobody is signed in, like [_SignedOutEntries]: no data and
+/// every save refused (BR-001).
+class _SignedOutProducts implements LocalProducts {
+  const _SignedOutProducts();
+
+  @override
+  Future<List<Product>> search(String query) async => const [];
+
+  @override
+  Future<List<Product>> byBarcode(String code) async => const [];
+
+  @override
+  Future<Product?> findOwn(String id) async => null;
+
+  @override
+  Future<List<Product>> ownWithBarcode(String code) async => const [];
+
+  @override
+  Future<LocalSave> saveOwn(Product product) async => const LocalSaveFailed();
 }
 
 /// The current [AuthStatus], starting with the restored session and then following changes.

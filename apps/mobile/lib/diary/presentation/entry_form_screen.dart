@@ -19,7 +19,7 @@ import '../domain/units.dart';
 import 'diary_format.dart';
 import 'diary_providers.dart';
 import 'meal_card.dart';
-import 'screen_header.dart';
+import '../../ui/screen_header.dart';
 
 /// The quantity form (UF-003 step 3): quantity, unit, meal and date with a live preview. One screen
 /// for a new entry ([EntryFormScreen.create]) and for changing or deleting one ([EntryFormScreen.edit]).
@@ -235,6 +235,24 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _finish(deleted);
   }
 
+  /// "Add as product" on an entry without a product: its values become a private own product (UF-005).
+  Future<void> _addAsProduct() async {
+    setState(() => _busy = true);
+    final saved = await ref
+        .read(entryProductCreatorProvider)
+        .create(widget.snapshot);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved ? l10n.productAddedFromEntry : l10n.productNotSaved,
+        ),
+      ),
+    );
+  }
+
   /// Pops after a success; a failure keeps the form and says so (UF-002).
   void _finish(bool success) {
     if (!mounted) return;
@@ -358,6 +376,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               label: l10n.save,
               onPressed: quantity == null || _busy ? null : _save,
             ),
+            if (_editing && snapshot.source == EntrySource.manual) ...[
+              const SizedBox(height: 12),
+              SecondaryButton(
+                label: l10n.productAddFromEntry,
+                onPressed: _busy ? null : _addAsProduct,
+              ),
+            ],
             if (_editing) ...[
               const SizedBox(height: 12),
               SecondaryButton(
