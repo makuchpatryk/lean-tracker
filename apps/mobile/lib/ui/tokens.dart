@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens copied once from docs/DESIGN.html (CSS variables `.light` and `.dark`, identical on
+/// Design tokens copied once from .ai-flow/docs/design.html (CSS variables `.light` and `.dark`, identical on
 /// all 14 boards). Widgets read them through [AppPalette] on the theme, never as color literals.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {

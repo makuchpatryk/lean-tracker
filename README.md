@@ -47,4 +47,4 @@ make sync-contract   # copy apps/api/openapi.yaml to apps/mobile/openapi.yaml
 
 ## Docs
 
-- [PRD](docs/PRD.md)
+- [PRD](.ai-flow/docs/prd.md)
