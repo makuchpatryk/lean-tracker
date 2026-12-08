@@ -1,3 +1,5 @@
+issue: #9 https://github.com/makuchpatryk/lean-tracker/issues/9
+
 | Date and time | Stage | Event or decision | Result |
 | --- | --- | --- | --- |
 | 2026-12-08 12:07 | biz-analysis | task folder created | .ai-flow/tasks/01-products-scan-search |

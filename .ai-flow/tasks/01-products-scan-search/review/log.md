@@ -1,3 +1,5 @@
+issue: #9 https://github.com/makuchpatryk/lean-tracker/issues/9
+
 | Date and time | Stage | Event or decision | Result |
 | --- | --- | --- | --- |
 | 2026-12-08 19:15 | review | round 1 started | scope: uncommitted, workspace: feature/01-products-scan-search |
