@@ -12,6 +12,12 @@ enum ErrorCode {
   validationError('VALIDATION_ERROR'),
   @JsonValue('SETTINGS_NOT_FOUND')
   settingsNotFound('SETTINGS_NOT_FOUND'),
+  @JsonValue('PRODUCT_NOT_FOUND')
+  productNotFound('PRODUCT_NOT_FOUND'),
+  @JsonValue('DUPLICATE_BARCODE')
+  duplicateBarcode('DUPLICATE_BARCODE'),
+  @JsonValue('FORBIDDEN')
+  forbidden('FORBIDDEN'),
   @JsonValue('INTERNAL_ERROR')
   internalError('INTERNAL_ERROR'),
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.

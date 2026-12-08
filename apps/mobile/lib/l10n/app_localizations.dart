@@ -518,12 +518,6 @@ abstract class AppLocalizations {
   /// **'Add to: {meal}'**
   String addTo(String meal);
 
-  /// Shown on Add entry when there is no product source (M3 release builds).
-  ///
-  /// In en, this message translates to:
-  /// **'No products yet'**
-  String get noProducts;
-
   /// Energy per 100 g or ml of a product.
   ///
   /// In en, this message translates to:
@@ -655,6 +649,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'minus'**
   String get a11yNegative;
+
+  /// Label of the product search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search products'**
+  String get productsSearchLabel;
+
+  /// Button that opens the barcode scanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan barcode'**
+  String get productsScan;
+
+  /// Shown when a name search finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No products found'**
+  String get productsNoResults;
+
+  /// Option to create an own product.
+  ///
+  /// In en, this message translates to:
+  /// **'Add own product'**
+  String get productsAddOwn;
+
+  /// Option to log food by typing its values without saving a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter without a product'**
+  String get productsEnterWithout;
+
+  /// Note above the results when the API cannot be reached (BR-014).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection: showing only products stored on this device.'**
+  String get productsOfflineResults;
+
+  /// Tag on the user's own product in a list.
+  ///
+  /// In en, this message translates to:
+  /// **'Your product'**
+  String get productsMine;
+
+  /// Tag on a product another user shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get productsShared;
+
+  /// Screen reader label of the edit button on an own product.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit product'**
+  String get productsEditProduct;
+
+  /// Title of the scan screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan barcode'**
+  String get scanTitle;
+
+  /// Shown when the camera permission is denied (BP-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off. Allow it in the system settings to scan barcodes.'**
+  String get scanPermissionDenied;
+
+  /// Link to the system settings of the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get scanOpenSettings;
+
+  /// Shown when the camera cannot start.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera is not available.'**
+  String get scanCameraUnavailable;
+
+  /// Shown while a scanned barcode is looked up.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up the product…'**
+  String get scanLookingUp;
+
+  /// OFFLINE_LOOKUP_UNAVAILABLE message (FR-005, BR-014).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection, and this product is not stored on this device.'**
+  String get scanOfflineUnavailable;
+
+  /// Shown when a scanned barcode is unknown (BR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'No product has the barcode {barcode}.'**
+  String scanNotFound(String barcode);
+
+  /// Title above several products with the same barcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the product'**
+  String get scanPickTitle;
+
+  /// Option to go back to the name search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get scanSearchByName;
+
+  /// Title of the own-product form for a new product.
+  ///
+  /// In en, this message translates to:
+  /// **'New product'**
+  String get productFormNewTitle;
+
+  /// Title of the own-product form for an existing product.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit product'**
+  String get productFormEditTitle;
+
+  /// Title of the form that logs values without saving a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter without a product'**
+  String get productFormManualTitle;
+
+  /// Label of the product name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get productNameLabel;
+
+  /// Label of the product brand field.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand (optional)'**
+  String get productBrandLabel;
+
+  /// Label of the product barcode field.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode (optional)'**
+  String get productBarcodeLabel;
+
+  /// Label of the product energy field.
+  ///
+  /// In en, this message translates to:
+  /// **'Energy per 100 (kcal)'**
+  String get productKcalLabel;
+
+  /// Label of the product protein field.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein per 100 (g)'**
+  String get productProteinLabel;
+
+  /// Label of the product fat field.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat per 100 (g)'**
+  String get productFatLabel;
+
+  /// Label of the product carbohydrates field.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbohydrates per 100 (g)'**
+  String get productCarbsLabel;
+
+  /// Label of the product serving size field.
+  ///
+  /// In en, this message translates to:
+  /// **'Serving size (optional)'**
+  String get productServingLabel;
+
+  /// Choice: values are stated per 100 grams.
+  ///
+  /// In en, this message translates to:
+  /// **'per 100 g'**
+  String get productPer100g;
+
+  /// Choice: values are stated per 100 milliliters.
+  ///
+  /// In en, this message translates to:
+  /// **'per 100 ml'**
+  String get productPer100ml;
+
+  /// Switch that makes an own product visible to others (BR-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Share with other users'**
+  String get productShare;
+
+  /// Hint under the share switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Others can find it by name or barcode. You can turn this off any time.'**
+  String get productShareHint;
+
+  /// Save button of the own-product form.
+  ///
+  /// In en, this message translates to:
+  /// **'Save product'**
+  String get productSave;
+
+  /// Button of the form that logs values without saving a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get productContinue;
+
+  /// Delete button of the own-product form.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete product'**
+  String get productDelete;
+
+  /// Question of the delete-product dialog (FR-008, BR-007).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this product? Entries you already logged stay as they are.'**
+  String get productDeleteQuestion;
+
+  /// Shown when an own product cannot be stored.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the product.'**
+  String get productNotSaved;
+
+  /// Error under the product name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name of 1 to 120 characters.'**
+  String get productErrorName;
+
+  /// Error under the product brand field.
+  ///
+  /// In en, this message translates to:
+  /// **'The brand can have up to 80 characters.'**
+  String get productErrorBrand;
+
+  /// Error under the product barcode field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 8 to 13 digits.'**
+  String get productErrorBarcode;
+
+  /// Error under the barcode field when it is already used (D-68).
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a product with this barcode.'**
+  String get productErrorDuplicateBarcode;
+
+  /// Error under the product energy field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter kcal from 0 to 9999.'**
+  String get productErrorKcal;
+
+  /// Error under a product protein, fat or carbohydrates field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value from 0 to 100.'**
+  String get productErrorMacro;
+
+  /// Error under the product serving size field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a size from 0.1 to 10000.'**
+  String get productErrorServing;
+
+  /// Button on an entry without a product that saves its values as an own product (UF-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Add as product'**
+  String get productAddFromEntry;
+
+  /// Confirmation after an entry's values were saved as a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your products.'**
+  String get productAddedFromEntry;
+
+  /// Title of the information screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutTitle;
+
+  /// Attribution required by the ODbL for Open Food Facts data.
+  ///
+  /// In en, this message translates to:
+  /// **'Food data comes from Open Food Facts (openfoodfacts.org), made available under the Open Database License (ODbL). Individual contents are under the Database Contents License.'**
+  String get aboutOffAttribution;
+
+  /// Settings row that opens the information screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About and data sources'**
+  String get settingsAbout;
 }
 
 class _AppLocalizationsDelegate

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../ui/theme.dart';
-import '../../ui/tokens.dart';
+import 'theme.dart';
+import 'tokens.dart';
 
-/// Back arrow and a title, the top of the Diary's inner screens.
+/// Back arrow and a title, the top of the inner screens of the Diary and the products flow.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({required this.title, super.key});
 

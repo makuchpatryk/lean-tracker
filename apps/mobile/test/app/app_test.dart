@@ -30,7 +30,6 @@ Future<void> pumpApp(
           goals ?? FakeGoalsRepository(),
         ),
         entryRepositoryProvider.overrideWithValue(FakeEntryRepository()),
-        productSourceProvider.overrideWithValue(const FakeProductSource()),
         dailyGoalsProvider.overrideWithValue(
           const DailyGoals(kcal: 2200, protein: 150, fat: 70, carbs: 240),
         ),

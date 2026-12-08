@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../auth/auth.dart';
 import '../diary/diary.dart';
 import '../kernel/local_date.dart';
+import '../l10n/app_localizations.dart';
+import '../products/products.dart';
 import '../settings/settings.dart';
+import 'product_adapters.dart';
 import 'providers.dart';
 import 'route_guard.dart';
 import 'shell_scaffold.dart';
@@ -98,16 +101,105 @@ final routerProvider = Provider<GoRouter>((ref) {
                       final params = _mealAndDate(state);
                       if (params == null) return const SizedBox.shrink();
                       final (:meal, :date) = params;
-                      return AddEntryScreen(
-                        meal: meal,
-                        date: date,
-                        onPickProduct: (product) => context.go(
-                          '${Routes.diaryAddQuantity}?meal=${meal.name}&date=${date.toIso()}',
-                          extra: product,
+                      final query = _mealDateQuery(meal, date);
+                      final l10n = AppLocalizations.of(context);
+                      return AddProductScreen(
+                        title: l10n.addTo(DiaryFormat(l10n).mealName(meal)),
+                        onPick: (product) => context.go(
+                          '${Routes.diaryAddQuantity}?$query',
+                          extra: snapshotOfProduct(product),
+                        ),
+                        onScan: () =>
+                            context.go('${Routes.diaryAddScan}?$query'),
+                        onCreateOwn: () =>
+                            context.go('${Routes.diaryAddNew}?$query'),
+                        onEnterWithout: () =>
+                            context.go('${Routes.diaryAddManual}?$query'),
+                        onEdit: (product) => context.go(
+                          '${Routes.diaryAddEdit}/${product.id}?$query',
                         ),
                       );
                     },
                     routes: [
+                      GoRoute(
+                        path: 'scan',
+                        redirect: _redirectWithoutMealAndDate,
+                        builder: (context, state) {
+                          final params = _mealAndDate(state);
+                          if (params == null) return const SizedBox.shrink();
+                          final query = _mealDateQuery(
+                            params.meal,
+                            params.date,
+                          );
+                          return ScanScreen(
+                            onPick: (product) => context.go(
+                              '${Routes.diaryAddQuantity}?$query',
+                              extra: snapshotOfProduct(product),
+                            ),
+                            onCreateOwn: (barcode) => context.go(
+                              '${Routes.diaryAddNew}?$query&barcode=$barcode',
+                            ),
+                            onEnterWithout: () =>
+                                context.go('${Routes.diaryAddManual}?$query'),
+                            onSearchByName: () =>
+                                context.go('${Routes.diaryAdd}?$query'),
+                          );
+                        },
+                      ),
+                      GoRoute(
+                        path: 'new',
+                        redirect: _redirectWithoutMealAndDate,
+                        builder: (context, state) {
+                          final params = _mealAndDate(state);
+                          if (params == null) return const SizedBox.shrink();
+                          final query = _mealDateQuery(
+                            params.meal,
+                            params.date,
+                          );
+                          return ProductFormScreen.create(
+                            // The barcode comes from a scan; the form validates it like typed text.
+                            initialBarcode:
+                                state.uri.queryParameters['barcode'],
+                            onSaved: (product) => context.go(
+                              '${Routes.diaryAddQuantity}?$query',
+                              extra: snapshotOfProduct(product),
+                            ),
+                          );
+                        },
+                      ),
+                      GoRoute(
+                        path: 'manual',
+                        redirect: _redirectWithoutMealAndDate,
+                        builder: (context, state) {
+                          final params = _mealAndDate(state);
+                          if (params == null) return const SizedBox.shrink();
+                          final query = _mealDateQuery(
+                            params.meal,
+                            params.date,
+                          );
+                          return ProductFormScreen.entryOnly(
+                            onValues: (values) => context.go(
+                              '${Routes.diaryAddQuantity}?$query',
+                              extra: snapshotOfValues(values),
+                            ),
+                          );
+                        },
+                      ),
+                      GoRoute(
+                        path: 'edit/:id',
+                        redirect: _redirectWithoutMealAndDate,
+                        builder: (context, state) {
+                          final params = _mealAndDate(state);
+                          if (params == null) return const SizedBox.shrink();
+                          final back =
+                              '${Routes.diaryAdd}?${_mealDateQuery(params.meal, params.date)}';
+                          return EditProductScreen(
+                            productId: state.pathParameters['id'] ?? '',
+                            onSaved: (_) => context.go(back),
+                            onDeleted: () => context.go(back),
+                          );
+                        },
+                      ),
                       GoRoute(
                         path: 'quantity',
                         redirect: (_, state) =>
@@ -146,6 +238,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.settings,
                 builder: (context, _) => SettingsScreen(
                   onEditGoals: () => context.go(Routes.editGoals),
+                  onOpenAbout: () => context.go(Routes.about),
                   onSignOut: () => ref.read(signOutProvider)(),
                 ),
                 routes: [
@@ -154,6 +247,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, _) => EditGoalsScreen(
                       onDone: () => context.go(Routes.settings),
                     ),
+                  ),
+                  GoRoute(
+                    path: 'about',
+                    builder: (_, _) => const AboutScreen(),
                   ),
                 ],
               ),
@@ -164,6 +261,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Query string that carries the meal and the day through the add-product screens.
+String _mealDateQuery(Meal meal, LocalDate date) =>
+    'meal=${meal.name}&date=${date.toIso()}';
+
+/// Sends a route without a valid meal and day back to the Diary (untrusted boundary).
+String? _redirectWithoutMealAndDate(BuildContext _, GoRouterState state) =>
+    _mealAndDate(state) == null ? Routes.diary : null;
 
 /// The `meal` (path or query) and `date` (query) of a Diary child route, or null when either is not a
 /// known value. A redirect sends such a route to the Diary, so a builder only sees valid ones.

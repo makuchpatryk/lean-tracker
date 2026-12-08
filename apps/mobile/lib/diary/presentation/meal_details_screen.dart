@@ -10,7 +10,7 @@ import '../domain/meal.dart';
 import '../domain/nutrition.dart';
 import 'diary_format.dart';
 import 'diary_providers.dart';
-import 'screen_header.dart';
+import '../../ui/screen_header.dart';
 
 /// The entries of one meal on one day, with the meal's kcal (UF-002). Tapping an entry opens the edit
 /// form; "Add product" opens Add entry.

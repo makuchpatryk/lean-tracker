@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/diary/application/daily_goals.dart';
-import 'package:lean_tracker/diary/application/product_source.dart';
 import 'package:lean_tracker/diary/presentation/diary_providers.dart';
 import 'package:lean_tracker/l10n/app_localizations.dart';
 import 'package:lean_tracker/ui/theme.dart';
@@ -21,8 +20,8 @@ Future<FakeEntryRepository> pumpDiaryScreen(
   FakeEntryRepository? repository,
   Locale locale = const Locale('en'),
   double textScale = 1,
-  ProductSource products = const FakeProductSource(),
   DailyGoals? goals = testGoals,
+  FakeEntryProductCreator? productCreator,
 }) async {
   tester.view
     ..physicalSize = const Size(1080, 4200)
@@ -33,10 +32,12 @@ Future<FakeEntryRepository> pumpDiaryScreen(
     ProviderScope(
       overrides: [
         entryRepositoryProvider.overrideWithValue(entries),
-        productSourceProvider.overrideWithValue(products),
         dailyGoalsProvider.overrideWithValue(goals),
         clockProvider.overrideWithValue(FakeClock()),
         uuidProvider.overrideWithValue(FakeUuid()),
+        entryProductCreatorProvider.overrideWithValue(
+          productCreator ?? FakeEntryProductCreator(),
+        ),
       ],
       child: MaterialApp(
         locale: locale,

@@ -242,9 +242,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get noProducts => 'Brak produktów';
-
-  @override
   String per100(String kcal, String unit) {
     return '$kcal kcal / 100 $unit';
   }
@@ -317,4 +314,162 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get a11yNegative => 'minus';
+
+  @override
+  String get productsSearchLabel => 'Szukaj produktów';
+
+  @override
+  String get productsScan => 'Skanuj kod kreskowy';
+
+  @override
+  String get productsNoResults => 'Nie znaleziono produktów';
+
+  @override
+  String get productsAddOwn => 'Dodaj własny produkt';
+
+  @override
+  String get productsEnterWithout => 'Wpisz bez produktu';
+
+  @override
+  String get productsOfflineResults =>
+      'Brak połączenia: widać tylko produkty zapisane na tym telefonie.';
+
+  @override
+  String get productsMine => 'Twój produkt';
+
+  @override
+  String get productsShared => 'Udostępniony';
+
+  @override
+  String get productsEditProduct => 'Edytuj produkt';
+
+  @override
+  String get scanTitle => 'Skanuj kod kreskowy';
+
+  @override
+  String get scanPermissionDenied =>
+      'Dostęp do aparatu jest wyłączony. Włącz go w ustawieniach systemu, aby skanować kody.';
+
+  @override
+  String get scanOpenSettings => 'Otwórz ustawienia';
+
+  @override
+  String get scanCameraUnavailable => 'Aparat jest niedostępny.';
+
+  @override
+  String get scanLookingUp => 'Szukam produktu…';
+
+  @override
+  String get scanOfflineUnavailable =>
+      'Brak połączenia, a tego produktu nie ma na tym telefonie.';
+
+  @override
+  String scanNotFound(String barcode) {
+    return 'Żaden produkt nie ma kodu $barcode.';
+  }
+
+  @override
+  String get scanPickTitle => 'Wybierz produkt';
+
+  @override
+  String get scanSearchByName => 'Szukaj po nazwie';
+
+  @override
+  String get productFormNewTitle => 'Nowy produkt';
+
+  @override
+  String get productFormEditTitle => 'Edytuj produkt';
+
+  @override
+  String get productFormManualTitle => 'Wpisz bez produktu';
+
+  @override
+  String get productNameLabel => 'Nazwa';
+
+  @override
+  String get productBrandLabel => 'Marka (opcjonalnie)';
+
+  @override
+  String get productBarcodeLabel => 'Kod kreskowy (opcjonalnie)';
+
+  @override
+  String get productKcalLabel => 'Energia na 100 (kcal)';
+
+  @override
+  String get productProteinLabel => 'Białko na 100 (g)';
+
+  @override
+  String get productFatLabel => 'Tłuszcz na 100 (g)';
+
+  @override
+  String get productCarbsLabel => 'Węglowodany na 100 (g)';
+
+  @override
+  String get productServingLabel => 'Wielkość porcji (opcjonalnie)';
+
+  @override
+  String get productPer100g => 'na 100 g';
+
+  @override
+  String get productPer100ml => 'na 100 ml';
+
+  @override
+  String get productShare => 'Udostępnij innym użytkownikom';
+
+  @override
+  String get productShareHint =>
+      'Inni znajdą go po nazwie lub kodzie. Możesz to wyłączyć w każdej chwili.';
+
+  @override
+  String get productSave => 'Zapisz produkt';
+
+  @override
+  String get productContinue => 'Dalej';
+
+  @override
+  String get productDelete => 'Usuń produkt';
+
+  @override
+  String get productDeleteQuestion =>
+      'Usunąć ten produkt? Wpisy, które już dodałeś, zostaną bez zmian.';
+
+  @override
+  String get productNotSaved => 'Nie udało się zapisać produktu.';
+
+  @override
+  String get productErrorName => 'Wpisz nazwę od 1 do 120 znaków.';
+
+  @override
+  String get productErrorBrand => 'Marka może mieć do 80 znaków.';
+
+  @override
+  String get productErrorBarcode => 'Wpisz od 8 do 13 cyfr.';
+
+  @override
+  String get productErrorDuplicateBarcode => 'Masz już produkt z tym kodem.';
+
+  @override
+  String get productErrorKcal => 'Wpisz kcal od 0 do 9999.';
+
+  @override
+  String get productErrorMacro => 'Wpisz wartość od 0 do 100.';
+
+  @override
+  String get productErrorServing => 'Wpisz wielkość od 0,1 do 10000.';
+
+  @override
+  String get productAddFromEntry => 'Dodaj jako produkt';
+
+  @override
+  String get productAddedFromEntry => 'Dodano do Twoich produktów.';
+
+  @override
+  String get aboutTitle => 'O aplikacji';
+
+  @override
+  String get aboutOffAttribution =>
+      'Dane o żywności pochodzą z Open Food Facts (openfoodfacts.org), udostępnione na licencji Open Database License (ODbL). Poszczególne treści podlegają licencji Database Contents License.';
+
+  @override
+  String get settingsAbout => 'O aplikacji i źródła danych';
 }

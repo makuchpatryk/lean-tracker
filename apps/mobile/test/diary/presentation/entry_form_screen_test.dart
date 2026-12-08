@@ -41,6 +41,8 @@ String get quantityText =>
     '';
 
 void main() {
+  addAsProductTests();
+
   testWidgets('an invalid quantity shows the UF-003 error and disables Save', (
     tester,
   ) async {
@@ -216,5 +218,57 @@ void main() {
 
       expect(find.text('Delete entry'), findsNothing);
     });
+  });
+}
+
+void addAsProductTests() {
+  testWidgets('an entry without a product can be added as a product (UF-005)', (
+    tester,
+  ) async {
+    final creator = FakeEntryProductCreator();
+    final repository = FakeEntryRepository();
+    await repository.save(entryOf(snapshot: plainProduct));
+    await pumpDiaryScreen(
+      tester,
+      const EntryFormScreen.edit(entryId: 'e1'),
+      repository: repository,
+      productCreator: creator,
+    );
+
+    await tapVisible(tester, find.text('Add as product'));
+    await tester.pumpAndSettle();
+
+    expect(creator.created.single, plainProduct);
+    expect(find.text('Added to your products.'), findsOneWidget);
+  });
+
+  testWidgets('an entry from a real product has no "Add as product"', (
+    tester,
+  ) async {
+    final repository = FakeEntryRepository();
+    await repository.save(entryOf(snapshot: servingProduct));
+    await pumpDiaryScreen(
+      tester,
+      const EntryFormScreen.edit(entryId: 'e1'),
+      repository: repository,
+    );
+
+    expect(find.text('Add as product'), findsNothing);
+  });
+
+  testWidgets('a failed save says so', (tester) async {
+    final repository = FakeEntryRepository();
+    await repository.save(entryOf(snapshot: plainProduct));
+    await pumpDiaryScreen(
+      tester,
+      const EntryFormScreen.edit(entryId: 'e1'),
+      repository: repository,
+      productCreator: FakeEntryProductCreator(saved: false),
+    );
+
+    await tapVisible(tester, find.text('Add as product'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not save the product.'), findsOneWidget);
   });
 }
