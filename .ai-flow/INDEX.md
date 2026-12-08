@@ -4,7 +4,7 @@ This folder holds the AI Flow data of the project: its documents and its tasks. 
 
 ## Docs
 
-`docs/` holds the project documents. `/ai-workflow:docs` creates them; a missing file means it was not created yet.
+`docs/` holds the project documents. `/ai-flow:docs` creates them; a missing file means it was not created yet.
 
 - [docs/architecture.md](docs/architecture.md) - layers, stack, dependency rules
 - [docs/code-quality.md](docs/code-quality.md) - principles, style, tests, review checklist
