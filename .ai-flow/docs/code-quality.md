@@ -84,5 +84,3 @@ Single sources of truth:
 - [ ] Right module and layer? Dependency rule and module boundaries respected ([architecture.md](architecture.md))?
 - [ ] Input validated at the boundary, errors mapped at the edge, nothing sensitive logged?
 - [ ] Tests for the logic; lint and unit tests clean?
-
-Known debt: dev seed products in `apps/mobile/lib/diary/infrastructure/dev_seed_products.dart` (code that ships, behind `kDebugMode`). Removed in M4, when the products module replaces the `ProductSource` override.
