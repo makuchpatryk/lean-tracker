@@ -11,11 +11,13 @@ import '../kernel/local_date.dart';
 import '../kernel/uuid.dart';
 import '../products/products.dart';
 import '../settings/settings.dart';
+import '../summary/summary.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
 import 'product_adapters.dart';
 import 'route_guard.dart';
+import 'summary_adapters.dart';
 
 /// Riverpod providers of the composition root (ARCHITECTURE AD9). The modules declare the providers
 /// their screens need; this file plugs in the real adapters and derives what the router watches.
@@ -53,6 +55,16 @@ List<Override> appOverrides() => [
     if (userId == null) return const _SignedOutProducts();
     return DriftLocalProducts(ref.watch(appDatabaseProvider), userId);
   }),
+  favoritesStoreProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutFavorites();
+    return DriftFavorites(ref.watch(appDatabaseProvider), userId);
+  }),
+  recentsStoreProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutRecents();
+    return DriftRecents(ref.watch(appDatabaseProvider), userId);
+  }),
   productsApiProvider.overrideWith(
     (ref) => ApiProducts(ref.watch(restClientProvider).products),
   ),
@@ -62,6 +74,9 @@ List<Override> appOverrides() => [
   openSystemSettingsProvider.overrideWithValue(openAppSettings),
   entryProductCreatorProvider.overrideWith(
     (ref) => ProductsEntryCreator(ref.watch(productFromEntryProvider)),
+  ),
+  entryUsageRecorderProvider.overrideWith(
+    (ref) => ProductsUsageRecorder(ref.watch(recordRecentProvider)),
   ),
   dailyGoalsProvider.overrideWith((ref) {
     final load = ref.watch(goalsProvider).value;
@@ -77,6 +92,14 @@ List<Override> appOverrides() => [
   }),
   clockProvider.overrideWithValue(const SystemClock()),
   uuidProvider.overrideWithValue(RandomUuid()),
+  // The summary reads the diary's entries and goals through adapters; it imports neither (AD3).
+  weekEntriesProvider.overrideWith(
+    (ref) => DiaryWeekEntries(ref.watch(entryRepositoryProvider)),
+  ),
+  weekGoalsProvider.overrideWith(
+    (ref) => weekGoalsOf(ref.watch(dailyGoalsProvider)),
+  ),
+  summaryClockProvider.overrideWithValue(const SystemClock()),
 ];
 
 /// The one device database, closed when the scope is disposed.
@@ -104,7 +127,15 @@ class _SignedOutEntries implements EntryRepository {
   Future<DiaryEntry?> findById(String id) async => null;
 
   @override
+  Stream<List<DiaryEntry>> watchRange(LocalDate from, LocalDate to) =>
+      Stream.value(const []);
+
+  @override
   Future<SaveResult> save(DiaryEntry entry) async => const SaveFailed();
+
+  @override
+  Future<SaveResult> saveAll(List<DiaryEntry> entries) async =>
+      const SaveFailed();
 }
 
 /// Stands in for the device products while nobody is signed in, like [_SignedOutEntries]: no data and
@@ -126,6 +157,41 @@ class _SignedOutProducts implements LocalProducts {
 
   @override
   Future<LocalSave> saveOwn(Product product) async => const LocalSaveFailed();
+}
+
+/// Stands in for the favorites while nobody is signed in: no data, every change refused (BR-001).
+class _SignedOutFavorites implements FavoritesStore {
+  const _SignedOutFavorites();
+
+  @override
+  Stream<List<Product>> watchFavorites() => Stream.value(const []);
+
+  @override
+  Stream<bool> watchIsFavorite(String key) => Stream.value(false);
+
+  @override
+  Future<FavoriteToggle> toggle(
+    Product product, {
+    required String id,
+    required DateTime now,
+  }) async => FavoriteToggle.notSaved;
+}
+
+/// Stands in for the recents while nobody is signed in: no data, every record refused (BR-001).
+class _SignedOutRecents implements RecentsStore {
+  const _SignedOutRecents();
+
+  @override
+  Stream<List<RecentProduct>> watchRecents() => Stream.value(const []);
+
+  @override
+  Future<RecentSave> record(
+    Product product, {
+    required double quantity,
+    required RecentUnit unit,
+    required DateTime now,
+    required int limit,
+  }) async => const RecentNotSaved();
 }
 
 /// The current [AuthStatus], starting with the restored session and then following changes.

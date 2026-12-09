@@ -6,13 +6,29 @@ import '../../kernel/uuid.dart';
 import '../application/lookup_barcode.dart';
 import '../application/own_products.dart';
 import '../application/product_ports.dart';
+import '../application/record_recent.dart';
 import '../application/search_products.dart';
+import '../application/toggle_favorite.dart';
+import '../domain/product.dart';
+import '../domain/recent_product.dart';
 
 /// Override points (ARCHITECTURE AD9): `app/` plugs in the real adapters, tests plug in fakes. A
 /// provider that is not overridden fails loudly instead of running with a hidden default.
 final localProductsProvider = Provider<LocalProducts>(
   (ref) => throw UnimplementedError(
     'Override localProductsProvider in the ProviderScope.',
+  ),
+);
+
+final favoritesStoreProvider = Provider<FavoritesStore>(
+  (ref) => throw UnimplementedError(
+    'Override favoritesStoreProvider in the ProviderScope.',
+  ),
+);
+
+final recentsStoreProvider = Provider<RecentsStore>(
+  (ref) => throw UnimplementedError(
+    'Override recentsStoreProvider in the ProviderScope.',
   ),
 );
 
@@ -103,4 +119,34 @@ final productFromEntryProvider = Provider(
 /// An own product by id, for the edit form. Auto-disposed, so reopening reads the stored product.
 final ownProductProvider = FutureProvider.autoDispose.family(
   (ref, String id) => ref.watch(localProductsProvider).findOwn(id),
+);
+
+final toggleFavoriteProvider = Provider(
+  (ref) => ToggleFavorite(
+    ref.watch(favoritesStoreProvider),
+    ref.watch(productsClockProvider),
+    ref.watch(productsUuidProvider),
+  ),
+);
+
+final recordRecentProvider = Provider(
+  (ref) => RecordRecent(
+    ref.watch(recentsStoreProvider),
+    ref.watch(productsClockProvider),
+  ),
+);
+
+/// The favorites, live (FR-009).
+final favoritesProvider = StreamProvider.autoDispose<List<Product>>(
+  (ref) => ref.watch(favoritesStoreProvider).watchFavorites(),
+);
+
+/// The recents, last used first, live (FR-009).
+final recentsProvider = StreamProvider.autoDispose<List<RecentProduct>>(
+  (ref) => ref.watch(recentsStoreProvider).watchRecents(),
+);
+
+/// Whether the product with this key is a favorite, live: the star state.
+final isFavoriteProvider = StreamProvider.autoDispose.family<bool, String>(
+  (ref, key) => ref.watch(favoritesStoreProvider).watchIsFavorite(key),
 );

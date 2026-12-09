@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/diary/application/entry_product_creator.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
+import 'package:lean_tracker/diary/application/entry_usage_recorder.dart';
 import 'package:lean_tracker/diary/domain/diary_entry.dart';
 import 'package:lean_tracker/diary/domain/product_snapshot.dart';
+import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/kernel/clock.dart';
 import 'package:lean_tracker/kernel/local_date.dart';
 import 'package:lean_tracker/kernel/uuid.dart';
@@ -141,6 +143,32 @@ class FakeEntryRepository implements EntryRepository {
     }
   }
 
+  List<DiaryEntry> _range(LocalDate from, LocalDate to) {
+    final live = _rows.values
+        .where(
+          (e) =>
+              e.deletedAt == null &&
+              e.entryDate.compareTo(from) >= 0 &&
+              e.entryDate.compareTo(to) <= 0,
+        )
+        .toList();
+    live.sort((a, b) {
+      final byDate = a.entryDate.compareTo(b.entryDate);
+      if (byDate != 0) return byDate;
+      final byTime = a.updatedAt.compareTo(b.updatedAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
+    return live;
+  }
+
+  @override
+  Stream<List<DiaryEntry>> watchRange(LocalDate from, LocalDate to) async* {
+    yield _range(from, to);
+    await for (final _ in _changes.stream) {
+      yield _range(from, to);
+    }
+  }
+
   @override
   Future<DiaryEntry?> findById(String id) async {
     final row = _rows[id];
@@ -152,6 +180,17 @@ class FakeEntryRepository implements EntryRepository {
     if (failSaves) return const SaveFailed();
     saves.add(entry);
     _rows[entry.id] = entry;
+    _changes.add(null);
+    return const Saved();
+  }
+
+  @override
+  Future<SaveResult> saveAll(List<DiaryEntry> entries) async {
+    if (failSaves) return const SaveFailed();
+    saves.addAll(entries);
+    for (final entry in entries) {
+      _rows[entry.id] = entry;
+    }
     _changes.add(null);
     return const Saved();
   }
@@ -187,5 +226,24 @@ class FakeEntryProductCreator implements EntryProductCreator {
   Future<bool> create(ProductSnapshot snapshot) async {
     created.add(snapshot);
     return saved;
+  }
+}
+
+/// Records the usages it was told about. [fail] makes it throw, to prove a recorder error is swallowed.
+class FakeEntryUsageRecorder implements EntryUsageRecorder {
+  FakeEntryUsageRecorder({this.fail = false});
+
+  bool fail;
+  final recorded =
+      <({ProductSnapshot snapshot, double quantity, EntryUnit unit})>[];
+
+  @override
+  Future<void> record(
+    ProductSnapshot snapshot,
+    double quantity,
+    EntryUnit unit,
+  ) async {
+    if (fail) throw Exception('recorder failed');
+    recorded.add((snapshot: snapshot, quantity: quantity, unit: unit));
   }
 }

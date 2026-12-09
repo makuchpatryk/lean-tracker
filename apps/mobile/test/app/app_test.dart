@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/app/app.dart';
+import 'package:lean_tracker/app/summary_adapters.dart';
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/diary/diary.dart';
 import 'package:lean_tracker/settings/settings.dart';
+import 'package:lean_tracker/summary/summary.dart';
 import 'package:lean_tracker/ui/tokens.dart';
 
 import '../support/fakes.dart';
@@ -17,6 +19,8 @@ Future<void> pumpApp(
   FakeAuthGateway? gateway,
   FakeGoalsRepository? goals,
 }) async {
+  const dailyGoals = DailyGoals(kcal: 2200, protein: 150, fat: 70, carbs: 240);
+  final entries = FakeEntryRepository();
   tester.view
     ..physicalSize = const Size(1080, 2400)
     ..devicePixelRatio = 3;
@@ -29,10 +33,12 @@ Future<void> pumpApp(
         goalsRepositoryProvider.overrideWithValue(
           goals ?? FakeGoalsRepository(),
         ),
-        entryRepositoryProvider.overrideWithValue(FakeEntryRepository()),
-        dailyGoalsProvider.overrideWithValue(
-          const DailyGoals(kcal: 2200, protein: 150, fat: 70, carbs: 240),
-        ),
+        entryRepositoryProvider.overrideWithValue(entries),
+        weekEntriesProvider.overrideWithValue(DiaryWeekEntries(entries)),
+        weekGoalsProvider.overrideWithValue(weekGoalsOf(dailyGoals)),
+        summaryClockProvider.overrideWithValue(FakeClock()),
+        entryUsageRecorderProvider.overrideWithValue(FakeEntryUsageRecorder()),
+        dailyGoalsProvider.overrideWithValue(dailyGoals),
         clockProvider.overrideWithValue(FakeClock()),
         uuidProvider.overrideWithValue(FakeUuid()),
       ],
@@ -130,4 +136,32 @@ void main() {
       expect(find.text('Check your email'), findsOneWidget);
     },
   );
+
+  testWidgets('the bottom bar has Diary, Summary and Settings (UF-005)', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      gateway: FakeAuthGateway(initial: AuthStatus.signedIn),
+      goals: FakeGoalsRepository(
+        loadResult: const GoalsFound(
+          Goals(kcal: 2200, protein: 150, fat: 70, carbs: 240),
+        ),
+      ),
+    );
+
+    Finder inBar(String label) => find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
+    expect(inBar('Diary'), findsOneWidget);
+    expect(inBar('Summary'), findsOneWidget);
+    expect(inBar('Settings'), findsOneWidget);
+
+    await tester.tap(inBar('Summary'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Average (days with entries)'), findsOneWidget);
+  });
 }

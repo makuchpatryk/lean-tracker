@@ -107,6 +107,23 @@ final class DiaryEntry {
     );
   }
 
+  /// A new entry on [date] in [meal] with a new [id], the same snapshot, quantity and unit, and
+  /// `updatedAt` [now] (BP-004, BR-007). The source entry is not changed.
+  DiaryEntry copyTo({
+    required String id,
+    required LocalDate date,
+    required Meal meal,
+    required DateTime now,
+  }) => DiaryEntry._(
+    id: id,
+    entryDate: date,
+    meal: meal,
+    snapshot: snapshot,
+    quantity: quantity,
+    unit: unit,
+    updatedAt: now,
+  );
+
   /// A soft delete: [deletedAt] and [updatedAt] are [now] (PRD §13).
   DiaryEntry delete(DateTime now) => DiaryEntry._(
     id: id,

@@ -8,6 +8,7 @@ import '../kernel/local_date.dart';
 import '../l10n/app_localizations.dart';
 import '../products/products.dart';
 import '../settings/settings.dart';
+import '../summary/summary.dart';
 import 'product_adapters.dart';
 import 'providers.dart';
 import 'route_guard.dart';
@@ -90,8 +91,26 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                         onOpenEntry: (id) =>
                             context.go('${Routes.diaryEntry}/$id'),
+                        onCopy: () => context.go(
+                          '${Routes.diaryMeal}/${meal.name}/copy?date=${date.toIso()}',
+                        ),
                       );
                     },
+                    routes: [
+                      // The copy screen pops back to the meal on success (Q12).
+                      GoRoute(
+                        path: 'copy',
+                        redirect: _redirectWithoutMealAndDate,
+                        builder: (_, state) {
+                          final params = _mealAndDate(state);
+                          if (params == null) return const SizedBox.shrink();
+                          return CopyMealScreen(
+                            meal: params.meal,
+                            date: params.date,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'add',
@@ -108,6 +127,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                         onPick: (product) => context.go(
                           '${Routes.diaryAddQuantity}?$query',
                           extra: snapshotOfProduct(product),
+                        ),
+                        // A recent opens the form with the quantity and unit it was last used with (BP-003).
+                        onPickRecent: (recent) => context.go(
+                          '${Routes.diaryAddQuantity}?$query'
+                          '&quantity=${recent.quantity}&unit=${recent.unit.name}',
+                          extra: snapshotOfProduct(recent.product),
                         ),
                         onScan: () =>
                             context.go('${Routes.diaryAddScan}?$query'),
@@ -213,10 +238,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                           if (params == null || product is! ProductSnapshot) {
                             return const SizedBox.shrink();
                           }
+                          // The last quantity and unit of a recent come as text: untrusted until checked.
+                          final query = state.uri.queryParameters;
+                          final quantity = double.tryParse(
+                            query['quantity'] ?? '',
+                          );
                           return EntryFormScreen.create(
                             snapshot: product,
                             meal: params.meal,
                             date: params.date,
+                            initialQuantity:
+                                quantity != null &&
+                                    quantity.isFinite &&
+                                    quantity > 0
+                                ? quantity
+                                : null,
+                            initialUnit: EntryUnit.values
+                                .asNameMap()[query['unit']],
+                            favoriteStar: favoriteStarFor,
                           );
                         },
                       ),
@@ -226,9 +265,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'entry/:id',
                     builder: (_, state) => EntryFormScreen.edit(
                       entryId: state.pathParameters['id'] ?? '',
+                      favoriteStar: favoriteStarFor,
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.summary,
+                builder: (_, _) => const SummaryScreen(),
               ),
             ],
           ),

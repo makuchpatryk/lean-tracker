@@ -124,11 +124,12 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 | `settings` | yes | yes |
 | `products` | yes | yes |
 | `diary` | yes | yes |
-| `favorites_recents` | yes | yes |
 | `summary` | yes | no |
 | `reminders` | yes | no |
 | `sync` | yes | yes |
 | `account` | yes | yes |
+
+`favorites_recents` is not a module: favorites and recents live in `products` on mobile, next to the tables, the snapshot codec and the search that M4 put there (AD14); the API has no behavior for them before sync (M6).
 
 ### Shared building blocks
 
@@ -179,6 +180,9 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 11. **AD11** — A Go module's public package builds its own adapters from a database handle and a clock that `cmd/api` passes in, because Go's `internal/` rule hides `settings/internal/infrastructure` from `cmd/api`. `cmd/api` stays the composition root: it creates the pool and the clock and embeds each module's handler in one server struct.
 12. **AD12** — Each mobile module owns its Drift tables in `infrastructure/`, generated in modular mode and exported through its public file. `app/` composes the single `AppDatabase` from them and gives each module's adapter a `GeneratedDatabase` (plus the user id), so a module never imports `app/` and its queries are typed.
 13. **AD13** — Open Food Facts products live in the same `products` table as own products (`source` `off`/`own`, `manual_fields` for author fixes, `owner_id` null for OFF rows), imported by `cmd/offsync` (the API application's second entry point) from a dump the author runs by hand; the app never calls Open Food Facts. `cmd/offsync` builds its adapters through the products facade (AD11) and takes one advisory lock for sync, report and fix.
+
+14. **AD14** — Favorites and recents stay in `products` (`FavoritesStore`, `RecentsStore`, `ToggleFavorite`, `RecordRecent`; Drift adapters in `infrastructure/`). The diary reports a saved entry through its own port `EntryUsageRecorder` (AD3), which `AddEntry` and `EditEntry` call after the save for every source but `manual`; `app/` plugs in an adapter that calls `RecordRecent`. It is best effort: a failure never changes the result of the save. Copying a meal does not touch the recents.
+15. **AD15** — The weekly summary is the mobile-only module `summary` (domain aggregation, `WatchWeekSummary`, a `CustomPaint` chart, no chart dependency). It reads entries through its own port `WeekEntries` and takes its goals as its own `WeekGoals` type (AD3); `app/` adapts `EntryRepository.watchRange` and the diary goals. `CopyMeal` writes its copies through `EntryRepository.saveAll`, one transaction, so a failed copy leaves nothing behind.
 
 Open item: **M6** — shape of the `SyncSource` port and the sync contract.
 

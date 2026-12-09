@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/diary/application/add_entry.dart';
 import 'package:lean_tracker/diary/domain/diary_entry.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
+import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 
 import '../../support/diary_samples.dart';
@@ -10,19 +11,22 @@ import '../../support/fakes.dart';
 void main() {
   late FakeEntryRepository repository;
   late FakeClock clock;
+  late FakeEntryUsageRecorder recorder;
   late AddEntry addEntry;
 
   setUp(() {
     repository = FakeEntryRepository();
     clock = FakeClock(DateTime(2026, 11, 25, 9));
-    addEntry = AddEntry(repository, clock, FakeUuid());
+    recorder = FakeEntryUsageRecorder();
+    addEntry = AddEntry(repository, clock, FakeUuid(), recorder);
   });
 
   Future<AddEntryResult> add({
     String quantity = '150',
     EntryUnit unit = EntryUnit.g,
+    ProductSnapshot snapshot = plainProduct,
   }) => addEntry(
-    snapshot: plainProduct,
+    snapshot: snapshot,
     quantityText: quantity,
     unit: unit,
     meal: Meal.lunch,
@@ -75,5 +79,47 @@ void main() {
     repository.failSaves = true;
 
     expect(await add(), isA<EntryNotSaved>());
+  });
+
+  group('recents (FR-009)', () {
+    test(
+      'a saved entry of an own product is recorded with its quantity and unit',
+      () async {
+        await add(
+          snapshot: servingProduct,
+          quantity: '2',
+          unit: EntryUnit.serving,
+        );
+
+        final used = recorder.recorded.single;
+        expect(used.snapshot, servingProduct);
+        expect(used.quantity, 2);
+        expect(used.unit, EntryUnit.serving);
+      },
+    );
+
+    test('an entry typed in by hand is not recorded', () async {
+      await add();
+
+      expect(repository.stored, hasLength(1));
+      expect(recorder.recorded, isEmpty);
+    });
+
+    test('an entry that is not saved is not recorded', () async {
+      repository.failSaves = true;
+
+      await add(snapshot: servingProduct);
+
+      expect(recorder.recorded, isEmpty);
+    });
+
+    test('a recorder error does not change the result', () async {
+      recorder.fail = true;
+
+      final result = await add(snapshot: servingProduct);
+
+      expect(result, isA<EntryAdded>());
+      expect(repository.stored, hasLength(1));
+    });
   });
 }

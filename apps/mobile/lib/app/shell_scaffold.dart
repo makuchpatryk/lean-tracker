@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
 
-/// The bottom bar of the signed-in app: Diary and Settings. Weekly arrives in M5.
+/// The bottom bar of the signed-in app: Diary, Summary and Settings.
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({required this.shell, super.key});
 
@@ -23,6 +23,11 @@ class ShellScaffold extends StatelessWidget {
             icon: const Icon(Icons.menu_book_outlined),
             selectedIcon: const Icon(Icons.menu_book),
             label: l10n.navDiary,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.bar_chart_outlined),
+            selectedIcon: const Icon(Icons.bar_chart),
+            label: l10n.navSummary,
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),

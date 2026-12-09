@@ -42,6 +42,7 @@ String get quantityText =>
 
 void main() {
   addAsProductTests();
+  recentsAndStarTests();
 
   testWidgets('an invalid quantity shows the UF-003 error and disables Save', (
     tester,
@@ -270,5 +271,112 @@ void addAsProductTests() {
     await tester.pumpAndSettle();
 
     expect(find.text('Could not save the product.'), findsOneWidget);
+  });
+}
+
+/// BP-003 (a recent opens with its last quantity and unit) and FR-009 (the star slot).
+void recentsAndStarTests() {
+  group('prefill from a recent (BP-003)', () {
+    testWidgets('uses the given quantity and unit', (tester) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.create(
+          snapshot: servingProduct,
+          meal: Meal.lunch,
+          date: day,
+          initialQuantity: 2,
+          initialUnit: EntryUnit.serving,
+        ),
+      );
+
+      expect(quantityText, '2');
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, 'serving (30 g)'),
+            )
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('a unit the product does not offer falls back to its first', (
+      tester,
+    ) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.create(
+          snapshot: plainProduct, // no serving size
+          meal: Meal.lunch,
+          date: day,
+          initialQuantity: 3,
+          initialUnit: EntryUnit.serving,
+        ),
+      );
+
+      expect(quantityText, '3');
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'g'))
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('without a recent the form starts at 100 in the first unit', (
+      tester,
+    ) async {
+      await pumpCreate(tester);
+
+      expect(quantityText, '100');
+    });
+  });
+
+  group('star slot (FR-009)', () {
+    testWidgets('shows the widget the builder returns next to the name', (
+      tester,
+    ) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.create(
+          snapshot: servingProduct,
+          meal: Meal.lunch,
+          date: day,
+          favoriteStar: (snapshot) => Text('star for ${snapshot.name}'),
+        ),
+      );
+
+      expect(find.text('star for Served'), findsOneWidget);
+    });
+
+    testWidgets('shows nothing when the builder returns null', (tester) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.create(
+          snapshot: plainProduct,
+          meal: Meal.lunch,
+          date: day,
+          favoriteStar: (_) => null,
+        ),
+      );
+
+      expect(find.textContaining('star for'), findsNothing);
+    });
+
+    testWidgets('the edit form shows the star too', (tester) async {
+      final repository = FakeEntryRepository();
+      await repository.save(entryOf(snapshot: servingProduct));
+
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e1',
+          favoriteStar: (snapshot) => Text('star for ${snapshot.name}'),
+        ),
+        repository: repository,
+      );
+
+      expect(find.text('star for Served'), findsOneWidget);
+    });
   });
 }

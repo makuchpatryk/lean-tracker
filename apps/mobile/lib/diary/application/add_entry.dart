@@ -7,6 +7,7 @@ import '../domain/product_snapshot.dart';
 import '../domain/quantity.dart';
 import '../domain/units.dart';
 import 'entry_repository.dart';
+import 'entry_usage_recorder.dart';
 
 /// Result of [AddEntry].
 sealed class AddEntryResult {
@@ -37,13 +38,15 @@ final class EntryNotSaved extends AddEntryResult {
 }
 
 /// Logs a product to a meal on a day (FR-004, UF-003): copies the snapshot (BR-007), gives the entry a
-/// new id and stamps it with the clock.
+/// new id and stamps it with the clock. After the save, a product that is not typed in by hand goes to
+/// the recents (FR-009).
 class AddEntry {
-  const AddEntry(this._repository, this._clock, this._uuid);
+  const AddEntry(this._repository, this._clock, this._uuid, this._recorder);
 
   final EntryRepository _repository;
   final Clock _clock;
   final Uuid _uuid;
+  final EntryUsageRecorder _recorder;
 
   Future<AddEntryResult> call({
     required ProductSnapshot snapshot,
@@ -70,9 +73,14 @@ class AddEntry {
     return switch (created) {
       EntryRejected(:final error) => UnitRejected(error),
       EntryOk(:final entry) => switch (await _repository.save(entry)) {
-        Saved() => EntryAdded(entry),
+        Saved() => await _saved(entry),
         SaveFailed() => const EntryNotSaved(),
       },
     };
+  }
+
+  Future<AddEntryResult> _saved(DiaryEntry entry) async {
+    await recordEntryUsage(_recorder, entry);
+    return EntryAdded(entry);
   }
 }

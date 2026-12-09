@@ -22,6 +22,7 @@ Future<FakeEntryRepository> pumpDiaryScreen(
   double textScale = 1,
   DailyGoals? goals = testGoals,
   FakeEntryProductCreator? productCreator,
+  FakeEntryUsageRecorder? usageRecorder,
 }) async {
   tester.view
     ..physicalSize = const Size(1080, 4200)
@@ -37,6 +38,9 @@ Future<FakeEntryRepository> pumpDiaryScreen(
         uuidProvider.overrideWithValue(FakeUuid()),
         entryProductCreatorProvider.overrideWithValue(
           productCreator ?? FakeEntryProductCreator(),
+        ),
+        entryUsageRecorderProvider.overrideWithValue(
+          usageRecorder ?? FakeEntryUsageRecorder(),
         ),
       ],
       child: MaterialApp(

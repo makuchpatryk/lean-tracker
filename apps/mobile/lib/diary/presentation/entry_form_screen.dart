@@ -21,26 +21,43 @@ import 'diary_providers.dart';
 import 'meal_card.dart';
 import '../../ui/screen_header.dart';
 
+/// Builds the star of the product of an entry, or null when it has none (an entry typed in by hand has
+/// no key to favorite). The diary does not know the products module (AD3), so `app/` supplies the widget.
+typedef FavoriteStarBuilder = Widget? Function(ProductSnapshot snapshot);
+
 /// The quantity form (UF-003 step 3): quantity, unit, meal and date with a live preview. One screen
 /// for a new entry ([EntryFormScreen.create]) and for changing or deleting one ([EntryFormScreen.edit]).
-/// A successful save or delete pops back.
+/// A successful save or delete pops back. A new entry opens with [initialQuantity] and [initialUnit] when
+/// they are given, the last use of a recent product (BP-003); a unit the product does not offer falls
+/// back to its first unit (BR-006).
 class EntryFormScreen extends ConsumerWidget {
   const EntryFormScreen.create({
     required ProductSnapshot this.snapshot,
     required Meal this.meal,
     required LocalDate this.date,
+    this.initialQuantity,
+    this.initialUnit,
+    this.favoriteStar,
     super.key,
   }) : entryId = null;
 
-  const EntryFormScreen.edit({required String this.entryId, super.key})
-    : snapshot = null,
-      meal = null,
-      date = null;
+  const EntryFormScreen.edit({
+    required String this.entryId,
+    this.favoriteStar,
+    super.key,
+  }) : snapshot = null,
+       meal = null,
+       date = null,
+       initialQuantity = null,
+       initialUnit = null;
 
   final String? entryId;
   final ProductSnapshot? snapshot;
   final Meal? meal;
   final LocalDate? date;
+  final double? initialQuantity;
+  final EntryUnit? initialUnit;
+  final FavoriteStarBuilder? favoriteStar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,12 +69,18 @@ class EntryFormScreen extends ConsumerWidget {
       if (product == null || initialMeal == null || initialDate == null) {
         return const _FormMessage(unknown: true);
       }
+      final units = unitsFor(product);
+      final quantity = initialQuantity;
+      final unit = initialUnit;
       return _EntryForm(
         snapshot: product,
         meal: initialMeal,
         date: initialDate,
-        unit: unitsFor(product).first,
-        quantityText: '100',
+        unit: unit != null && units.contains(unit) ? unit : units.first,
+        quantityText: quantity == null
+            ? '100'
+            : DiaryFormat(AppLocalizations.of(context)).fieldText(quantity),
+        favoriteStar: favoriteStar,
       );
     }
 
@@ -76,6 +99,7 @@ class EntryFormScreen extends ConsumerWidget {
                   date: entry.entryDate,
                   unit: entry.unit,
                   quantityText: format.fieldText(entry.quantity),
+                  favoriteStar: favoriteStar,
                 ),
         );
   }
@@ -122,6 +146,7 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.date,
     required this.unit,
     required this.quantityText,
+    this.favoriteStar,
     this.entryId,
   });
 
@@ -132,6 +157,7 @@ class _EntryForm extends ConsumerStatefulWidget {
   final LocalDate date;
   final EntryUnit unit;
   final String quantityText;
+  final FavoriteStarBuilder? favoriteStar;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -289,9 +315,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           children: [
             ScreenHeader(title: l10n.quantityTitle),
             const SizedBox(height: 12),
-            Text(
-              snapshot.name,
-              style: nunito(20, AppWeights.extraBold, color: palette.ink),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    snapshot.name,
+                    style: nunito(20, AppWeights.extraBold, color: palette.ink),
+                  ),
+                ),
+                ?widget.favoriteStar?.call(snapshot),
+              ],
             ),
             Text(
               format.productInfo(snapshot),

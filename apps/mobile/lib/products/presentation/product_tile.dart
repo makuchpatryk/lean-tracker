@@ -4,10 +4,11 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import '../domain/product.dart';
+import 'favorite_star.dart';
 import 'product_format.dart';
 
 /// One product in a list: name, brand, values per 100 and a tag for the user's own or a shared product.
-/// An own product also gets an edit button (FR-008).
+/// An own product also gets an edit button (FR-008), and every product a star (FR-009).
 class ProductTile extends StatelessWidget {
   const ProductTile({
     required this.product,
@@ -81,6 +82,7 @@ class ProductTile extends StatelessWidget {
               tooltip: l10n.productsEditProduct,
               icon: Icon(Icons.edit_outlined, color: palette.muted),
             ),
+          FavoriteStar(product: product),
         ],
       ),
     );
