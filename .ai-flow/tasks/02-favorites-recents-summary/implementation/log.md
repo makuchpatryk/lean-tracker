@@ -54,3 +54,6 @@
 | E90 | 2026-12-09 21:57 | implementation | Decision: checks: tests (make test-fast), lint (make lint-dart), once at the end | asked by the user after finish; widget tests (make test) and Go lint not run |
 | E91 | 2026-12-09 21:57 | implementation | check result: make lint-dart, make test-fast | first run: lint 3 analyze issues in tests (missing LocalDate import, unused drift import), test-fast 4 failures (fakes threw StateError, code catches Exception); fixed in tests only; second run: lint clean, test-fast 303 passed |
 | E92 | 2026-12-09 22:03 | implementation | check result: make test (Go + Dart incl. widget) | Go test ./... all ok; Dart flutter test 407 passed (incl. widget tests), make exit 0 |
+| E93 | 2026-12-09 22:11 | implementation | Decision: commit: feature/02-favorites-recents-summary, one commit | 0086092 feat: add favorites, recents, copy meal, summary (70 files) |
+| E94 | 2026-12-09 22:12 | implementation | push: origin feature/02-favorites-recents-summary (-u) | new remote branch; PR not opened |
+| E95 | 2026-12-09 22:13 | implementation | PR: opened #12 (feature/02-favorites-recents-summary -> main), Closes #11; issue #11 created | https://github.com/makuchpatryk/lean-tracker/pull/12 |
