@@ -4,11 +4,13 @@ import '../../kernel/clock.dart';
 import '../../kernel/local_date.dart';
 import '../../kernel/uuid.dart';
 import '../application/add_entry.dart';
+import '../application/copy_meal.dart';
 import '../application/daily_goals.dart';
 import '../application/delete_entry.dart';
 import '../application/edit_entry.dart';
 import '../application/entry_product_creator.dart';
 import '../application/entry_repository.dart';
+import '../application/entry_usage_recorder.dart';
 import '../application/watch_day.dart';
 import '../domain/diary_entry.dart';
 
@@ -23,6 +25,12 @@ final entryRepositoryProvider = Provider<EntryRepository>(
 final entryProductCreatorProvider = Provider<EntryProductCreator>(
   (ref) => throw UnimplementedError(
     'Override entryProductCreatorProvider in the ProviderScope.',
+  ),
+);
+
+final entryUsageRecorderProvider = Provider<EntryUsageRecorder>(
+  (ref) => throw UnimplementedError(
+    'Override entryUsageRecorderProvider in the ProviderScope.',
   ),
 );
 
@@ -48,12 +56,24 @@ final addEntryProvider = Provider(
     ref.watch(entryRepositoryProvider),
     ref.watch(clockProvider),
     ref.watch(uuidProvider),
+    ref.watch(entryUsageRecorderProvider),
   ),
 );
 
 final editEntryProvider = Provider(
-  (ref) =>
-      EditEntry(ref.watch(entryRepositoryProvider), ref.watch(clockProvider)),
+  (ref) => EditEntry(
+    ref.watch(entryRepositoryProvider),
+    ref.watch(clockProvider),
+    ref.watch(entryUsageRecorderProvider),
+  ),
+);
+
+final copyMealProvider = Provider(
+  (ref) => CopyMeal(
+    ref.watch(entryRepositoryProvider),
+    ref.watch(clockProvider),
+    ref.watch(uuidProvider),
+  ),
 );
 
 final deleteEntryProvider = Provider(

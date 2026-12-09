@@ -13,13 +13,15 @@ import 'diary_providers.dart';
 import '../../ui/screen_header.dart';
 
 /// The entries of one meal on one day, with the meal's kcal (UF-002). Tapping an entry opens the edit
-/// form; "Add product" opens Add entry.
+/// form; "Add product" opens Add entry; "Copy" opens the copy screen and is disabled while the meal is
+/// empty (BP-004).
 class MealDetailsScreen extends ConsumerWidget {
   const MealDetailsScreen({
     required this.meal,
     required this.date,
     required this.onAddProduct,
     required this.onOpenEntry,
+    required this.onCopy,
     super.key,
   });
 
@@ -27,6 +29,7 @@ class MealDetailsScreen extends ConsumerWidget {
   final LocalDate date;
   final VoidCallback onAddProduct;
   final void Function(String entryId) onOpenEntry;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -113,6 +116,14 @@ class MealDetailsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             PrimaryButton(label: l10n.addProduct, onPressed: onAddProduct),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: l10n.copyMeal,
+              // Nothing to copy from an empty meal, and nothing until the day has loaded (BP-004).
+              onPressed: (day.value?.entriesByMeal[meal] ?? const []).isEmpty
+                  ? null
+                  : onCopy,
+            ),
           ],
         ),
       ),

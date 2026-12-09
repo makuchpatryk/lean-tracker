@@ -641,5 +641,178 @@
   "settingsAbout": "About and data sources",
   "@settingsAbout": {
     "description": "Settings row that opens the information screen."
+  },
+  "copyMeal": "Copy",
+  "@copyMeal": {
+    "description": "Button on Meal details that opens the copy screen (PRD BP-004)."
+  },
+  "copyMealTitle": "Copy meal",
+  "@copyMealTitle": {
+    "description": "Title of the copy-meal screen (PRD BP-004)."
+  },
+  "copySource": "From: {meal}, {date}",
+  "@copySource": {
+    "description": "Names the source meal and day on the copy-meal screen.",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "copyTargetMealLabel": "To meal",
+  "@copyTargetMealLabel": {
+    "description": "Label of the target meal choice on the copy-meal screen."
+  },
+  "copyTargetDateLabel": "To date",
+  "@copyTargetDateLabel": {
+    "description": "Label of the target date button on the copy-meal screen."
+  },
+  "copyEntriesButton": "{count, plural, =1{Copy 1 entry} other{Copy {count} entries}}",
+  "@copyEntriesButton": {
+    "description": "Button that starts copying; {count} is the number of entries in the source meal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "copyConfirmTitle": "Copy to {meal}?",
+  "@copyConfirmTitle": {
+    "description": "Title of the confirmation dialog before a meal is copied.",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "copyConfirmBody": "{count, plural, =1{1 entry} other{{count} entries}} ({kcal} kcal) will be added to {meal} on {date}. Existing entries stay.",
+  "@copyConfirmBody": {
+    "description": "Body of the copy confirmation: how many entries and kcal, and where they go.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "kcal": {
+        "type": "String"
+      },
+      "meal": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "errorCopyNotSaved": "Couldn't copy the meal. Nothing was changed.",
+  "@errorCopyNotSaved": {
+    "description": "Shown when copying a meal failed to save."
+  },
+  "errorCopyEmpty": "This meal has no entries to copy.",
+  "@errorCopyEmpty": {
+    "description": "Shown when the source meal turned out to be empty."
+  },
+  "tabSearch": "Search",
+  "@tabSearch": {
+    "description": "Tab of Add entry: name search."
+  },
+  "tabFavorites": "Favorites",
+  "@tabFavorites": {
+    "description": "Tab of Add entry: favorite products (PRD FR-009)."
+  },
+  "tabRecents": "Recents",
+  "@tabRecents": {
+    "description": "Tab of Add entry: recently used products (PRD FR-009)."
+  },
+  "favoritesEmpty": "No favorites yet",
+  "@favoritesEmpty": {
+    "description": "Empty state of the Favorites tab."
+  },
+  "recentsEmpty": "No recent products",
+  "@recentsEmpty": {
+    "description": "Empty state of the Recents tab."
+  },
+  "favoriteAdd": "Add to favorites",
+  "@favoriteAdd": {
+    "description": "Screen reader label of the star on a product that is not a favorite."
+  },
+  "favoriteRemove": "Remove from favorites",
+  "@favoriteRemove": {
+    "description": "Screen reader label of the star on a favorite product."
+  },
+  "errorFavoriteNotSaved": "Couldn't update favorites.",
+  "@errorFavoriteNotSaved": {
+    "description": "Shown when the star could not be saved."
+  },
+  "navSummary": "Summary",
+  "@navSummary": {
+    "description": "Bottom bar destination: the weekly summary."
+  },
+  "summaryTitle": "Last 7 days",
+  "@summaryTitle": {
+    "description": "Title of the weekly summary screen."
+  },
+  "summaryGoalLine": "Goal {kcal} kcal",
+  "@summaryGoalLine": {
+    "description": "Label of the dashed goal line of the weekly chart.",
+    "placeholders": {
+      "kcal": {
+        "type": "String"
+      }
+    }
+  },
+  "summaryAverageLabel": "Average (days with entries)",
+  "@summaryAverageLabel": {
+    "description": "Label of the average daily kcal; days without entries are not counted (PRD BR-015)."
+  },
+  "summaryNoAverage": "—",
+  "@summaryNoAverage": {
+    "description": "Shown instead of an average when no day of the week has entries (PRD UF-005)."
+  },
+  "summaryOverGoalNote": "Brown bars are above the goal",
+  "@summaryOverGoalNote": {
+    "description": "Legend under the weekly chart: bars over the kcal goal have another color."
+  },
+  "summaryMacrosTitle": "Average macros per day",
+  "@summaryMacrosTitle": {
+    "description": "Heading of the macro averages under the weekly chart."
+  },
+  "summaryMacroAverage": "{value} / {goal} g",
+  "@summaryMacroAverage": {
+    "description": "Average grams of a macro against its daily goal.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "summaryChartDay": "{day}: {kcal} kcal",
+  "@summaryChartDay": {
+    "description": "Screen reader text for one bar of the weekly chart.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "kcal": {
+        "type": "String"
+      }
+    }
+  },
+  "summaryChartLabel": "Calories per day, last 7 days. Goal {goal} kcal. {days}",
+  "@summaryChartLabel": {
+    "description": "Screen reader summary of the weekly chart; {days} lists the bars.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
   }
 }

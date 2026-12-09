@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import '../diary/diary.dart';
 import '../products/products.dart';
 
@@ -65,4 +67,66 @@ class ProductsEntryCreator implements EntryProductCreator {
     );
     return result is OwnProductSaved;
   }
+}
+
+/// The diary's [EntryUsageRecorder] port over the products module's [RecordRecent]: turns the snapshot
+/// of a saved entry back into the product it came from (FR-009).
+class ProductsUsageRecorder implements EntryUsageRecorder {
+  const ProductsUsageRecorder(this._recordRecent);
+
+  final RecordRecent _recordRecent;
+
+  @override
+  Future<void> record(
+    ProductSnapshot snapshot,
+    double quantity,
+    EntryUnit unit,
+  ) async {
+    final product = _productOfSnapshot(snapshot);
+    // Food typed in by hand has no key; the diary does not send it, and a missing reference is skipped.
+    if (product == null) return;
+    // The result is a value the diary does not need: the entry is saved either way (Q3).
+    await _recordRecent(
+      product,
+      quantity: quantity,
+      unit: switch (unit) {
+        EntryUnit.g => RecentUnit.g,
+        EntryUnit.ml => RecentUnit.ml,
+        EntryUnit.serving => RecentUnit.serving,
+      },
+    );
+  }
+}
+
+/// The inverse of [snapshotOfProduct]: `source_ref` is the id of an own product and the barcode of an
+/// Open Food Facts one (PRD §13). Null for a snapshot with no reference.
+Product? _productOfSnapshot(ProductSnapshot snapshot) {
+  final ref = snapshot.sourceRef;
+  final source = switch (snapshot.source) {
+    EntrySource.off => ProductSource.off,
+    EntrySource.own => ProductSource.own,
+    EntrySource.manual => null,
+  };
+  if (ref == null || source == null) return null;
+  return Product(
+    id: ref,
+    source: source,
+    name: snapshot.name,
+    barcode: source == ProductSource.off ? ref : null,
+    unit: _productUnit(snapshot.baseUnit),
+    kcalPer100: snapshot.kcalPer100,
+    proteinPer100: snapshot.proteinPer100,
+    fatPer100: snapshot.fatPer100,
+    carbsPer100: snapshot.carbsPer100,
+    servingSize: snapshot.servingSize,
+    // Not stored in the recents snapshot; the store stamps the use time itself.
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+  );
+}
+
+/// The star for the quantity form of an entry (FR-009): the diary's [FavoriteStarBuilder] over the
+/// products module's [FavoriteStar]. Null for food typed in by hand, which has no product to mark.
+Widget? favoriteStarFor(ProductSnapshot snapshot) {
+  final product = _productOfSnapshot(snapshot);
+  return product == null ? null : FavoriteStar(product: product);
 }

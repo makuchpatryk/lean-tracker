@@ -7,11 +7,18 @@ abstract interface class EntryRepository {
   /// The live entries of [date], oldest first. Soft-deleted entries are not included.
   Stream<List<DiaryEntry>> watchDay(LocalDate date);
 
+  /// The live entries of the days from [from] to [to], both included, oldest day first and each day
+  /// ordered like [watchDay]. Soft-deleted entries are not included.
+  Stream<List<DiaryEntry>> watchRange(LocalDate from, LocalDate to);
+
   /// The live entry [id], or null when there is none (unknown, deleted or another user's).
   Future<DiaryEntry?> findById(String id);
 
   /// Inserts or replaces the entry (a soft delete is a save with `deletedAt` set).
   Future<SaveResult> save(DiaryEntry entry);
+
+  /// Inserts or replaces all [entries] together: either every one is stored or none is.
+  Future<SaveResult> saveAll(List<DiaryEntry> entries);
 }
 
 /// Result of [EntryRepository.save]. Failures are values, never exceptions (AD5).

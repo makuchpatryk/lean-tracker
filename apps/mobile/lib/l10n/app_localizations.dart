@@ -949,6 +949,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About and data sources'**
   String get settingsAbout;
+
+  /// Button on Meal details that opens the copy screen (PRD BP-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyMeal;
+
+  /// Title of the copy-meal screen (PRD BP-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy meal'**
+  String get copyMealTitle;
+
+  /// Names the source meal and day on the copy-meal screen.
+  ///
+  /// In en, this message translates to:
+  /// **'From: {meal}, {date}'**
+  String copySource(String meal, String date);
+
+  /// Label of the target meal choice on the copy-meal screen.
+  ///
+  /// In en, this message translates to:
+  /// **'To meal'**
+  String get copyTargetMealLabel;
+
+  /// Label of the target date button on the copy-meal screen.
+  ///
+  /// In en, this message translates to:
+  /// **'To date'**
+  String get copyTargetDateLabel;
+
+  /// Button that starts copying; {count} is the number of entries in the source meal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Copy 1 entry} other{Copy {count} entries}}'**
+  String copyEntriesButton(int count);
+
+  /// Title of the confirmation dialog before a meal is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to {meal}?'**
+  String copyConfirmTitle(String meal);
+
+  /// Body of the copy confirmation: how many entries and kcal, and where they go.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}} ({kcal} kcal) will be added to {meal} on {date}. Existing entries stay.'**
+  String copyConfirmBody(int count, String kcal, String meal, String date);
+
+  /// Shown when copying a meal failed to save.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the meal. Nothing was changed.'**
+  String get errorCopyNotSaved;
+
+  /// Shown when the source meal turned out to be empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This meal has no entries to copy.'**
+  String get errorCopyEmpty;
+
+  /// Tab of Add entry: name search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get tabSearch;
+
+  /// Tab of Add entry: favorite products (PRD FR-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get tabFavorites;
+
+  /// Tab of Add entry: recently used products (PRD FR-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Recents'**
+  String get tabRecents;
+
+  /// Empty state of the Favorites tab.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet'**
+  String get favoritesEmpty;
+
+  /// Empty state of the Recents tab.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent products'**
+  String get recentsEmpty;
+
+  /// Screen reader label of the star on a product that is not a favorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get favoriteAdd;
+
+  /// Screen reader label of the star on a favorite product.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get favoriteRemove;
+
+  /// Shown when the star could not be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update favorites.'**
+  String get errorFavoriteNotSaved;
+
+  /// Bottom bar destination: the weekly summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get navSummary;
+
+  /// Title of the weekly summary screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get summaryTitle;
+
+  /// Label of the dashed goal line of the weekly chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal {kcal} kcal'**
+  String summaryGoalLine(String kcal);
+
+  /// Label of the average daily kcal; days without entries are not counted (PRD BR-015).
+  ///
+  /// In en, this message translates to:
+  /// **'Average (days with entries)'**
+  String get summaryAverageLabel;
+
+  /// Shown instead of an average when no day of the week has entries (PRD UF-005).
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get summaryNoAverage;
+
+  /// Legend under the weekly chart: bars over the kcal goal have another color.
+  ///
+  /// In en, this message translates to:
+  /// **'Brown bars are above the goal'**
+  String get summaryOverGoalNote;
+
+  /// Heading of the macro averages under the weekly chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Average macros per day'**
+  String get summaryMacrosTitle;
+
+  /// Average grams of a macro against its daily goal.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} / {goal} g'**
+  String summaryMacroAverage(String value, String goal);
+
+  /// Screen reader text for one bar of the weekly chart.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}: {kcal} kcal'**
+  String summaryChartDay(String day, String kcal);
+
+  /// Screen reader summary of the weekly chart; {days} lists the bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories per day, last 7 days. Goal {goal} kcal. {days}'**
+  String summaryChartLabel(String goal, String days);
 }
 
 class _AppLocalizationsDelegate

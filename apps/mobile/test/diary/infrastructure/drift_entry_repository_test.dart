@@ -5,6 +5,7 @@ import 'package:lean_tracker/diary/application/entry_repository.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/diary/infrastructure/drift_entry_repository.dart';
+import 'package:lean_tracker/kernel/local_date.dart';
 
 import '../../support/diary_samples.dart';
 
@@ -107,6 +108,114 @@ void main() {
       await repository.save(entryOf());
 
       await emissions;
+    });
+  });
+
+  group('watchRange', () {
+    test('includes both ends and nothing outside them', () async {
+      for (var offset = -1; offset <= 3; offset++) {
+        await repository.save(
+          entryOf(id: 'd$offset', date: day.addDays(offset)),
+        );
+      }
+
+      final entries = await repository.watchRange(day, day.addDays(2)).first;
+
+      expect(entries.map((e) => e.id), ['d0', 'd1', 'd2']);
+    });
+
+    test('orders by date, then updatedAt, then id', () async {
+      await repository.save(
+        entryOf(id: 'late', date: day.addDays(1), updatedAt: t0),
+      );
+      await repository.save(entryOf(id: 'b', updatedAt: t0));
+      await repository.save(entryOf(id: 'a', updatedAt: t0));
+
+      final entries = await repository.watchRange(day, day.addDays(1)).first;
+
+      expect(entries.map((e) => e.id), ['a', 'b', 'late']);
+    });
+
+    test('works across a month end', () async {
+      const end = LocalDate(2026, 11, 30);
+      await repository.save(entryOf(id: 'nov', date: end));
+      await repository.save(entryOf(id: 'dec', date: end.addDays(1)));
+
+      final entries = await repository.watchRange(end, end.addDays(1)).first;
+
+      expect(entries.map((e) => e.id), ['nov', 'dec']);
+    });
+
+    test('hides soft-deleted rows', () async {
+      final entry = entryOf();
+      await repository.save(entry);
+      await repository.save(entry.delete(DateTime.utc(2026, 11, 25, 12)));
+
+      expect(await repository.watchRange(day, day).first, isEmpty);
+    });
+
+    test('hides another user\'s rows (BR-001)', () async {
+      await DriftEntryRepository(db, 'user-b').save(entryOf());
+
+      expect(await repository.watchRange(day, day).first, isEmpty);
+    });
+
+    test('emits again after a save', () async {
+      final emissions = expectLater(
+        repository.watchRange(day, day).map((entries) => entries.length),
+        emitsInOrder([0, 1]),
+      );
+      await pumpEventQueue();
+
+      await repository.save(entryOf());
+
+      await emissions;
+    });
+  });
+
+  group('saveAll', () {
+    test('stores every entry', () async {
+      final result = await repository.saveAll([
+        entryOf(id: 'a'),
+        entryOf(id: 'b'),
+      ]);
+
+      expect(result, isA<Saved>());
+      expect((await repository.watchDay(day).first).map((e) => e.id), [
+        'a',
+        'b',
+      ]);
+    });
+
+    test('stores nothing when one entry fails', () async {
+      // A trigger makes the second insert fail, as a full disk or a locked file would.
+      await db.customStatement('''
+        CREATE TRIGGER fail_second BEFORE INSERT ON diary_entries
+        WHEN NEW.id = 'bad' BEGIN SELECT RAISE(ABORT, 'boom'); END
+      ''');
+
+      final result = await repository.saveAll([
+        entryOf(id: 'good'),
+        entryOf(id: 'bad'),
+      ]);
+
+      expect(result, isA<SaveFailed>());
+      expect(await repository.watchDay(day).first, isEmpty);
+    });
+
+    test("does not overwrite another user's row (BR-001)", () async {
+      await DriftEntryRepository(db, 'user-b').save(entryOf(quantity: 100));
+
+      await repository.saveAll([entryOf(quantity: 999)]);
+
+      expect(
+        await DriftEntryRepository(db, 'user-b').findById('e1'),
+        isNotNull,
+      );
+      expect(
+        (await DriftEntryRepository(db, 'user-b').findById('e1'))?.quantity,
+        100,
+      );
     });
   });
 

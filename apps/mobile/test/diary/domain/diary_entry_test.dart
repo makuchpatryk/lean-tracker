@@ -111,4 +111,40 @@ void main() {
     expect(deleted.updatedAt, now);
     expect(deleted.id, 'e1');
   });
+
+  group('copyTo (BP-004, BR-007)', () {
+    final source = entryOf(
+      snapshot: servingProduct,
+      quantity: 2,
+      unit: EntryUnit.serving,
+    );
+    final now = DateTime.utc(2026, 12, 1, 9);
+    final copy = source.copyTo(
+      id: 'copy-1',
+      date: const LocalDate(2026, 12, 2),
+      meal: Meal.dinner,
+      now: now,
+    );
+
+    test('has a new id, date, meal and updatedAt', () {
+      expect(copy.id, 'copy-1');
+      expect(copy.entryDate, const LocalDate(2026, 12, 2));
+      expect(copy.meal, Meal.dinner);
+      expect(copy.updatedAt, now);
+    });
+
+    test('keeps the snapshot, quantity and unit', () {
+      expect(copy.snapshot, servingProduct);
+      expect(copy.quantity, 2);
+      expect(copy.unit, EntryUnit.serving);
+      expect(copy.nutrition.kcal, source.nutrition.kcal);
+    });
+
+    test('is live, and the source is unchanged', () {
+      expect(copy.deletedAt, isNull);
+      expect(source.id, 'e1');
+      expect(source.entryDate, day);
+      expect(source.meal, Meal.breakfast);
+    });
+  });
 }

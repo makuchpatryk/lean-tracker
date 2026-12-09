@@ -38,6 +38,27 @@ class DriftEntryRepository implements EntryRepository {
   }
 
   @override
+  Stream<List<DiaryEntry>> watchRange(LocalDate from, LocalDate to) {
+    // `entry_date` is `yyyy-MM-dd` text, so text order is date order; no instants (BR-004). The
+    // `(user_id, entry_date)` index serves the query.
+    final query = _db.select(_table)
+      ..where(
+        (t) =>
+            t.userId.equals(_userId) &
+            t.entryDate.isBetweenValues(from.toIso(), to.toIso()) &
+            t.deletedAt.isNull(),
+      )
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.entryDate),
+        (t) => OrderingTerm.asc(t.updatedAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    return query.watch().map(
+      (rows) => [for (final row in rows) ?_toEntry(row)],
+    );
+  }
+
+  @override
   Future<DiaryEntry?> findById(String id) async {
     final query = _db.select(_table)
       ..where(
@@ -49,20 +70,28 @@ class DriftEntryRepository implements EntryRepository {
   }
 
   @override
-  Future<SaveResult> save(DiaryEntry entry) async {
-    final companion = _toCompanion(entry);
+  Future<SaveResult> save(DiaryEntry entry) => saveAll([entry]);
+
+  @override
+  Future<SaveResult> saveAll(List<DiaryEntry> entries) async {
     try {
-      // A row with this id that belongs to another user matches the conflict but not the `where`,
-      // so it is kept as it is (BR-001).
-      await _db
-          .into(_table)
-          .insert(
-            companion,
-            onConflict: DoUpdate(
-              (_) => companion,
-              where: (old) => old.userId.equals(_userId),
-            ),
-          );
+      // One transaction, so a failure leaves none of the entries stored.
+      await _db.transaction(() async {
+        for (final entry in entries) {
+          final companion = _toCompanion(entry);
+          // A row with this id that belongs to another user matches the conflict but not the `where`,
+          // so it is kept as it is (BR-001).
+          await _db
+              .into(_table)
+              .insert(
+                companion,
+                onConflict: DoUpdate(
+                  (_) => companion,
+                  where: (old) => old.userId.equals(_userId),
+                ),
+              );
+        }
+      });
       return const Saved();
     } on Exception {
       // Drift and SQLite errors reach here as wrapped or remote exceptions; none crosses outward (AD5).

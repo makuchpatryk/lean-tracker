@@ -472,4 +472,121 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsAbout => 'O aplikacji i źródła danych';
+
+  @override
+  String get copyMeal => 'Kopiuj';
+
+  @override
+  String get copyMealTitle => 'Kopiuj posiłek';
+
+  @override
+  String copySource(String meal, String date) {
+    return 'Z: $meal, $date';
+  }
+
+  @override
+  String get copyTargetMealLabel => 'Do posiłku';
+
+  @override
+  String get copyTargetDateLabel => 'Na dzień';
+
+  @override
+  String copyEntriesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Kopiuj $count wpisu',
+      many: 'Kopiuj $count wpisów',
+      few: 'Kopiuj $count wpisy',
+      one: 'Kopiuj 1 wpis',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String copyConfirmTitle(String meal) {
+    return 'Skopiować do: $meal?';
+  }
+
+  @override
+  String copyConfirmBody(int count, String kcal, String meal, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wpisu',
+      many: '$count wpisów',
+      few: '$count wpisy',
+      one: '1 wpis',
+    );
+    return '$_temp0 ($kcal kcal) zostanie dodane do: $meal, $date. Istniejące wpisy zostają.';
+  }
+
+  @override
+  String get errorCopyNotSaved =>
+      'Nie udało się skopiować posiłku. Nic nie zostało zmienione.';
+
+  @override
+  String get errorCopyEmpty => 'Ten posiłek nie ma wpisów do skopiowania.';
+
+  @override
+  String get tabSearch => 'Szukaj';
+
+  @override
+  String get tabFavorites => 'Ulubione';
+
+  @override
+  String get tabRecents => 'Ostatnie';
+
+  @override
+  String get favoritesEmpty => 'Brak ulubionych';
+
+  @override
+  String get recentsEmpty => 'Brak ostatnich produktów';
+
+  @override
+  String get favoriteAdd => 'Dodaj do ulubionych';
+
+  @override
+  String get favoriteRemove => 'Usuń z ulubionych';
+
+  @override
+  String get errorFavoriteNotSaved => 'Nie udało się zaktualizować ulubionych.';
+
+  @override
+  String get navSummary => 'Podsumowanie';
+
+  @override
+  String get summaryTitle => 'Ostatnie 7 dni';
+
+  @override
+  String summaryGoalLine(String kcal) {
+    return 'Cel $kcal kcal';
+  }
+
+  @override
+  String get summaryAverageLabel => 'Średnia (dni z wpisami)';
+
+  @override
+  String get summaryNoAverage => '—';
+
+  @override
+  String get summaryOverGoalNote => 'Brązowe słupki przekraczają cel';
+
+  @override
+  String get summaryMacrosTitle => 'Średnie makro dziennie';
+
+  @override
+  String summaryMacroAverage(String value, String goal) {
+    return '$value / $goal g';
+  }
+
+  @override
+  String summaryChartDay(String day, String kcal) {
+    return '$day: $kcal kcal';
+  }
+
+  @override
+  String summaryChartLabel(String goal, String days) {
+    return 'Kalorie dziennie, ostatnie 7 dni. Cel $goal kcal. $days';
+  }
 }

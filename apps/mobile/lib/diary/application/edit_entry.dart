@@ -5,6 +5,7 @@ import '../domain/meal.dart';
 import '../domain/quantity.dart';
 import '../domain/units.dart';
 import 'entry_repository.dart';
+import 'entry_usage_recorder.dart';
 
 /// Result of [EditEntry].
 sealed class EditEntryResult {
@@ -38,12 +39,14 @@ final class EditNotSaved extends EditEntryResult {
   const EditNotSaved();
 }
 
-/// Changes an entry's quantity, unit, meal and date, never its snapshot (FR-004, BR-007).
+/// Changes an entry's quantity, unit, meal and date, never its snapshot (FR-004, BR-007). After the
+/// save, a product that is not typed in by hand goes to the recents again (FR-009).
 class EditEntry {
-  const EditEntry(this._repository, this._clock);
+  const EditEntry(this._repository, this._clock, this._recorder);
 
   final EntryRepository _repository;
   final Clock _clock;
+  final EntryUsageRecorder _recorder;
 
   Future<EditEntryResult> call({
     required String id,
@@ -71,9 +74,14 @@ class EditEntry {
     return switch (revised) {
       EntryRejected(:final error) => EditUnitRejected(error),
       EntryOk(:final entry) => switch (await _repository.save(entry)) {
-        Saved() => EntryEdited(entry),
+        Saved() => await _saved(entry),
         SaveFailed() => const EditNotSaved(),
       },
     };
+  }
+
+  Future<EditEntryResult> _saved(DiaryEntry entry) async {
+    await recordEntryUsage(_recorder, entry);
+    return EntryEdited(entry);
   }
 }

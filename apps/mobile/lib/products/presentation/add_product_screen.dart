@@ -11,16 +11,19 @@ import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import '../application/search_products.dart';
 import '../domain/product.dart';
+import '../domain/recent_product.dart';
 import 'product_providers.dart';
 import 'product_tile.dart';
 
-/// Pick the product to log: name search with favorites and recents first (BP-002, FR-006), a scan
-/// button (BP-001) and, when nothing is found, the choice to add an own product or to log without one
-/// (BR-008). Navigation is up to the caller; [title] is the header, such as "Add to: Lunch".
+/// Pick the product to log, in three tabs: name search with favorites and recents first (BP-002, FR-006),
+/// a scan button (BP-001) and, when nothing is found, the choice to add an own product or to log without
+/// one (BR-008); the favorites; and the recents, which come back with their last quantity and unit
+/// (BP-003). Navigation is up to the caller; [title] is the header, such as "Add to: Lunch".
 class AddProductScreen extends ConsumerStatefulWidget {
   const AddProductScreen({
     required this.title,
     required this.onPick,
+    required this.onPickRecent,
     required this.onScan,
     required this.onCreateOwn,
     required this.onEnterWithout,
@@ -30,6 +33,9 @@ class AddProductScreen extends ConsumerStatefulWidget {
 
   final String title;
   final void Function(Product product) onPick;
+
+  /// A product of the Recents tab, with the quantity and unit it was last used with (BP-003).
+  final void Function(RecentProduct recent) onPickRecent;
   final VoidCallback onScan;
   final VoidCallback onCreateOwn;
   final VoidCallback onEnterWithout;
@@ -78,67 +84,186 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenPadding,
+                  AppSpacing.screenPadding,
+                  AppSpacing.screenPadding,
+                  0,
+                ),
+                child: ScreenHeader(title: widget.title),
+              ),
+              TabBar(
+                tabs: [
+                  Tab(text: l10n.tabSearch),
+                  Tab(text: l10n.tabFavorites),
+                  Tab(text: l10n.tabRecents),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _searchTab(context),
+                    _FavoritesTab(onPick: widget.onPick),
+                    _RecentsTab(onPick: widget.onPickRecent),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchTab(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final palette = context.palette;
     final result = _result;
     final found = result is SearchResults ? result : null;
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          children: [
-            ScreenHeader(title: widget.title),
-            const SizedBox(height: 12),
-            AppTextField(
-              label: l10n.productsSearchLabel,
-              controller: _query,
-              textInputAction: TextInputAction.search,
-              onChanged: _searchAfterPause,
-              onSubmitted: _searchNow,
-            ),
-            const SizedBox(height: 12),
-            SecondaryButton(label: l10n.productsScan, onPressed: widget.onScan),
-            const SizedBox(height: 16),
-            if (found != null && found.onlineResultsMissing)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  l10n.productsOfflineResults,
-                  style: nunito(13, AppWeights.regular, color: palette.muted),
-                ),
-              ),
-            if (found != null)
-              for (final product in found.products) ...[
-                ProductTile(
-                  product: product,
-                  onTap: () => widget.onPick(product),
-                  onEdit: product.isMine && product.source == ProductSource.own
-                      ? () => widget.onEdit(product)
-                      : null,
-                ),
-                const SizedBox(height: 8),
-              ],
-            if (found != null && found.products.isEmpty) ...[
-              Text(
-                l10n.productsNoResults,
-                style: nunito(15, AppWeights.regular, color: palette.muted),
-              ),
-              const SizedBox(height: 12),
-            ],
-            // Without a product to pick the user can always add one or log without one (BR-008).
-            if (found == null || found.products.isEmpty) ...[
-              PrimaryButton(
-                label: l10n.productsAddOwn,
-                onPressed: widget.onCreateOwn,
-              ),
-              const SizedBox(height: 8),
-              SecondaryButton(
-                label: l10n.productsEnterWithout,
-                onPressed: widget.onEnterWithout,
-              ),
-            ],
-          ],
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: [
+        AppTextField(
+          label: l10n.productsSearchLabel,
+          controller: _query,
+          textInputAction: TextInputAction.search,
+          onChanged: _searchAfterPause,
+          onSubmitted: _searchNow,
         ),
+        const SizedBox(height: 12),
+        SecondaryButton(label: l10n.productsScan, onPressed: widget.onScan),
+        const SizedBox(height: 16),
+        if (found != null && found.onlineResultsMissing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              l10n.productsOfflineResults,
+              style: nunito(13, AppWeights.regular, color: palette.muted),
+            ),
+          ),
+        if (found != null)
+          for (final product in found.products) ...[
+            ProductTile(
+              product: product,
+              onTap: () => widget.onPick(product),
+              onEdit: product.isMine && product.source == ProductSource.own
+                  ? () => widget.onEdit(product)
+                  : null,
+            ),
+            const SizedBox(height: 8),
+          ],
+        if (found != null && found.products.isEmpty) ...[
+          Text(
+            l10n.productsNoResults,
+            style: nunito(15, AppWeights.regular, color: palette.muted),
+          ),
+          const SizedBox(height: 12),
+        ],
+        // Without a product to pick the user can always add one or log without one (BR-008).
+        if (found == null || found.products.isEmpty) ...[
+          PrimaryButton(
+            label: l10n.productsAddOwn,
+            onPressed: widget.onCreateOwn,
+          ),
+          const SizedBox(height: 8),
+          SecondaryButton(
+            label: l10n.productsEnterWithout,
+            onPressed: widget.onEnterWithout,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The favorites, most recently marked first (FR-009).
+class _FavoritesTab extends ConsumerWidget {
+  const _FavoritesTab({required this.onPick});
+
+  final void Function(Product product) onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return _ProductList(
+      emptyText: l10n.favoritesEmpty,
+      products: ref.watch(favoritesProvider),
+      tiles: (products) => [
+        for (final product in products)
+          ProductTile(product: product, onTap: () => onPick(product)),
+      ],
+    );
+  }
+}
+
+/// The recents, last used first; a tap opens the form with the last quantity and unit (BP-003).
+class _RecentsTab extends ConsumerWidget {
+  const _RecentsTab({required this.onPick});
+
+  final void Function(RecentProduct recent) onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return _ProductList(
+      emptyText: l10n.recentsEmpty,
+      products: ref.watch(recentsProvider),
+      tiles: (recents) => [
+        for (final recent in recents)
+          ProductTile(product: recent.product, onTap: () => onPick(recent)),
+      ],
+    );
+  }
+}
+
+/// A list of tiles with a loading state and a text for the empty list.
+class _ProductList<T> extends StatelessWidget {
+  const _ProductList({
+    required this.emptyText,
+    required this.products,
+    required this.tiles,
+  });
+
+  final String emptyText;
+  final AsyncValue<List<T>> products;
+  final List<Widget> Function(List<T> items) tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = context.palette;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      children: products.when(
+        loading: () => const [Center(child: CircularProgressIndicator())],
+        error: (_, _) => [
+          Text(
+            l10n.errorUnknown,
+            style: nunito(15, AppWeights.regular, color: palette.error),
+          ),
+        ],
+        data: (items) => items.isEmpty
+            ? [
+                Text(
+                  emptyText,
+                  style: nunito(15, AppWeights.regular, color: palette.muted),
+                ),
+              ]
+            : [
+                for (final tile in tiles(items)) ...[
+                  tile,
+                  const SizedBox(height: 8),
+                ],
+              ],
       ),
     );
   }

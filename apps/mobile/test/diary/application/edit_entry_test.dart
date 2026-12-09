@@ -10,12 +10,14 @@ import '../../support/fakes.dart';
 void main() {
   late FakeEntryRepository repository;
   late FakeClock clock;
+  late FakeEntryUsageRecorder recorder;
   late EditEntry editEntry;
 
   setUp(() async {
     repository = FakeEntryRepository();
     clock = FakeClock(DateTime.utc(2026, 11, 26, 7));
-    editEntry = EditEntry(repository, clock);
+    recorder = FakeEntryUsageRecorder();
+    editEntry = EditEntry(repository, clock, recorder);
     await repository.save(entryOf(snapshot: servingProduct));
   });
 
@@ -78,5 +80,52 @@ void main() {
     );
 
     expect(result, isA<EditNotSaved>());
+  });
+
+  group('recents (FR-009)', () {
+    Future<EditEntryResult> edit() => editEntry(
+      id: 'e1',
+      quantityText: '3',
+      unit: EntryUnit.serving,
+      meal: Meal.lunch,
+      date: day,
+    );
+
+    test('an edited entry of an own product is recorded again', () async {
+      await edit();
+
+      final used = recorder.recorded.single;
+      expect(used.snapshot, servingProduct);
+      expect(used.quantity, 3);
+      expect(used.unit, EntryUnit.serving);
+    });
+
+    test('an entry typed in by hand is not recorded', () async {
+      await repository.save(entryOf(id: 'm1'));
+
+      await editEntry(
+        id: 'm1',
+        quantityText: '120',
+        unit: EntryUnit.g,
+        meal: Meal.lunch,
+        date: day,
+      );
+
+      expect(recorder.recorded, isEmpty);
+    });
+
+    test('an edit that is not saved is not recorded', () async {
+      repository.failSaves = true;
+
+      await edit();
+
+      expect(recorder.recorded, isEmpty);
+    });
+
+    test('a recorder error does not change the result', () async {
+      recorder.fail = true;
+
+      expect(await edit(), isA<EntryEdited>());
+    });
   });
 }

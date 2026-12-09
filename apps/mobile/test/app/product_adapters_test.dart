@@ -100,4 +100,80 @@ void main() {
       );
     });
   });
+
+  group('ProductsUsageRecorder (FR-009)', () {
+    late FakeRecentsStore store;
+    late ProductsUsageRecorder recorder;
+
+    setUp(() {
+      store = FakeRecentsStore();
+      recorder = ProductsUsageRecorder(RecordRecent(store, FakeClock()));
+    });
+
+    test('an own product comes back with its id and key', () async {
+      await recorder.record(
+        snapshotOfProduct(ownProduct(id: 'p9').copyWith(servingSize: 150)),
+        2,
+        EntryUnit.serving,
+      );
+
+      final used = store.records.single;
+      expect(used.product.key, 'own:p9');
+      expect(used.product.id, 'p9');
+      expect(used.product.servingSize, 150);
+      expect(used.quantity, 2);
+      expect(used.unit, RecentUnit.serving);
+    });
+
+    test('an Open Food Facts product comes back with its barcode', () async {
+      await recorder.record(
+        snapshotOfProduct(offProduct(barcode: '5901234123457')),
+        80,
+        EntryUnit.g,
+      );
+
+      final used = store.records.single;
+      expect(used.product.key, 'off:5901234123457');
+      expect(used.product.barcode, '5901234123457');
+      expect(used.unit, RecentUnit.g);
+    });
+
+    test('a millilitre unit stays millilitres', () async {
+      await recorder.record(
+        const ProductSnapshot(
+          name: 'Juice',
+          baseUnit: BaseUnit.ml,
+          kcalPer100: 40,
+          proteinPer100: 0,
+          fatPer100: 0,
+          carbsPer100: 9,
+          source: EntrySource.own,
+          sourceRef: 'j1',
+        ),
+        200,
+        EntryUnit.ml,
+      );
+
+      expect(store.records.single.product.unit, ProductUnit.ml);
+      expect(store.records.single.unit, RecentUnit.ml);
+    });
+
+    test('a snapshot without a reference is skipped', () async {
+      await recorder.record(
+        const ProductSnapshot(
+          name: 'Soup',
+          baseUnit: BaseUnit.g,
+          kcalPer100: 1,
+          proteinPer100: 0,
+          fatPer100: 0,
+          carbsPer100: 0,
+          source: EntrySource.manual,
+        ),
+        1,
+        EntryUnit.g,
+      );
+
+      expect(store.records, isEmpty);
+    });
+  });
 }

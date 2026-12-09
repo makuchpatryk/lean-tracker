@@ -22,6 +22,7 @@ abstract final class Routes {
   static const diaryAddManual = '/diary/add/manual';
   static const diaryAddEdit = '/diary/add/edit';
   static const diaryEntry = '/diary/entry';
+  static const summary = '/summary';
   static const settings = '/settings';
   static const editGoals = '/settings/goals';
   static const about = '/settings/about';

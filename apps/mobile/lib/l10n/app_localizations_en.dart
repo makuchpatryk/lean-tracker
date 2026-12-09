@@ -471,4 +471,117 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAbout => 'About and data sources';
+
+  @override
+  String get copyMeal => 'Copy';
+
+  @override
+  String get copyMealTitle => 'Copy meal';
+
+  @override
+  String copySource(String meal, String date) {
+    return 'From: $meal, $date';
+  }
+
+  @override
+  String get copyTargetMealLabel => 'To meal';
+
+  @override
+  String get copyTargetDateLabel => 'To date';
+
+  @override
+  String copyEntriesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Copy $count entries',
+      one: 'Copy 1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String copyConfirmTitle(String meal) {
+    return 'Copy to $meal?';
+  }
+
+  @override
+  String copyConfirmBody(int count, String kcal, String meal, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0 ($kcal kcal) will be added to $meal on $date. Existing entries stay.';
+  }
+
+  @override
+  String get errorCopyNotSaved =>
+      'Couldn\'t copy the meal. Nothing was changed.';
+
+  @override
+  String get errorCopyEmpty => 'This meal has no entries to copy.';
+
+  @override
+  String get tabSearch => 'Search';
+
+  @override
+  String get tabFavorites => 'Favorites';
+
+  @override
+  String get tabRecents => 'Recents';
+
+  @override
+  String get favoritesEmpty => 'No favorites yet';
+
+  @override
+  String get recentsEmpty => 'No recent products';
+
+  @override
+  String get favoriteAdd => 'Add to favorites';
+
+  @override
+  String get favoriteRemove => 'Remove from favorites';
+
+  @override
+  String get errorFavoriteNotSaved => 'Couldn\'t update favorites.';
+
+  @override
+  String get navSummary => 'Summary';
+
+  @override
+  String get summaryTitle => 'Last 7 days';
+
+  @override
+  String summaryGoalLine(String kcal) {
+    return 'Goal $kcal kcal';
+  }
+
+  @override
+  String get summaryAverageLabel => 'Average (days with entries)';
+
+  @override
+  String get summaryNoAverage => '—';
+
+  @override
+  String get summaryOverGoalNote => 'Brown bars are above the goal';
+
+  @override
+  String get summaryMacrosTitle => 'Average macros per day';
+
+  @override
+  String summaryMacroAverage(String value, String goal) {
+    return '$value / $goal g';
+  }
+
+  @override
+  String summaryChartDay(String day, String kcal) {
+    return '$day: $kcal kcal';
+  }
+
+  @override
+  String summaryChartLabel(String goal, String days) {
+    return 'Calories per day, last 7 days. Goal $goal kcal. $days';
+  }
 }

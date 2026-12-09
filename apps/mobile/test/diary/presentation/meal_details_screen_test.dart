@@ -1,6 +1,7 @@
 @Tags(['widget'])
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/presentation/meal_details_screen.dart';
@@ -24,6 +25,7 @@ void main() {
         date: day,
         onAddProduct: () {},
         onOpenEntry: (_) {},
+        onCopy: () {},
       ),
       repository: repository,
     );
@@ -44,6 +46,7 @@ void main() {
         date: day,
         onAddProduct: () {},
         onOpenEntry: (_) {},
+        onCopy: () {},
       ),
     );
 
@@ -65,6 +68,7 @@ void main() {
         date: day,
         onAddProduct: () => added++,
         onOpenEntry: opened.add,
+        onCopy: () {},
       ),
       repository: repository,
     );
@@ -74,5 +78,55 @@ void main() {
 
     expect(opened, ['a']);
     expect(added, 1);
+  });
+
+  testWidgets(
+    '"Copy" opens the copy screen when the meal has entries (BP-004)',
+    (tester) async {
+      final repository = FakeEntryRepository();
+      await repository.save(entryOf(id: 'a'));
+      var copied = 0;
+
+      await pumpDiaryScreen(
+        tester,
+        MealDetailsScreen(
+          meal: Meal.breakfast,
+          date: day,
+          onAddProduct: () {},
+          onOpenEntry: (_) {},
+          onCopy: () => copied++,
+        ),
+        repository: repository,
+      );
+
+      await tester.tap(find.text('Copy'));
+
+      expect(copied, 1);
+    },
+  );
+
+  testWidgets('"Copy" is disabled for an empty meal (BP-004)', (tester) async {
+    var copied = 0;
+
+    await pumpDiaryScreen(
+      tester,
+      MealDetailsScreen(
+        meal: Meal.snack,
+        date: day,
+        onAddProduct: () {},
+        onOpenEntry: (_) {},
+        onCopy: () => copied++,
+      ),
+    );
+
+    await tester.tap(find.text('Copy'), warnIfMissed: false);
+
+    expect(copied, 0);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Copy'))
+          .onPressed,
+      isNull,
+    );
   });
 }

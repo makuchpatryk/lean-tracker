@@ -1,3 +1,7 @@
+/// How many recently used products the device keeps per user (FR-009, PRD §13 `recents`). Not a value
+/// of the API contract, so it lives here and not in `kernel/limits`.
+const recentsLimit = 20;
+
 /// Unit the values of a product are stated per 100 of (PRD §13 `base_unit`).
 enum ProductUnit { g, ml }
 

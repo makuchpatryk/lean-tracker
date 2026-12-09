@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:lean_tracker/products/application/product_ports.dart';
 import 'package:lean_tracker/products/domain/product.dart';
+import 'package:lean_tracker/products/domain/recent_product.dart';
 
 Product ownProduct({
   String id = 'p1',
@@ -129,5 +130,126 @@ class FakeProductsApi implements ProductsApi {
     deleted.add(id);
     await hold?.future;
     return const RemoteOk(null);
+  }
+}
+
+/// In-memory [FavoritesStore] with the semantics of the real one: toggling a live favorite removes it,
+/// toggling again adds a new row. [calls] records what [toggle] got. [throwOnToggle] and [failToggle]
+/// play a store error.
+class FakeFavoritesStore implements FavoritesStore {
+  FakeFavoritesStore({
+    List<Product> favorites = const [],
+    this.failToggle = false,
+    this.throwOnToggle = false,
+  }) {
+    _live.addAll(favorites);
+  }
+
+  final _live = <Product>[];
+  final _changes = StreamController<void>.broadcast();
+  bool failToggle;
+  bool throwOnToggle;
+  final calls = <({String id, DateTime now})>[];
+
+  List<Product> get favorites => List.unmodifiable(_live);
+
+  @override
+  Stream<List<Product>> watchFavorites() async* {
+    yield favorites;
+    await for (final _ in _changes.stream) {
+      yield favorites;
+    }
+  }
+
+  @override
+  Stream<bool> watchIsFavorite(String key) =>
+      watchFavorites().map((list) => list.any((p) => p.key == key)).distinct();
+
+  @override
+  Future<FavoriteToggle> toggle(
+    Product product, {
+    required String id,
+    required DateTime now,
+  }) async {
+    if (throwOnToggle) throw Exception('store failed');
+    if (failToggle) return FavoriteToggle.notSaved;
+    calls.add((id: id, now: now));
+    final had = _live.any((p) => p.key == product.key);
+    if (had) {
+      _live.removeWhere((p) => p.key == product.key);
+    } else {
+      _live.insert(0, product);
+    }
+    _changes.add(null);
+    return had ? FavoriteToggle.removed : FavoriteToggle.added;
+  }
+}
+
+/// In-memory [RecentsStore]. [records] keeps every call; [throwOnRecord] and [failRecord] play a store error.
+class FakeRecentsStore implements RecentsStore {
+  FakeRecentsStore({
+    List<RecentProduct> recents = const [],
+    this.failRecord = false,
+    this.throwOnRecord = false,
+  }) {
+    _rows.addAll(recents);
+  }
+
+  final _rows = <RecentProduct>[];
+  final _changes = StreamController<void>.broadcast();
+  bool failRecord;
+  bool throwOnRecord;
+  final records =
+      <
+        ({
+          Product product,
+          double quantity,
+          RecentUnit unit,
+          DateTime now,
+          int limit,
+        })
+      >[];
+
+  List<RecentProduct> get recents => List.unmodifiable(_rows);
+
+  @override
+  Stream<List<RecentProduct>> watchRecents() async* {
+    yield recents;
+    await for (final _ in _changes.stream) {
+      yield recents;
+    }
+  }
+
+  @override
+  Future<RecentSave> record(
+    Product product, {
+    required double quantity,
+    required RecentUnit unit,
+    required DateTime now,
+    required int limit,
+  }) async {
+    if (throwOnRecord) throw Exception('store failed');
+    if (failRecord) return const RecentNotSaved();
+    records.add((
+      product: product,
+      quantity: quantity,
+      unit: unit,
+      now: now,
+      limit: limit,
+    ));
+    _rows
+      ..removeWhere((r) => r.product.key == product.key)
+      ..insert(
+        0,
+        RecentProduct(
+          product: product,
+          quantity: quantity,
+          unit: unit,
+          usedAt: now,
+        ),
+      );
+    if (_rows.length > limit) _rows.removeRange(limit, _rows.length);
+    _changes.add(null);
+    return const RecentSaved();
   }
 }
