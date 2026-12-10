@@ -90,6 +90,7 @@ apps/mobile/                      Flutter application
   lib/<module>/application/
   lib/<module>/infrastructure/
   lib/<module>/presentation/
+  lib/sync/                       generic sync: `SyncSource` port, sync cycle and engine, indicator and Settings section; imports no feature module (AD4, AD16)
   test/<module>/                  mirrors lib/<module>/
 apps/api/                         Go application
   openapi.yaml                    the contract between applications (owned here; contract first)
@@ -103,6 +104,7 @@ apps/api/                         Go application
   internal/<module>/internal/application/
   internal/<module>/internal/infrastructure/
   internal/<module>/internal/transport/
+  internal/sync/                  generic sync: transport, push/pull/entries use cases, last-writer-wins rules; the collection owners (`diary`, `products`, `settings`) implement its `Store` port
   internal/platform/              technical services
   internal/kernel/                framework-free primitives (`requestuser`: user id in `context`; `clock`; `limits`)
   internal/gen/openapi/           generated server interface and models (never edited; `make gen-go`)
@@ -121,15 +123,15 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 | Module | Mobile | API |
 | --- | --- | --- |
 | `auth` | yes | yes |
-| `settings` | yes | yes |
-| `products` | yes | yes |
-| `diary` | yes | yes |
+| `settings` | yes | yes (goals store for sync) |
+| `products` | yes | yes (search, barcode; own products, favorites, recents for sync) |
+| `diary` | yes | yes (entries store for sync) |
 | `summary` | yes | no |
 | `reminders` | yes | no |
 | `sync` | yes | yes |
 | `account` | yes | yes |
 
-`favorites_recents` is not a module: favorites and recents live in `products` on mobile, next to the tables, the snapshot codec and the search that M4 put there (AD14); the API has no behavior for them before sync (M6).
+`favorites_recents` is not a module: favorites and recents live in `products` on mobile, next to the tables, the snapshot codec and the search that M4 put there (AD14); on the API they are sync stores of `products` (AD16).
 
 ### Shared building blocks
 
@@ -184,7 +186,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 14. **AD14** — Favorites and recents stay in `products` (`FavoritesStore`, `RecentsStore`, `ToggleFavorite`, `RecordRecent`; Drift adapters in `infrastructure/`). The diary reports a saved entry through its own port `EntryUsageRecorder` (AD3), which `AddEntry` and `EditEntry` call after the save for every source but `manual`; `app/` plugs in an adapter that calls `RecordRecent`. It is best effort: a failure never changes the result of the save. Copying a meal does not touch the recents.
 15. **AD15** — The weekly summary is the mobile-only module `summary` (domain aggregation, `WatchWeekSummary`, a `CustomPaint` chart, no chart dependency). It reads entries through its own port `WeekEntries` and takes its goals as its own `WeekGoals` type (AD3); `app/` adapts `EntryRepository.watchRange` and the diary goals. `CopyMeal` writes its copies through `EntryRepository.saveAll`, one transaction, so a failed copy leaves nothing behind.
 
-Open item: **M6** — shape of the `SyncSource` port and the sync contract.
+16. **AD16** — Sync (M6) is generic and the phone is local-first. Each module that owns syncable rows implements a `SyncSource` on the phone (`lib/sync/sync.dart`: `pending`, `markSynced`, `applyRemote`, `discard`, `clear`, contract JSON) and a `sync.Store` on the API (public package `internal/sync`: `Decode`, `Stored`, `Put`, `Changes`; the Go `Querier` carries the open transaction); `app/` and `cmd/api` register them, `sync` imports no feature module. The contract is `POST /v1/sync/push`, `GET /v1/sync/pull` and `GET /v1/sync/entries`. A write bumps `server_seq` from the global sequence `sync_seq`, which is the pull cursor; a push runs in one transaction under `pg_advisory_xact_lock` of the user, one SAVEPOINT per record, and a pull reads one snapshot, so the cursor never skips a record. Conflicts are decided on the server by `updated_at` of the whole record (`sync/internal/domain`: `Clamp`, `Resolve`, `Classify`). The phone marks unsent rows with `pending`.
 
 ## Diagrams
 
