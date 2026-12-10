@@ -67,9 +67,7 @@ void main() {
   group('ProductsEntryCreator', () {
     ProductsEntryCreator creator(FakeLocalProducts local) =>
         ProductsEntryCreator(
-          ProductFromEntry(
-            CreateOwn(local, FakeProductsApi(), FakeClock(), FakeUuid()),
-          ),
+          ProductFromEntry(CreateOwn(local, FakeClock(), FakeUuid())),
         );
 
     const manual = ProductSnapshot(

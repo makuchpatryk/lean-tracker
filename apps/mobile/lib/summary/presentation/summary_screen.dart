@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
+import '../application/week_summary.dart';
 import '../domain/week_summary.dart';
 import 'summary_providers.dart';
 import 'week_chart.dart';
@@ -20,6 +21,7 @@ class SummaryScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final palette = context.palette;
     final summary = ref.watch(weekSummaryProvider);
+    final availability = ref.watch(weekAvailabilityProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -34,21 +36,31 @@ class SummaryScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            ...summary.when(
-              loading: () => const [
-                Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ],
-              error: (_, _) => [
-                Text(
-                  l10n.errorUnknown,
-                  style: nunito(15, AppWeights.regular, color: palette.error),
-                ),
-              ],
-              data: (data) => _content(context, data),
-            ),
+            if (availability.isLoading && !availability.hasValue)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (availability.value == WeekHistoryStatus.offlineMissing)
+              _WeekOffline(
+                onRetry: () => ref.invalidate(weekAvailabilityProvider),
+              )
+            else
+              ...summary.when(
+                loading: () => const [
+                  Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+                error: (_, _) => [
+                  Text(
+                    l10n.errorUnknown,
+                    style: nunito(15, AppWeights.regular, color: palette.error),
+                  ),
+                ],
+                data: (data) => _content(context, data),
+              ),
           ],
         ),
       ),
@@ -240,5 +252,36 @@ class SummaryScreen extends ConsumerWidget {
         palette.carbs,
       ),
     ];
+  }
+}
+
+/// Shown instead of the chart when part of the week is not on the device and could not be fetched
+/// (FR-013). No partial sums.
+class _WeekOffline extends StatelessWidget {
+  const _WeekOffline({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.summaryWeekOffline,
+              textAlign: TextAlign.center,
+              style: nunito(16, AppWeights.regular, color: palette.ink),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.gap),
+          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+        ],
+      ),
+    );
   }
 }

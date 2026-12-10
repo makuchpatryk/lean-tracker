@@ -79,7 +79,7 @@ class GoalsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.screenPadding),
                   GoalsForm(
                     submitLabel: l10n.goalsSaveAndContinue,
-                    onSave: ref.read(goalsProvider.notifier).save,
+                    onSave: ref.read(saveGoalsProvider).call,
                   ),
                 ],
               ),

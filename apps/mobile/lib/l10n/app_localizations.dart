@@ -1117,6 +1117,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calories per day, last 7 days. Goal {goal} kcal. {days}'**
   String summaryChartLabel(String goal, String days);
+
+  /// Shown instead of the entries and totals of a day that is not on the device and cannot be fetched (sync).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection — this day is not on the device yet'**
+  String get diaryDayOffline;
+
+  /// Shown instead of the weekly chart when some of the 7 days are not on the device and cannot be fetched (sync).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection — this week is not on the device yet'**
+  String get summaryWeekOffline;
+
+  /// Title of the sync section in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Synchronization'**
+  String get syncTitle;
+
+  /// When the last sync finished; {time} is a date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {time}'**
+  String syncLastSync(String time);
+
+  /// Shown in Settings before the first sync has finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: not yet'**
+  String get syncNeverSynced;
+
+  /// Changes the server refused and the app dropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Could not sync {count} change} other{Could not sync {count} changes}}'**
+  String syncFailedChanges(int count);
+
+  /// Sync could not reach the server.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Changes are sent when it is back.'**
+  String get syncProblemOffline;
+
+  /// The server failed or answered something unexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. The app will try again.'**
+  String get syncProblemFailed;
+
+  /// The access token was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Sign in again to sync.'**
+  String get syncProblemUnauthorized;
+
+  /// Button that runs a sync now.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// The label of the sync button while a sync runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncInProgress;
+
+  /// Screen reader text of the dot on the Settings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} change not sent yet} other{{count} changes not sent yet}}'**
+  String syncBadgePending(int count);
+
+  /// Screen reader text of the exclamation mark on the Settings tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync problem'**
+  String get syncBadgeError;
+
+  /// Title of the dialog shown when signing out with changes that were not synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsent changes'**
+  String get signOutUnsentTitle;
+
+  /// Body of the sign-out warning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{You have {count} unsent change. Signing out without sync will delete it.} other{You have {count} unsent changes. Signing out without sync will delete them.}}'**
+  String signOutUnsentMessage(int count);
+
+  /// Button of the sign-out warning that signs out and deletes the unsent changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out anyway'**
+  String get signOutAnyway;
 }
 
 class _AppLocalizationsDelegate

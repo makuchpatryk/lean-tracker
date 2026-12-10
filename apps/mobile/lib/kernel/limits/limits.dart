@@ -28,11 +28,19 @@ abstract final class Limits {
   static const int searchQueryMax = 30;
   static const int searchResultLimit = 30;
 
-  /// Quantity of a diary entry, with at most one decimal (BR-003). App-side for now like
-  /// [passwordMinLength]: the contract has no diary schema until M6, when these become AD6-checked.
+  /// Quantity of a diary entry, with at most one decimal (BR-003); held equal to the SyncEntry schema.
   static const double quantityMin = 0.1;
   static const double quantityMax = 10000;
   static const int quantityDecimals = 1;
+
+  /// Sync (FR-013): at most 500 records in one push and 500 on one pull or entries page; held equal to
+  /// the SyncPush and SyncChanges schemas.
+  static const int syncPushMax = 500;
+  static const int syncPageMax = 500;
+
+  /// A favorite's or recent's product key (`off:{barcode}` or `own:{id}`), 5-80 characters.
+  static const int productKeyMin = 5;
+  static const int productKeyMax = 80;
 
   /// Shortest password Supabase Auth accepts (FR-001, D-41). App-side only: it is an Auth setting, not
   /// part of the API contract.

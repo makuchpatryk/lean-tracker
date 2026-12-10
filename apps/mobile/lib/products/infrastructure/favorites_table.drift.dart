@@ -5,6 +5,7 @@ import 'package:lean_tracker/products/infrastructure/favorites_table.drift.dart'
     as i1;
 import 'package:lean_tracker/products/infrastructure/favorites_table.dart'
     as i2;
+import 'package:drift/src/runtime/query_builder/query_builder.dart' as i3;
 
 typedef $$FavoriteProductsTableCreateCompanionBuilder =
     i1.FavoriteProductsCompanion Function({
@@ -14,6 +15,7 @@ typedef $$FavoriteProductsTableCreateCompanionBuilder =
       required String productSnapshot,
       required DateTime updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 typedef $$FavoriteProductsTableUpdateCompanionBuilder =
@@ -24,6 +26,7 @@ typedef $$FavoriteProductsTableUpdateCompanionBuilder =
       i0.Value<String> productSnapshot,
       i0.Value<DateTime> updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 
@@ -63,6 +66,11 @@ class $$FavoriteProductsTableFilterComposer
 
   i0.ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get pending => $composableBuilder(
+    column: $table.pending,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -105,6 +113,11 @@ class $$FavoriteProductsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get pending => $composableBuilder(
+    column: $table.pending,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $$FavoriteProductsTableAnnotationComposer
@@ -137,6 +150,9 @@ class $$FavoriteProductsTableAnnotationComposer
 
   i0.GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get pending =>
+      $composableBuilder(column: $table.pending, builder: (column) => column);
 }
 
 class $$FavoriteProductsTableTableManager
@@ -185,6 +201,7 @@ class $$FavoriteProductsTableTableManager
                 i0.Value<String> productSnapshot = const i0.Value.absent(),
                 i0.Value<DateTime> updatedAt = const i0.Value.absent(),
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.FavoriteProductsCompanion(
                 id: id,
@@ -193,6 +210,7 @@ class $$FavoriteProductsTableTableManager
                 productSnapshot: productSnapshot,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -203,6 +221,7 @@ class $$FavoriteProductsTableTableManager
                 required String productSnapshot,
                 required DateTime updatedAt,
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.FavoriteProductsCompanion.insert(
                 id: id,
@@ -211,6 +230,7 @@ class $$FavoriteProductsTableTableManager
                 productSnapshot: productSnapshot,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -244,7 +264,7 @@ typedef $$FavoriteProductsTableProcessedTableManager =
     >;
 i0.Index get favoritesUserKeyIdx => i0.Index(
   'favorites_user_key_idx',
-  'CREATE INDEX favorites_user_key_idx ON favorites (user_id, product_key)',
+  'CREATE UNIQUE INDEX favorites_user_key_idx ON favorites (user_id, product_key)',
 );
 
 class $FavoriteProductsTable extends i2.FavoriteProducts
@@ -319,6 +339,21 @@ class $FavoriteProductsTable extends i2.FavoriteProducts
         type: i0.DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const i0.VerificationMeta _pendingMeta = const i0.VerificationMeta(
+    'pending',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> pending = i0.GeneratedColumn<bool>(
+    'pending',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     id,
@@ -327,6 +362,7 @@ class $FavoriteProductsTable extends i2.FavoriteProducts
     productSnapshot,
     updatedAt,
     deletedAt,
+    pending,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -386,6 +422,12 @@ class $FavoriteProductsTable extends i2.FavoriteProducts
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('pending')) {
+      context.handle(
+        _pendingMeta,
+        pending.isAcceptableOrUnknown(data['pending']!, _pendingMeta),
+      );
+    }
     return context;
   }
 
@@ -419,6 +461,10 @@ class $FavoriteProductsTable extends i2.FavoriteProducts
         i0.DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pending: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}pending'],
+      )!,
     );
   }
 
@@ -436,6 +482,9 @@ class FavoriteRow extends i0.DataClass
   final String productSnapshot;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  final bool pending;
   const FavoriteRow({
     required this.id,
     required this.userId,
@@ -443,6 +492,7 @@ class FavoriteRow extends i0.DataClass
     required this.productSnapshot,
     required this.updatedAt,
     this.deletedAt,
+    required this.pending,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -455,6 +505,7 @@ class FavoriteRow extends i0.DataClass
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt);
     }
+    map['pending'] = i0.Variable<bool>(pending);
     return map;
   }
 
@@ -468,6 +519,7 @@ class FavoriteRow extends i0.DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(deletedAt),
+      pending: i0.Value(pending),
     );
   }
 
@@ -483,6 +535,7 @@ class FavoriteRow extends i0.DataClass
       productSnapshot: serializer.fromJson<String>(json['productSnapshot']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pending: serializer.fromJson<bool>(json['pending']),
     );
   }
   @override
@@ -495,6 +548,7 @@ class FavoriteRow extends i0.DataClass
       'productSnapshot': serializer.toJson<String>(productSnapshot),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pending': serializer.toJson<bool>(pending),
     };
   }
 
@@ -505,6 +559,7 @@ class FavoriteRow extends i0.DataClass
     String? productSnapshot,
     DateTime? updatedAt,
     i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+    bool? pending,
   }) => i1.FavoriteRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -512,6 +567,7 @@ class FavoriteRow extends i0.DataClass
     productSnapshot: productSnapshot ?? this.productSnapshot,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pending: pending ?? this.pending,
   );
   FavoriteRow copyWithCompanion(i1.FavoriteProductsCompanion data) {
     return FavoriteRow(
@@ -525,6 +581,7 @@ class FavoriteRow extends i0.DataClass
           : this.productSnapshot,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pending: data.pending.present ? data.pending.value : this.pending,
     );
   }
 
@@ -536,7 +593,8 @@ class FavoriteRow extends i0.DataClass
           ..write('productKey: $productKey, ')
           ..write('productSnapshot: $productSnapshot, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending')
           ..write(')'))
         .toString();
   }
@@ -549,6 +607,7 @@ class FavoriteRow extends i0.DataClass
     productSnapshot,
     updatedAt,
     deletedAt,
+    pending,
   );
   @override
   bool operator ==(Object other) =>
@@ -559,7 +618,8 @@ class FavoriteRow extends i0.DataClass
           other.productKey == this.productKey &&
           other.productSnapshot == this.productSnapshot &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.pending == this.pending);
 }
 
 class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
@@ -569,6 +629,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
   final i0.Value<String> productSnapshot;
   final i0.Value<DateTime> updatedAt;
   final i0.Value<DateTime?> deletedAt;
+  final i0.Value<bool> pending;
   final i0.Value<int> rowid;
   const FavoriteProductsCompanion({
     this.id = const i0.Value.absent(),
@@ -577,6 +638,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
     this.productSnapshot = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   FavoriteProductsCompanion.insert({
@@ -586,6 +648,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
     required String productSnapshot,
     required DateTime updatedAt,
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : id = i0.Value(id),
        userId = i0.Value(userId),
@@ -599,6 +662,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
     i0.Expression<String>? productSnapshot,
     i0.Expression<DateTime>? updatedAt,
     i0.Expression<DateTime>? deletedAt,
+    i0.Expression<bool>? pending,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -608,6 +672,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
       if (productSnapshot != null) 'product_snapshot': productSnapshot,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pending != null) 'pending': pending,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -619,6 +684,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
     i0.Value<String>? productSnapshot,
     i0.Value<DateTime>? updatedAt,
     i0.Value<DateTime?>? deletedAt,
+    i0.Value<bool>? pending,
     i0.Value<int>? rowid,
   }) {
     return i1.FavoriteProductsCompanion(
@@ -628,6 +694,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
       productSnapshot: productSnapshot ?? this.productSnapshot,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pending: pending ?? this.pending,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -653,6 +720,9 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
     if (deletedAt.present) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt.value);
     }
+    if (pending.present) {
+      map['pending'] = i0.Variable<bool>(pending.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -668,6 +738,7 @@ class FavoriteProductsCompanion extends i0.UpdateCompanion<i1.FavoriteRow> {
           ..write('productSnapshot: $productSnapshot, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

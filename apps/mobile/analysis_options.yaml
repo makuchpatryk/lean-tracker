@@ -8,3 +8,4 @@ analyzer:
   exclude:
     - lib/gen/**
     - lib/**/*.drift.dart
+    - test/app/generated_migrations/**

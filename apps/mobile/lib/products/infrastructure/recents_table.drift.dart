@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' as i0;
 import 'package:lean_tracker/products/infrastructure/recents_table.drift.dart'
     as i1;
 import 'package:lean_tracker/products/infrastructure/recents_table.dart' as i2;
+import 'package:drift/src/runtime/query_builder/query_builder.dart' as i3;
 
 typedef $$RecentProductsTableCreateCompanionBuilder =
     i1.RecentProductsCompanion Function({
@@ -13,6 +14,7 @@ typedef $$RecentProductsTableCreateCompanionBuilder =
       required double lastQuantity,
       required String lastUnit,
       required DateTime lastUsedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 typedef $$RecentProductsTableUpdateCompanionBuilder =
@@ -23,6 +25,7 @@ typedef $$RecentProductsTableUpdateCompanionBuilder =
       i0.Value<double> lastQuantity,
       i0.Value<String> lastUnit,
       i0.Value<DateTime> lastUsedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 
@@ -62,6 +65,11 @@ class $$RecentProductsTableFilterComposer
 
   i0.ColumnFilters<DateTime> get lastUsedAt => $composableBuilder(
     column: $table.lastUsedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get pending => $composableBuilder(
+    column: $table.pending,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -104,6 +112,11 @@ class $$RecentProductsTableOrderingComposer
     column: $table.lastUsedAt,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get pending => $composableBuilder(
+    column: $table.pending,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $$RecentProductsTableAnnotationComposer
@@ -140,6 +153,9 @@ class $$RecentProductsTableAnnotationComposer
     column: $table.lastUsedAt,
     builder: (column) => column,
   );
+
+  i0.GeneratedColumn<bool> get pending =>
+      $composableBuilder(column: $table.pending, builder: (column) => column);
 }
 
 class $$RecentProductsTableTableManager
@@ -185,6 +201,7 @@ class $$RecentProductsTableTableManager
                 i0.Value<double> lastQuantity = const i0.Value.absent(),
                 i0.Value<String> lastUnit = const i0.Value.absent(),
                 i0.Value<DateTime> lastUsedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.RecentProductsCompanion(
                 userId: userId,
@@ -193,6 +210,7 @@ class $$RecentProductsTableTableManager
                 lastQuantity: lastQuantity,
                 lastUnit: lastUnit,
                 lastUsedAt: lastUsedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -203,6 +221,7 @@ class $$RecentProductsTableTableManager
                 required double lastQuantity,
                 required String lastUnit,
                 required DateTime lastUsedAt,
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.RecentProductsCompanion.insert(
                 userId: userId,
@@ -211,6 +230,7 @@ class $$RecentProductsTableTableManager
                 lastQuantity: lastQuantity,
                 lastUnit: lastUnit,
                 lastUsedAt: lastUsedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -316,6 +336,21 @@ class $RecentProductsTable extends i2.RecentProducts
         type: i0.DriftSqlType.dateTime,
         requiredDuringInsert: true,
       );
+  static const i0.VerificationMeta _pendingMeta = const i0.VerificationMeta(
+    'pending',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> pending = i0.GeneratedColumn<bool>(
+    'pending',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     userId,
@@ -324,6 +359,7 @@ class $RecentProductsTable extends i2.RecentProducts
     lastQuantity,
     lastUnit,
     lastUsedAt,
+    pending,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -394,6 +430,12 @@ class $RecentProductsTable extends i2.RecentProducts
     } else if (isInserting) {
       context.missing(_lastUsedAtMeta);
     }
+    if (data.containsKey('pending')) {
+      context.handle(
+        _pendingMeta,
+        pending.isAcceptableOrUnknown(data['pending']!, _pendingMeta),
+      );
+    }
     return context;
   }
 
@@ -427,6 +469,10 @@ class $RecentProductsTable extends i2.RecentProducts
         i0.DriftSqlType.dateTime,
         data['${effectivePrefix}last_used_at'],
       )!,
+      pending: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}pending'],
+      )!,
     );
   }
 
@@ -443,6 +489,9 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
   final double lastQuantity;
   final String lastUnit;
   final DateTime lastUsedAt;
+
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  final bool pending;
   const RecentRow({
     required this.userId,
     required this.productKey,
@@ -450,6 +499,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
     required this.lastQuantity,
     required this.lastUnit,
     required this.lastUsedAt,
+    required this.pending,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -460,6 +510,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
     map['last_quantity'] = i0.Variable<double>(lastQuantity);
     map['last_unit'] = i0.Variable<String>(lastUnit);
     map['last_used_at'] = i0.Variable<DateTime>(lastUsedAt);
+    map['pending'] = i0.Variable<bool>(pending);
     return map;
   }
 
@@ -471,6 +522,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
       lastQuantity: i0.Value(lastQuantity),
       lastUnit: i0.Value(lastUnit),
       lastUsedAt: i0.Value(lastUsedAt),
+      pending: i0.Value(pending),
     );
   }
 
@@ -486,6 +538,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
       lastQuantity: serializer.fromJson<double>(json['lastQuantity']),
       lastUnit: serializer.fromJson<String>(json['lastUnit']),
       lastUsedAt: serializer.fromJson<DateTime>(json['lastUsedAt']),
+      pending: serializer.fromJson<bool>(json['pending']),
     );
   }
   @override
@@ -498,6 +551,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
       'lastQuantity': serializer.toJson<double>(lastQuantity),
       'lastUnit': serializer.toJson<String>(lastUnit),
       'lastUsedAt': serializer.toJson<DateTime>(lastUsedAt),
+      'pending': serializer.toJson<bool>(pending),
     };
   }
 
@@ -508,6 +562,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
     double? lastQuantity,
     String? lastUnit,
     DateTime? lastUsedAt,
+    bool? pending,
   }) => i1.RecentRow(
     userId: userId ?? this.userId,
     productKey: productKey ?? this.productKey,
@@ -515,6 +570,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
     lastQuantity: lastQuantity ?? this.lastQuantity,
     lastUnit: lastUnit ?? this.lastUnit,
     lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+    pending: pending ?? this.pending,
   );
   RecentRow copyWithCompanion(i1.RecentProductsCompanion data) {
     return RecentRow(
@@ -532,6 +588,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
       lastUsedAt: data.lastUsedAt.present
           ? data.lastUsedAt.value
           : this.lastUsedAt,
+      pending: data.pending.present ? data.pending.value : this.pending,
     );
   }
 
@@ -543,7 +600,8 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
           ..write('productSnapshot: $productSnapshot, ')
           ..write('lastQuantity: $lastQuantity, ')
           ..write('lastUnit: $lastUnit, ')
-          ..write('lastUsedAt: $lastUsedAt')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('pending: $pending')
           ..write(')'))
         .toString();
   }
@@ -556,6 +614,7 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
     lastQuantity,
     lastUnit,
     lastUsedAt,
+    pending,
   );
   @override
   bool operator ==(Object other) =>
@@ -566,7 +625,8 @@ class RecentRow extends i0.DataClass implements i0.Insertable<i1.RecentRow> {
           other.productSnapshot == this.productSnapshot &&
           other.lastQuantity == this.lastQuantity &&
           other.lastUnit == this.lastUnit &&
-          other.lastUsedAt == this.lastUsedAt);
+          other.lastUsedAt == this.lastUsedAt &&
+          other.pending == this.pending);
 }
 
 class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
@@ -576,6 +636,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
   final i0.Value<double> lastQuantity;
   final i0.Value<String> lastUnit;
   final i0.Value<DateTime> lastUsedAt;
+  final i0.Value<bool> pending;
   final i0.Value<int> rowid;
   const RecentProductsCompanion({
     this.userId = const i0.Value.absent(),
@@ -584,6 +645,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
     this.lastQuantity = const i0.Value.absent(),
     this.lastUnit = const i0.Value.absent(),
     this.lastUsedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   RecentProductsCompanion.insert({
@@ -593,6 +655,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
     required double lastQuantity,
     required String lastUnit,
     required DateTime lastUsedAt,
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : userId = i0.Value(userId),
        productKey = i0.Value(productKey),
@@ -607,6 +670,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
     i0.Expression<double>? lastQuantity,
     i0.Expression<String>? lastUnit,
     i0.Expression<DateTime>? lastUsedAt,
+    i0.Expression<bool>? pending,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -616,6 +680,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
       if (lastQuantity != null) 'last_quantity': lastQuantity,
       if (lastUnit != null) 'last_unit': lastUnit,
       if (lastUsedAt != null) 'last_used_at': lastUsedAt,
+      if (pending != null) 'pending': pending,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -627,6 +692,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
     i0.Value<double>? lastQuantity,
     i0.Value<String>? lastUnit,
     i0.Value<DateTime>? lastUsedAt,
+    i0.Value<bool>? pending,
     i0.Value<int>? rowid,
   }) {
     return i1.RecentProductsCompanion(
@@ -636,6 +702,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
       lastQuantity: lastQuantity ?? this.lastQuantity,
       lastUnit: lastUnit ?? this.lastUnit,
       lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      pending: pending ?? this.pending,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -661,6 +728,9 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
     if (lastUsedAt.present) {
       map['last_used_at'] = i0.Variable<DateTime>(lastUsedAt.value);
     }
+    if (pending.present) {
+      map['pending'] = i0.Variable<bool>(pending.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -676,6 +746,7 @@ class RecentProductsCompanion extends i0.UpdateCompanion<i1.RecentRow> {
           ..write('lastQuantity: $lastQuantity, ')
           ..write('lastUnit: $lastUnit, ')
           ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('pending: $pending, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

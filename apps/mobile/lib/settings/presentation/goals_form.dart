@@ -89,8 +89,7 @@ class _GoalsFormState extends State<GoalsForm> {
   }
 
   String? _failureText(AppLocalizations l10n) => switch (_failure) {
-    GoalsOffline() => l10n.errorNoConnection,
-    GoalsRejected() || GoalsInvalid() => l10n.errorUnknown,
+    GoalsNotSaved() || GoalsInvalid() => l10n.errorUnknown,
     GoalsSaved() || null => null,
   };
 

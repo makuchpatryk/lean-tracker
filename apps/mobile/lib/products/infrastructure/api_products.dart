@@ -2,8 +2,6 @@ import 'package:dio/dio.dart';
 
 import '../../gen/models/base_unit.dart' as api;
 import '../../gen/models/product.dart' as api;
-import '../../gen/models/product_create.dart';
-import '../../gen/models/product_input.dart';
 import '../../gen/models/product_source.dart' as api;
 import '../../gen/products/products_client.dart';
 import '../application/product_ports.dart';
@@ -28,32 +26,6 @@ class ApiProducts implements ProductsApi {
         final list = await _client.getProductsByBarcode(code: code);
         return [for (final p in list.items) ?_toProduct(p)];
       });
-
-  /// Updates the product on the server; when the server does not have it yet (404), creates it.
-  @override
-  Future<RemoteResult<void>> push(Product product) async {
-    try {
-      await _client.updateProduct(id: product.id, body: _toInput(product));
-      return const RemoteOk(null);
-    } on DioException catch (e) {
-      if (e.response?.statusCode != 404) return remoteFailure(e);
-    }
-    return _guard<void>(() async {
-      await _client.createProduct(body: _toCreate(product));
-    });
-  }
-
-  /// A product the server does not know (404) is as deleted as it can be.
-  @override
-  Future<RemoteResult<void>> delete(String id) async {
-    try {
-      await _client.deleteProduct(id: id);
-      return const RemoteOk(null);
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 404) return const RemoteOk(null);
-      return remoteFailure(e);
-    }
-  }
 
   Future<RemoteResult<T>> _guard<T>(Future<T> Function() call) async {
     try {
@@ -94,38 +66,6 @@ class ApiProducts implements ProductsApi {
       updatedAt: p.updatedAt,
     );
   }
-
-  static api.BaseUnit _unit(ProductUnit unit) => switch (unit) {
-    ProductUnit.g => api.BaseUnit.g,
-    ProductUnit.ml => api.BaseUnit.ml,
-  };
-
-  static ProductInput _toInput(Product p) => ProductInput(
-    name: p.name,
-    brand: p.brand,
-    barcode: p.barcode,
-    baseUnit: _unit(p.unit),
-    kcalPer100: p.kcalPer100,
-    proteinPer100: p.proteinPer100,
-    fatPer100: p.fatPer100,
-    carbsPer100: p.carbsPer100,
-    servingSize: p.servingSize,
-    isShared: p.isShared,
-  );
-
-  static ProductCreate _toCreate(Product p) => ProductCreate(
-    id: p.id,
-    name: p.name,
-    brand: p.brand,
-    barcode: p.barcode,
-    baseUnit: _unit(p.unit),
-    kcalPer100: p.kcalPer100,
-    proteinPer100: p.proteinPer100,
-    fatPer100: p.fatPer100,
-    carbsPer100: p.carbsPer100,
-    servingSize: p.servingSize,
-    isShared: p.isShared,
-  );
 }
 
 /// What a failed API call means: no connection or timeout is [RemoteOffline] (it may work later);

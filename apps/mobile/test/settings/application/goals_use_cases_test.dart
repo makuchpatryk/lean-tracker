@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/settings/application/goals_repository.dart';
-import 'package:lean_tracker/settings/application/load_goals.dart';
 import 'package:lean_tracker/settings/application/save_goals.dart';
 import 'package:lean_tracker/settings/domain/goals.dart';
 
@@ -41,26 +40,10 @@ void main() {
     expect(repository.saved, [expected]);
   });
 
-  test('a missing row passes through as GoalsMissing (BP-006)', () async {
-    final result = await LoadGoals(FakeGoalsRepository())();
+  test('a device failure passes through as GoalsNotSaved', () async {
+    final repository = FakeGoalsRepository()
+      ..saveResult = const GoalsNotSaved();
 
-    expect(result, isA<GoalsMissing>());
-  });
-
-  test('stored goals are returned by load', () async {
-    const goals = Goals(kcal: 2000, protein: 100, fat: 60, carbs: 250);
-    final repository = FakeGoalsRepository(loadResult: const GoalsFound(goals));
-
-    final result = await LoadGoals(repository)();
-
-    expect((result as GoalsFound).goals, goals);
-  });
-
-  test('an unavailable API passes through as GoalsUnavailable', () async {
-    final repository = FakeGoalsRepository(
-      loadResult: const GoalsUnavailable(),
-    );
-
-    expect(await LoadGoals(repository)(), isA<GoalsUnavailable>());
+    expect(await SaveGoals(repository)(raw()), isA<GoalsNotSaved>());
   });
 }

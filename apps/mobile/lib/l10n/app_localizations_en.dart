@@ -584,4 +584,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String summaryChartLabel(String goal, String days) {
     return 'Calories per day, last 7 days. Goal $goal kcal. $days';
   }
+
+  @override
+  String get diaryDayOffline =>
+      'No connection — this day is not on the device yet';
+
+  @override
+  String get summaryWeekOffline =>
+      'No connection — this week is not on the device yet';
+
+  @override
+  String get syncTitle => 'Synchronization';
+
+  @override
+  String syncLastSync(String time) {
+    return 'Last sync: $time';
+  }
+
+  @override
+  String get syncNeverSynced => 'Last sync: not yet';
+
+  @override
+  String syncFailedChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Could not sync $count changes',
+      one: 'Could not sync $count change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncProblemOffline =>
+      'No connection. Changes are sent when it is back.';
+
+  @override
+  String get syncProblemFailed => 'Sync failed. The app will try again.';
+
+  @override
+  String get syncProblemUnauthorized =>
+      'Your session has expired. Sign in again to sync.';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncInProgress => 'Syncing…';
+
+  @override
+  String syncBadgePending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes not sent yet',
+      one: '$count change not sent yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncBadgeError => 'Sync problem';
+
+  @override
+  String get signOutUnsentTitle => 'Unsent changes';
+
+  @override
+  String signOutUnsentMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'You have $count unsent changes. Signing out without sync will delete them.',
+      one:
+          'You have $count unsent change. Signing out without sync will delete it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signOutAnyway => 'Sign out anyway';
 }

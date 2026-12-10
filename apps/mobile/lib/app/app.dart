@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import '../sync/sync.dart';
 import '../ui/theme.dart';
 import 'router.dart';
 
@@ -15,24 +16,64 @@ class LeanTrackerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(
-      routerConfig: ref.watch(routerProvider),
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      theme: lightTheme(),
-      darkTheme: darkTheme(),
-      themeMode: ThemeMode.system,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: supportedLocales,
-      // A system language other than Polish or English falls back to English (FR-017).
-      localeResolutionCallback: (locale, supported) => supported.firstWhere(
-        (s) => s.languageCode == locale?.languageCode,
-        orElse: () => const Locale('en'),
+    return _SyncLifecycle(
+      child: MaterialApp.router(
+        routerConfig: ref.watch(routerProvider),
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        theme: lightTheme(),
+        darkTheme: darkTheme(),
+        themeMode: ThemeMode.system,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: supportedLocales,
+        // A system language other than Polish or English falls back to English (FR-017).
+        localeResolutionCallback: (locale, supported) => supported.firstWhere(
+          (s) => s.languageCode == locale?.languageCode,
+          orElse: () => const Locale('en'),
+        ),
       ),
     );
+  }
+}
+
+/// Starts the sync engine of the signed-in user as soon as the app runs, and tells it when the app goes
+/// to the background and comes back: it retries only in the foreground and syncs on resume (FR-013).
+class _SyncLifecycle extends ConsumerStatefulWidget {
+  const _SyncLifecycle({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_SyncLifecycle> createState() => _SyncLifecycleState();
+}
+
+class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(
+      onStateChange: (state) => ref
+          .read(syncEngineProvider)
+          ?.setForeground(foreground: state == AppLifecycleState.resumed),
+    );
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Reading the engine creates and starts it for the signed-in user; it stays alive while watched.
+    ref.watch(syncEngineProvider);
+    return widget.child;
   }
 }

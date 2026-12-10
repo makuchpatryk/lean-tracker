@@ -589,4 +589,89 @@ class AppLocalizationsPl extends AppLocalizations {
   String summaryChartLabel(String goal, String days) {
     return 'Kalorie dziennie, ostatnie 7 dni. Cel $goal kcal. $days';
   }
+
+  @override
+  String get diaryDayOffline =>
+      'Brak połączenia — ten dzień nie jest jeszcze na urządzeniu';
+
+  @override
+  String get summaryWeekOffline =>
+      'Brak połączenia — ten tydzień nie jest jeszcze na urządzeniu';
+
+  @override
+  String get syncTitle => 'Synchronizacja';
+
+  @override
+  String syncLastSync(String time) {
+    return 'Ostatnia synchronizacja: $time';
+  }
+
+  @override
+  String get syncNeverSynced => 'Ostatnia synchronizacja: jeszcze nie było';
+
+  @override
+  String syncFailedChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nie udało się zsynchronizować $count zmian',
+      many: 'Nie udało się zsynchronizować $count zmian',
+      few: 'Nie udało się zsynchronizować $count zmian',
+      one: 'Nie udało się zsynchronizować $count zmiany',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncProblemOffline =>
+      'Brak połączenia. Zmiany zostaną wysłane, gdy wróci.';
+
+  @override
+  String get syncProblemFailed =>
+      'Synchronizacja nie powiodła się. Aplikacja spróbuje ponownie.';
+
+  @override
+  String get syncProblemUnauthorized =>
+      'Sesja wygasła. Zaloguj się ponownie, aby synchronizować.';
+
+  @override
+  String get syncNow => 'Synchronizuj teraz';
+
+  @override
+  String get syncInProgress => 'Synchronizuję…';
+
+  @override
+  String syncBadgePending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zmiany jeszcze niewysłanej',
+      many: '$count zmian jeszcze niewysłanych',
+      few: '$count zmiany jeszcze niewysłane',
+      one: '$count zmiana jeszcze niewysłana',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncBadgeError => 'Problem z synchronizacją';
+
+  @override
+  String get signOutUnsentTitle => 'Niewysłane zmiany';
+
+  @override
+  String signOutUnsentMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Masz $count niewysłanej zmiany. Wylogowanie bez sync je usunie.',
+      many: 'Masz $count niewysłanych zmian. Wylogowanie bez sync je usunie.',
+      few: 'Masz $count niewysłane zmiany. Wylogowanie bez sync je usunie.',
+      one: 'Masz $count niewysłaną zmianę. Wylogowanie bez sync ją usunie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signOutAnyway => 'Wyloguj mimo to';
 }

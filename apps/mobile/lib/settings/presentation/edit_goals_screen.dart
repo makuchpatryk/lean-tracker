@@ -42,7 +42,7 @@ class EditGoalsScreen extends ConsumerWidget {
               child: GoalsForm(
                 submitLabel: l10n.goalsSave,
                 initial: loaded is GoalsFound ? loaded.goals : null,
-                onSave: ref.read(goalsProvider.notifier).save,
+                onSave: ref.read(saveGoalsProvider).call,
                 onSaved: onDone,
               ),
             ),

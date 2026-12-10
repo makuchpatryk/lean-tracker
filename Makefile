@@ -14,7 +14,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: gen gen-go gen-dart lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys up down db-reset run-api sync-contract check-contract
+.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys up down db-reset run-api sync-contract check-contract
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -42,7 +42,11 @@ gen-go:
 	$(GO_RUN) $(GO_IMAGE) go generate ./internal/gen/...
 
 gen-dart:
-	$(FLUTTER_RUN) 'flutter pub get && flutter gen-l10n && dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs $(FLUTTER_FIX)'
+	$(FLUTTER_RUN) 'flutter pub get && flutter gen-l10n && dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs && dart run drift_dev schema generate drift_schemas test/app/generated_migrations $(FLUTTER_FIX)'
+
+# Run after bumping schemaVersion in lib/app/database.dart: writes drift_schemas/drift_schema_v<N>.json (committed; migration tests build on it).
+schema-dump:
+	$(FLUTTER_RUN) 'flutter pub get && dart run drift_dev schema dump lib/app/database.dart drift_schemas $(FLUTTER_FIX)'
 
 lint-go:
 	$(GO_RUN) $(GOLANGCI_IMAGE) golangci-lint run ./...
@@ -51,7 +55,7 @@ test-go:
 	$(GO_RUN) $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
 lint-dart:
-	$(FLUTTER_RUN) 'flutter pub get && dart format --output=none --set-exit-if-changed lib/main.dart lib/app lib/kernel lib/ui lib/auth lib/settings lib/diary lib/products lib/summary test && flutter analyze --fatal-infos $(FLUTTER_FIX)'
+	$(FLUTTER_RUN) 'flutter pub get && dart format --output=none --set-exit-if-changed lib/main.dart lib/app lib/kernel lib/ui lib/auth lib/settings lib/diary lib/products lib/summary lib/sync test && flutter analyze --fatal-infos $(FLUTTER_FIX)'
 
 test-dart:
 	$(FLUTTER_RUN) 'flutter test $(T) $(FLUTTER_FIX)'

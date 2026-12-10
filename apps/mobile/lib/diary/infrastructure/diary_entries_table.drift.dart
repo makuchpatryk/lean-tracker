@@ -5,6 +5,7 @@ import 'package:lean_tracker/diary/infrastructure/diary_entries_table.drift.dart
     as i1;
 import 'package:lean_tracker/diary/infrastructure/diary_entries_table.dart'
     as i2;
+import 'package:drift/src/runtime/query_builder/query_builder.dart' as i3;
 
 typedef $$DiaryEntriesTableCreateCompanionBuilder =
     i1.DiaryEntriesCompanion Function({
@@ -25,6 +26,7 @@ typedef $$DiaryEntriesTableCreateCompanionBuilder =
       i0.Value<double?> servingSize,
       required DateTime updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 typedef $$DiaryEntriesTableUpdateCompanionBuilder =
@@ -46,6 +48,7 @@ typedef $$DiaryEntriesTableUpdateCompanionBuilder =
       i0.Value<double?> servingSize,
       i0.Value<DateTime> updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 
@@ -140,6 +143,11 @@ class $$DiaryEntriesTableFilterComposer
 
   i0.ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get pending => $composableBuilder(
+    column: $table.pending,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -237,6 +245,11 @@ class $$DiaryEntriesTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get pending => $composableBuilder(
+    column: $table.pending,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $$DiaryEntriesTableAnnotationComposer
@@ -308,6 +321,9 @@ class $$DiaryEntriesTableAnnotationComposer
 
   i0.GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get pending =>
+      $composableBuilder(column: $table.pending, builder: (column) => column);
 }
 
 class $$DiaryEntriesTableTableManager
@@ -364,6 +380,7 @@ class $$DiaryEntriesTableTableManager
                 i0.Value<double?> servingSize = const i0.Value.absent(),
                 i0.Value<DateTime> updatedAt = const i0.Value.absent(),
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.DiaryEntriesCompanion(
                 id: id,
@@ -383,6 +400,7 @@ class $$DiaryEntriesTableTableManager
                 servingSize: servingSize,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -404,6 +422,7 @@ class $$DiaryEntriesTableTableManager
                 i0.Value<double?> servingSize = const i0.Value.absent(),
                 required DateTime updatedAt,
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.DiaryEntriesCompanion.insert(
                 id: id,
@@ -423,6 +442,7 @@ class $$DiaryEntriesTableTableManager
                 servingSize: servingSize,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -655,6 +675,21 @@ class $DiaryEntriesTable extends i2.DiaryEntries
         type: i0.DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const i0.VerificationMeta _pendingMeta = const i0.VerificationMeta(
+    'pending',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> pending = i0.GeneratedColumn<bool>(
+    'pending',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     id,
@@ -674,6 +709,7 @@ class $DiaryEntriesTable extends i2.DiaryEntries
     servingSize,
     updatedAt,
     deletedAt,
+    pending,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -826,6 +862,12 @@ class $DiaryEntriesTable extends i2.DiaryEntries
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('pending')) {
+      context.handle(
+        _pendingMeta,
+        pending.isAcceptableOrUnknown(data['pending']!, _pendingMeta),
+      );
+    }
     return context;
   }
 
@@ -903,6 +945,10 @@ class $DiaryEntriesTable extends i2.DiaryEntries
         i0.DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pending: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}pending'],
+      )!,
     );
   }
 
@@ -931,6 +977,9 @@ class DiaryEntryRow extends i0.DataClass
   final double? servingSize;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  final bool pending;
   const DiaryEntryRow({
     required this.id,
     required this.userId,
@@ -949,6 +998,7 @@ class DiaryEntryRow extends i0.DataClass
     this.servingSize,
     required this.updatedAt,
     this.deletedAt,
+    required this.pending,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -976,6 +1026,7 @@ class DiaryEntryRow extends i0.DataClass
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt);
     }
+    map['pending'] = i0.Variable<bool>(pending);
     return map;
   }
 
@@ -1004,6 +1055,7 @@ class DiaryEntryRow extends i0.DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(deletedAt),
+      pending: i0.Value(pending),
     );
   }
 
@@ -1030,6 +1082,7 @@ class DiaryEntryRow extends i0.DataClass
       servingSize: serializer.fromJson<double?>(json['servingSize']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pending: serializer.fromJson<bool>(json['pending']),
     );
   }
   @override
@@ -1053,6 +1106,7 @@ class DiaryEntryRow extends i0.DataClass
       'servingSize': serializer.toJson<double?>(servingSize),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pending': serializer.toJson<bool>(pending),
     };
   }
 
@@ -1074,6 +1128,7 @@ class DiaryEntryRow extends i0.DataClass
     i0.Value<double?> servingSize = const i0.Value.absent(),
     DateTime? updatedAt,
     i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+    bool? pending,
   }) => i1.DiaryEntryRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -1092,6 +1147,7 @@ class DiaryEntryRow extends i0.DataClass
     servingSize: servingSize.present ? servingSize.value : this.servingSize,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pending: pending ?? this.pending,
   );
   DiaryEntryRow copyWithCompanion(i1.DiaryEntriesCompanion data) {
     return DiaryEntryRow(
@@ -1122,6 +1178,7 @@ class DiaryEntryRow extends i0.DataClass
           : this.servingSize,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pending: data.pending.present ? data.pending.value : this.pending,
     );
   }
 
@@ -1144,7 +1201,8 @@ class DiaryEntryRow extends i0.DataClass
           ..write('unit: $unit, ')
           ..write('servingSize: $servingSize, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending')
           ..write(')'))
         .toString();
   }
@@ -1168,6 +1226,7 @@ class DiaryEntryRow extends i0.DataClass
     servingSize,
     updatedAt,
     deletedAt,
+    pending,
   );
   @override
   bool operator ==(Object other) =>
@@ -1189,7 +1248,8 @@ class DiaryEntryRow extends i0.DataClass
           other.unit == this.unit &&
           other.servingSize == this.servingSize &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.pending == this.pending);
 }
 
 class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
@@ -1210,6 +1270,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
   final i0.Value<double?> servingSize;
   final i0.Value<DateTime> updatedAt;
   final i0.Value<DateTime?> deletedAt;
+  final i0.Value<bool> pending;
   final i0.Value<int> rowid;
   const DiaryEntriesCompanion({
     this.id = const i0.Value.absent(),
@@ -1229,6 +1290,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
     this.servingSize = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   DiaryEntriesCompanion.insert({
@@ -1249,6 +1311,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
     this.servingSize = const i0.Value.absent(),
     required DateTime updatedAt,
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : id = i0.Value(id),
        userId = i0.Value(userId),
@@ -1282,6 +1345,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
     i0.Expression<double>? servingSize,
     i0.Expression<DateTime>? updatedAt,
     i0.Expression<DateTime>? deletedAt,
+    i0.Expression<bool>? pending,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -1302,6 +1366,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
       if (servingSize != null) 'serving_size': servingSize,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pending != null) 'pending': pending,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1324,6 +1389,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
     i0.Value<double?>? servingSize,
     i0.Value<DateTime>? updatedAt,
     i0.Value<DateTime?>? deletedAt,
+    i0.Value<bool>? pending,
     i0.Value<int>? rowid,
   }) {
     return i1.DiaryEntriesCompanion(
@@ -1344,6 +1410,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
       servingSize: servingSize ?? this.servingSize,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pending: pending ?? this.pending,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1402,6 +1469,9 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
     if (deletedAt.present) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt.value);
     }
+    if (pending.present) {
+      map['pending'] = i0.Variable<bool>(pending.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -1428,6 +1498,7 @@ class DiaryEntriesCompanion extends i0.UpdateCompanion<i1.DiaryEntryRow> {
           ..write('servingSize: $servingSize, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

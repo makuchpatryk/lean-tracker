@@ -12,12 +12,14 @@ import '../kernel/uuid.dart';
 import '../products/products.dart';
 import '../settings/settings.dart';
 import '../summary/summary.dart';
+import '../sync/sync.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
 import 'product_adapters.dart';
 import 'route_guard.dart';
 import 'summary_adapters.dart';
+import 'sync_adapters.dart';
 
 /// Riverpod providers of the composition root (ARCHITECTURE AD9). The modules declare the providers
 /// their screens need; this file plugs in the real adapters and derives what the router watches.
@@ -32,15 +34,14 @@ List<Override> appOverrides() => [
     ref.onDispose(gateway.dispose);
     return gateway;
   }),
-  // The goals are cached on the device for the signed-in user, so the Diary opens offline (BR-014).
+  // The goals live on the device and sync carries them (BR-014, FR-013). Rebuilt when the user changes.
   goalsRepositoryProvider.overrideWith((ref) {
-    final api = ApiGoalsRepository(ref.watch(restClientProvider).settings);
     final userId = ref.watch(currentUserIdProvider);
-    if (userId == null) return api;
-    return CachingGoalsRepository(
-      api,
-      DriftGoalsCache(ref.watch(appDatabaseProvider)),
+    if (userId == null) return const _SignedOutGoals();
+    return DriftGoalsRepository(
+      ref.watch(appDatabaseProvider),
       userId,
+      const SystemClock(),
     );
   }),
   // Rebuilt when the user changes, so a new user never reads the previous user's scope (BR-001).
@@ -87,7 +88,7 @@ List<Override> appOverrides() => [
         fat: goals.fat,
         carbs: goals.carbs,
       ),
-      GoalsMissing() || GoalsUnavailable() || null => null,
+      GoalsMissing() || null => null,
     };
   }),
   clockProvider.overrideWithValue(const SystemClock()),
@@ -100,7 +101,116 @@ List<Override> appOverrides() => [
     (ref) => weekGoalsOf(ref.watch(dailyGoalsProvider)),
   ),
   summaryClockProvider.overrideWithValue(const SystemClock()),
+  // Sync: the engine and the state store of the signed-in user, and the sign-out steps (FR-013).
+  syncEngineProvider.overrideWith(
+    (ref) => ref.watch(_syncEngineOfUserProvider),
+  ),
+  syncStateStoreProvider.overrideWith(
+    (ref) => ref.watch(_syncStateStoreOfUserProvider),
+  ),
+  prepareSignOutProvider.overrideWith(
+    (ref) => PrepareSignOut(
+      runner: ref.watch(_syncEngineOfUserProvider) ?? const _NoSyncRunner(),
+      sources: ref.watch(_syncSourcesProvider),
+    ),
+  ),
+  wipeUserDataProvider.overrideWith((ref) {
+    final store = ref.watch(_syncStateStoreOfUserProvider);
+    if (store == null) throw StateError('Wiping needs a signed-in user.');
+    return WipeUserData(sources: ref.watch(_syncSourcesProvider), state: store);
+  }),
+  // The Diary and the summary ask whether a day is on the device; a finished sync asks them again.
+  dayHistoryProvider.overrideWith((ref) {
+    ref.watch(_syncProgressProvider);
+    final ensure = ref.watch(_ensureDaysProvider);
+    return ensure == null
+        ? const SignedOutHistory()
+        : EnsureDaysDayHistory(ensure);
+  }),
+  weekHistoryProvider.overrideWith((ref) {
+    ref.watch(_syncProgressProvider);
+    final ensure = ref.watch(_ensureDaysProvider);
+    return ensure == null
+        ? const SignedOutHistory()
+        : EnsureDaysWeekHistory(ensure);
+  }),
 ];
+
+/// The five sources of the signed-in user, in the order a push sends them (FR-013). Empty while nobody
+/// is signed in.
+final _syncSourcesProvider = Provider<List<SyncSource>>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return const [];
+  final db = ref.watch(appDatabaseProvider);
+  return [
+    DriftEntriesSyncSource(db, userId),
+    DriftOwnProductsSyncSource(db, userId),
+    DriftFavoritesSyncSource(db, userId),
+    DriftRecentsSyncSource(db, userId),
+    DriftGoalsSyncSource(db, userId),
+  ];
+});
+
+final _syncStateStoreOfUserProvider = Provider<SyncStateStore?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
+  return DriftSyncStateStore(ref.watch(appDatabaseProvider), userId);
+});
+
+final _syncApiProvider = Provider<SyncApi>(
+  (ref) => ApiSync(ref.watch(restClientProvider).sync),
+);
+
+/// The sync engine of the signed-in user, started when it is first read and stopped when the user
+/// changes or signs out (FR-013). Null while nobody is signed in.
+final _syncEngineOfUserProvider = Provider<SyncEngine?>((ref) {
+  final store = ref.watch(_syncStateStoreOfUserProvider);
+  if (store == null) return null;
+  final sources = ref.watch(_syncSourcesProvider);
+  final api = ref.watch(_syncApiProvider);
+  const clock = SystemClock();
+  final pull = PullPages(sources: sources, api: api, state: store);
+  final engine = SyncEngine(
+    sources: sources,
+    cycle: RunSyncCycle(
+      sources: sources,
+      api: api,
+      state: store,
+      clock: clock,
+      initialPull: InitialPull(state: store, pull: pull, clock: clock),
+      pull: pull,
+    ),
+    backfill: BackfillHistory(sources: sources, api: api, state: store),
+    scheduler: const TimerScheduler(),
+  )..start();
+  ref.onDispose(engine.dispose);
+  return engine;
+});
+
+final _ensureDaysProvider = Provider<EnsureDays?>((ref) {
+  final store = ref.watch(_syncStateStoreOfUserProvider);
+  if (store == null) return null;
+  return EnsureDays(
+    sources: ref.watch(_syncSourcesProvider),
+    api: ref.watch(_syncApiProvider),
+    state: store,
+  );
+});
+
+/// Changes when a sync finishes or the backfill moves `historyFrom`, so a screen that showed "this day
+/// is not on the device" asks again (FR-013).
+final _syncProgressProvider = Provider<Object?>((ref) {
+  final state = ref.watch(syncStateProvider).value;
+  return (state?.lastSyncAt, state?.historyFrom, state?.historyComplete);
+});
+
+/// Stands in for the sync engine of a signed-out user in the sign-out steps: there is nothing to send.
+class _NoSyncRunner implements SyncRunner {
+  const _NoSyncRunner();
+
+  @override
+  Future<SyncOutcome> syncNow() async => SyncOutcome.ok;
+}
 
 /// The one device database, closed when the scope is disposed.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -114,6 +224,17 @@ final currentUserIdProvider = Provider<String?>((ref) {
   ref.watch(authStatusProvider);
   return ref.watch(authGatewayProvider).currentUserId;
 });
+
+/// Stands in for the goals while nobody is signed in: none saved, every save refused (BR-001).
+class _SignedOutGoals implements GoalsRepository {
+  const _SignedOutGoals();
+
+  @override
+  Stream<GoalsLoad> watch() => Stream.value(const GoalsMissing());
+
+  @override
+  Future<GoalsSave> save(Goals goals) async => const GoalsNotSaved();
+}
 
 /// Stands in while nobody is signed in, so a screen that is still on its way out never reads or writes
 /// another user's rows (BR-001). It has no data and refuses every save.
@@ -212,20 +333,19 @@ final restClientProvider = Provider<RestClient>(
   (ref) => RestClient(ref.watch(dioProvider)),
 );
 
-/// [GoalsStatus] for the route guard. Unknown until the user is signed in and the goals loaded. The
-/// goals are loaded again whenever the auth status changes, so signing out and in as someone else
-/// never shows the previous user's goals.
+/// [GoalsStatus] for the route guard. The goals are on the device, so saved goals are known at once. With
+/// none saved the first pull of the account decides: it may bring them (a new phone), so the status is
+/// unknown while it runs, unavailable when it failed, and missing only once it has finished (BP-006).
 final goalsStatusProvider = Provider<GoalsStatus>((ref) {
-  ref.listen(authStatusProvider, (previous, next) {
-    if (previous?.value != next.value) ref.invalidate(goalsProvider);
-  });
   final auth = ref.watch(authStatusProvider).value;
   if (auth != AuthStatus.signedIn) return GoalsStatus.unknown;
   final goals = ref.watch(goalsProvider);
   if (goals.isLoading && !goals.hasValue) return GoalsStatus.unknown;
-  return switch (goals.value) {
-    GoalsFound() => GoalsStatus.saved,
-    GoalsMissing() => GoalsStatus.missing,
-    GoalsUnavailable() || null => GoalsStatus.unavailable,
-  };
+  if (goals.value is GoalsFound) return GoalsStatus.saved;
+  final state = ref.watch(syncStateProvider).value;
+  if (state == null) return GoalsStatus.unknown;
+  if (state.initialPullDone) return GoalsStatus.missing;
+  final status = ref.watch(syncStatusProvider).value;
+  final failed = status != null && !status.syncing && status.problem != null;
+  return failed ? GoalsStatus.unavailable : GoalsStatus.unknown;
 });

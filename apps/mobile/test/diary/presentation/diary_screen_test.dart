@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lean_tracker/diary/application/day_history.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/diary/presentation/diary_screen.dart';
@@ -21,10 +22,12 @@ Future<FakeEntryRepository> pumpScreen(
   FakeEntryRepository? repository,
   Locale locale = const Locale('en'),
   double textScale = 1,
+  FakeDayHistory? dayHistory,
 }) => pumpDiaryScreen(
   tester,
   screen,
   repository: repository,
+  dayHistory: dayHistory,
   locale: locale,
   textScale: textScale,
 );
@@ -177,5 +180,76 @@ void main() {
     expect(find.text('400 kcal · 2 wpisy'), findsOneWidget);
     expect(find.text('200 kcal · 1 wpis'), findsOneWidget);
     expect(find.text('Brak wpisów'), findsNWidgets(2));
+  });
+
+  offlineDayTests();
+}
+
+void offlineDayTests() {
+  testWidgets(
+    'a day that is not on the device shows the offline message and no sums (FR-013)',
+    (tester) async {
+      final repository = FakeEntryRepository();
+      // One entry of that day happens to be here (a pull brought it), but the day is not complete.
+      await repository.save(entryOf(id: 'a', quantity: 150)); // 300 kcal
+
+      await pumpScreen(
+        tester,
+        repository: repository,
+        dayHistory: FakeDayHistory(DayHistoryStatus.offlineMissing),
+      );
+
+      expect(
+        find.text('No connection — this day is not on the device yet'),
+        findsOneWidget,
+      );
+      expect(find.text('kcal left'), findsNothing);
+      expect(find.textContaining('Eaten'), findsNothing);
+    },
+  );
+
+  testWidgets('the offline message is in Polish for a Polish phone', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      locale: const Locale('pl'),
+      dayHistory: FakeDayHistory(DayHistoryStatus.offlineMissing),
+    );
+
+    expect(
+      find.text('Brak połączenia — ten dzień nie jest jeszcze na urządzeniu'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('retry asks for the day again and shows it when it is there', (
+    tester,
+  ) async {
+    final history = FakeDayHistory(DayHistoryStatus.offlineMissing);
+    await pumpScreen(tester, dayHistory: history);
+    final asked = history.asked.length;
+
+    history.status = DayHistoryStatus.available;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(history.asked.length, greaterThan(asked));
+    expect(
+      find.text('No connection — this day is not on the device yet'),
+      findsNothing,
+    );
+    expect(find.text('kcal left'), findsOneWidget);
+  });
+
+  testWidgets('a day that is on the device is shown without a message', (
+    tester,
+  ) async {
+    await pumpScreen(tester, dayHistory: FakeDayHistory());
+
+    expect(
+      find.text('No connection — this day is not on the device yet'),
+      findsNothing,
+    );
   });
 }

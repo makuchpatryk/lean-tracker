@@ -1,5 +1,5 @@
 openapi: 3.0.3
-info: { title: Lean Tracker API, version: 0.3.0 }
+info: { title: Lean Tracker API, version: 0.4.0 }
 servers: [{ url: http://localhost:8080 }]
 security: [{ bearerAuth: [] }]
 paths:
@@ -11,24 +11,6 @@ paths:
       responses:
         '200': { description: API and database reachable, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
         '503': { description: Database ping failed,       content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
-  /v1/settings:
-    get:
-      operationId: getSettings
-      tags: [settings]
-      responses:
-        '200': { description: Goals of the caller, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: No goals saved yet (SETTINGS_NOT_FOUND), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '500': { $ref: '#/components/responses/InternalError' }
-    put:
-      operationId: putSettings
-      tags: [settings]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
-      responses:
-        '200': { description: Stored goals, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
-        '400': { description: Invalid goals or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '500': { $ref: '#/components/responses/InternalError' }
   /v1/products/search:
     get:
       operationId: searchProducts
@@ -53,45 +35,54 @@ paths:
         '400': { description: Not 8-13 digits (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
-  /v1/products:
+  /v1/sync/push:
     post:
-      operationId: createProduct
-      summary: Create an own product, private unless is_shared is true (FR-008).
-      tags: [products]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProductCreate' } } } }
+      operationId: syncPush
+      summary: Send changed records of all synced collections in one batch; at most 500 records in total (FR-013).
+      description: >
+        Last writer wins by updated_at (recents by last_used_at), whole record. A time later than the server
+        clock is clamped to now. Accepted records are not echoed; server_versions holds the records for which
+        the server kept its own version (lost conflict, rejection with an existing record, clamped time).
+        The caller is the user in the token; a record id of another user is rejected with FORBIDDEN.
+      tags: [sync]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SyncPush' } } } }
       responses:
-        '201': { description: Created product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
-        '400': { description: Invalid product or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '200': { description: Batch processed; rejected records are listed per record, content: { application/json: { schema: { $ref: '#/components/schemas/SyncPushResult' } } } }
+        '400': { description: Malformed body, more than 500 records or a body over 1 MB (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { description: The caller already has a live product with this barcode (DUPLICATE_BARCODE), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
-  /v1/products/{id}:
-    put:
-      operationId: updateProduct
-      summary: Replace an own product; only its author may (BR-009).
-      tags: [products]
+  /v1/sync/pull:
+    get:
+      operationId: syncPull
+      summary: Records changed after a server cursor, at most 500 per page, in cursor order (FR-013).
+      description: >
+        Start with cursor 0. entries_from limits diary entries to that date and later (a new device asks for
+        the last 7 days first); the other collections are always complete. Repeat with next_cursor while has_more.
+      tags: [sync]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProductInput' } } } }
+        - { name: cursor, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: entries_from, in: query, required: false, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, description: 'yyyy-MM-dd' }
       responses:
-        '200': { description: Stored product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
-        '400': { description: Invalid product or body (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '200': { description: One page of changes, content: { application/json: { schema: { $ref: '#/components/schemas/SyncPullResult' } } } }
+        '400': { description: Invalid cursor or date (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: The product is visible to the caller but belongs to someone else (FORBIDDEN), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: No such product visible to the caller (PRODUCT_NOT_FOUND), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: The caller already has a live product with this barcode (DUPLICATE_BARCODE), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
-    delete:
-      operationId: deleteProduct
-      summary: Soft-delete an own product; only its author may. Diary entries keep their snapshot (BR-007).
-      tags: [products]
+  /v1/sync/entries:
+    get:
+      operationId: syncEntries
+      summary: Diary entries of a date range, newest first, for older history and days not yet on the device (FR-013).
+      description: >
+        Deleted entries are included as tombstones. Pass next_after as after to read the next page of the same range.
+        has_older tells whether entries before from exist.
+      tags: [sync]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, description: 'yyyy-MM-dd' }
+        - { name: to, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, description: 'yyyy-MM-dd' }
+        - { name: after, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 80 }, description: Opaque keyset from a previous page. }
       responses:
-        '204': { description: Deleted }
+        '200': { description: One page of entries, content: { application/json: { schema: { $ref: '#/components/schemas/SyncEntryPage' } } } }
+        '400': { description: Invalid dates, range or keyset (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: The product is visible to the caller but belongs to someone else (FORBIDDEN), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: No such product visible to the caller (PRODUCT_NOT_FOUND), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
@@ -109,39 +100,9 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [ok, unavailable] }
-    Settings:
-      type: object
-      required: [goal_kcal, goal_protein_g, goal_fat_g, goal_carbs_g]
-      properties:
-        goal_kcal:      { type: integer, minimum: 500, maximum: 10000 }
-        goal_protein_g: { type: integer, minimum: 0, maximum: 1000 }
-        goal_fat_g:     { type: integer, minimum: 0, maximum: 1000 }
-        goal_carbs_g:   { type: integer, minimum: 0, maximum: 1000 }
     ErrorCode:
       type: string
-      enum: [UNAUTHORIZED, VALIDATION_ERROR, SETTINGS_NOT_FOUND, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR] # closed list; later milestones append codes
-    ProductInput:
-      type: object
-      required: [name, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100]
-      properties:
-        name:            { type: string, minLength: 1, maxLength: 120 }
-        brand:           { type: string, maxLength: 80, nullable: true }
-        barcode:         { type: string, minLength: 8, maxLength: 13, pattern: '^[0-9]+$', nullable: true }
-        base_unit:       { $ref: '#/components/schemas/BaseUnit' }
-        kcal_per_100:    { type: number, format: double, minimum: 0, maximum: 9999 }
-        protein_per_100: { type: number, format: double, minimum: 0, maximum: 100 }
-        fat_per_100:     { type: number, format: double, minimum: 0, maximum: 100 }
-        carbs_per_100:   { type: number, format: double, minimum: 0, maximum: 100 }
-        serving_size:    { type: number, format: double, minimum: 0.1, maximum: 10000, nullable: true }
-        is_shared:       { type: boolean, default: false }
-    ProductCreate:
-      description: A product input with the client-generated id (PRD 13).
-      allOf:
-        - $ref: '#/components/schemas/ProductInput'
-        - type: object
-          required: [id]
-          properties:
-            id: { type: string, format: uuid }
+      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR] # closed list; later milestones append codes
     BaseUnit:
       type: string
       enum: [g, ml]
@@ -171,6 +132,126 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+    SyncEntry:
+      type: object
+      required: [id, entry_date, meal, product_name, source, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100, quantity, unit, updated_at]
+      properties:
+        id:              { type: string, format: uuid }
+        entry_date:      { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'Local calendar day, yyyy-MM-dd (BR-004).' }
+        meal:            { type: string, enum: [breakfast, lunch, dinner, snack] }
+        product_name:    { type: string, minLength: 1, maxLength: 120 }
+        source:          { type: string, enum: [off, own, manual] }
+        source_ref:      { type: string, maxLength: 64, nullable: true }
+        base_unit:       { $ref: '#/components/schemas/BaseUnit' }
+        kcal_per_100:    { type: number, format: double, minimum: 0, maximum: 9999 }
+        protein_per_100: { type: number, format: double, minimum: 0, maximum: 100 }
+        fat_per_100:     { type: number, format: double, minimum: 0, maximum: 100 }
+        carbs_per_100:   { type: number, format: double, minimum: 0, maximum: 100 }
+        quantity:        { type: number, format: double, minimum: 0.1, maximum: 10000 }
+        unit:            { type: string, description: The base unit or serving. }
+        serving_size:    { type: number, format: double, minimum: 0.1, maximum: 10000, nullable: true }
+        updated_at:      { type: string, format: date-time }
+        deleted_at:      { type: string, format: date-time, nullable: true }
+    SyncOwnProduct:
+      type: object
+      required: [id, name, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100, is_shared, updated_at]
+      properties:
+        id:              { type: string, format: uuid }
+        name:            { type: string, minLength: 1, maxLength: 120 }
+        brand:           { type: string, maxLength: 80, nullable: true }
+        barcode:         { type: string, minLength: 8, maxLength: 13, pattern: '^[0-9]+$', nullable: true }
+        base_unit:       { $ref: '#/components/schemas/BaseUnit' }
+        kcal_per_100:    { type: number, format: double, minimum: 0, maximum: 9999 }
+        protein_per_100: { type: number, format: double, minimum: 0, maximum: 100 }
+        fat_per_100:     { type: number, format: double, minimum: 0, maximum: 100 }
+        carbs_per_100:   { type: number, format: double, minimum: 0, maximum: 100 }
+        serving_size:    { type: number, format: double, minimum: 0.1, maximum: 10000, nullable: true }
+        is_shared:       { type: boolean }
+        updated_at:      { type: string, format: date-time }
+        deleted_at:      { type: string, format: date-time, nullable: true }
+    SyncFavorite:
+      type: object
+      description: One favorite per product_key; id is carried but the key is the identity.
+      required: [id, product_key, product_snapshot, updated_at]
+      properties:
+        id:               { type: string, format: uuid }
+        product_key:      { type: string, minLength: 5, maxLength: 80, pattern: '^(off|own):.+' }
+        product_snapshot: { type: object, additionalProperties: true }
+        updated_at:       { type: string, format: date-time }
+        deleted_at:       { type: string, format: date-time, nullable: true }
+    SyncRecent:
+      type: object
+      description: Recent product; last_used_at is its timestamp. The server keeps the 20 newest per user and has no tombstones.
+      required: [product_key, product_snapshot, last_quantity, last_unit, last_used_at]
+      properties:
+        product_key:      { type: string, minLength: 5, maxLength: 80, pattern: '^(off|own):.+' }
+        product_snapshot: { type: object, additionalProperties: true }
+        last_quantity:    { type: number, format: double, minimum: 0.1, maximum: 10000 }
+        last_unit:        { type: string }
+        last_used_at:     { type: string, format: date-time }
+    SyncSettings:
+      type: object
+      description: The goals of the caller; one record per user.
+      required: [goal_kcal, goal_protein_g, goal_fat_g, goal_carbs_g, updated_at]
+      properties:
+        goal_kcal:      { type: integer, minimum: 500, maximum: 10000 }
+        goal_protein_g: { type: integer, minimum: 0, maximum: 1000 }
+        goal_fat_g:     { type: integer, minimum: 0, maximum: 1000 }
+        goal_carbs_g:   { type: integer, minimum: 0, maximum: 1000 }
+        updated_at:     { type: string, format: date-time }
+    SyncPush:
+      type: object
+      description: Changed records per collection; at most 500 records in total.
+      properties:
+        entries:   { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncEntry' } }
+        products:  { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncOwnProduct' } }
+        favorites: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncFavorite' } }
+        recents:   { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncRecent' } }
+        settings:  { $ref: '#/components/schemas/SyncSettings' }
+    SyncChanges:
+      type: object
+      required: [entries, products, favorites, recents]
+      properties:
+        entries:   { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncEntry' } }
+        products:  { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncOwnProduct' } }
+        favorites: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncFavorite' } }
+        recents:   { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncRecent' } }
+        settings:  { $ref: '#/components/schemas/SyncSettings' }
+    SyncCollection:
+      type: string
+      enum: [entries, products, favorites, recents, settings]
+    SyncRejectionCode:
+      type: string
+      enum: [VALIDATION_ERROR, DUPLICATE_BARCODE, FORBIDDEN]
+    SyncRejection:
+      type: object
+      required: [collection, key, code]
+      properties:
+        collection: { $ref: '#/components/schemas/SyncCollection' }
+        key:        { type: string, description: 'Record id, product_key, or the constant settings for the goals.' }
+        code:       { $ref: '#/components/schemas/SyncRejectionCode' }
+    SyncPushResult:
+      type: object
+      required: [rejected, server_versions]
+      properties:
+        rejected:        { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncRejection' } }
+        server_versions: { $ref: '#/components/schemas/SyncChanges' }
+    SyncPullResult:
+      description: A page of changes in cursor order.
+      allOf:
+        - $ref: '#/components/schemas/SyncChanges'
+        - type: object
+          required: [next_cursor, has_more]
+          properties:
+            next_cursor: { type: integer, format: int64, minimum: 0 }
+            has_more:    { type: boolean }
+    SyncEntryPage:
+      type: object
+      required: [items, has_older]
+      properties:
+        items:      { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncEntry' } }
+        next_after: { type: string, description: Present when the range has more entries; pass it as after. }
+        has_older:  { type: boolean, description: True when entries dated before from exist. }
     Error:
       type: object
       required: [code, message]

@@ -6,6 +6,7 @@ import '../../kernel/uuid.dart';
 import '../application/add_entry.dart';
 import '../application/copy_meal.dart';
 import '../application/daily_goals.dart';
+import '../application/day_history.dart';
 import '../application/delete_entry.dart';
 import '../application/edit_entry.dart';
 import '../application/entry_product_creator.dart';
@@ -31,6 +32,13 @@ final entryProductCreatorProvider = Provider<EntryProductCreator>(
 final entryUsageRecorderProvider = Provider<EntryUsageRecorder>(
   (ref) => throw UnimplementedError(
     'Override entryUsageRecorderProvider in the ProviderScope.',
+  ),
+);
+
+/// Makes sure a day is on the device before the Diary shows it (FR-013).
+final dayHistoryProvider = Provider<DayHistory>(
+  (ref) => throw UnimplementedError(
+    'Override dayHistoryProvider in the ProviderScope.',
   ),
 );
 
@@ -113,3 +121,10 @@ final dayProvider = StreamProvider.family<DiaryDay, LocalDate>((ref, date) {
 final entryProvider = FutureProvider.autoDispose.family<DiaryEntry?, String>(
   (ref, id) => ref.watch(entryRepositoryProvider).findById(id),
 );
+
+/// Whether a day is on the device. A day that is not and cannot be fetched shows a message instead of
+/// rows and sums (FR-013). Rebuilt when [dayHistoryProvider] changes, which `app/` ties to finished syncs.
+final dayAvailabilityProvider = FutureProvider.autoDispose
+    .family<DayHistoryStatus, LocalDate>(
+      (ref, date) => ref.watch(dayHistoryProvider).ensureDay(date),
+    );
