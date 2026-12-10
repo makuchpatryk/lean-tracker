@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/lean-tracker/apps/api/internal/diary"
 	"example.com/lean-tracker/apps/api/internal/kernel/clock"
 	"example.com/lean-tracker/apps/api/internal/platform/config"
 	"example.com/lean-tracker/apps/api/internal/platform/database"
@@ -20,6 +21,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
 	"example.com/lean-tracker/apps/api/internal/products"
 	"example.com/lean-tracker/apps/api/internal/settings"
+	"example.com/lean-tracker/apps/api/internal/sync"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -50,10 +52,15 @@ func run(getenv func(string) string) error {
 		return err
 	}
 
+	// The owners of the synced collections build their stores; sync moves their records (AD4, AD11).
+	entries := diary.NewSyncStore()
+	stores := append([]sync.Store{entries}, products.NewSyncStores()...)
+	stores = append(stores, settings.NewSyncStore())
+
 	api := apiServer{
 		HealthServer:   httpapi.NewHealthServer(pool),
-		Handler:        settings.New(pool, clock.System{}),
-		ProductHandler: products.New(pool, clock.System{}),
+		ProductHandler: products.New(pool),
+		Handler:        sync.New(pool, clock.System{}, entries, stores...),
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

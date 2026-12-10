@@ -1,0 +1,357 @@
+package sync_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"example.com/lean-tracker/apps/api/internal/diary"
+	"example.com/lean-tracker/apps/api/internal/gen/openapi"
+	"example.com/lean-tracker/apps/api/internal/kernel/requestuser"
+	"example.com/lean-tracker/apps/api/internal/products"
+	"example.com/lean-tracker/apps/api/internal/settings"
+	"example.com/lean-tracker/apps/api/internal/sync"
+)
+
+// These tests run the whole module (transport, use cases, unit of work and the real stores of the diary,
+// products and settings) against the local Postgres named by TEST_DATABASE_URL. They are skipped when
+// it is unset, so a plain `make test` stays database-free.
+
+type fixedClock struct{ now time.Time }
+
+func (c fixedClock) Now() time.Time { return c.now }
+
+var now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+type env struct {
+	handler *sync.Handler
+	pool    *pgxpool.Pool
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		t.Fatalf("open pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	history := diary.NewSyncStore()
+	stores := append([]sync.Store{history}, products.NewSyncStores()...)
+	stores = append(stores, settings.NewSyncStore())
+	return &env{handler: sync.New(pool, fixedClock{now}, history, stores...), pool: pool}
+}
+
+func (e *env) newUser(t *testing.T) context.Context {
+	t.Helper()
+	var id string
+	if err := e.pool.QueryRow(context.Background(), `insert into auth.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
+		t.Fatalf("insert auth user: %v", err)
+	}
+	t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), `delete from auth.users where id = $1`, id) })
+	return requestuser.WithUserID(context.Background(), id)
+}
+
+func (e *env) push(t *testing.T, ctx context.Context, body openapi.SyncPush) openapi.SyncPushResult {
+	t.Helper()
+	resp, err := e.handler.SyncPush(ctx, openapi.SyncPushRequestObject{Body: &body})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, isOK := resp.(openapi.SyncPush200JSONResponse)
+	if !isOK {
+		t.Fatalf("push answered %#v; want 200", resp)
+	}
+	return openapi.SyncPushResult(ok)
+}
+
+func (e *env) pull(t *testing.T, ctx context.Context, cursor int64, from *time.Time) openapi.SyncPullResult {
+	t.Helper()
+	params := openapi.SyncPullParams{Cursor: cursor}
+	if from != nil {
+		day := from.Format(time.DateOnly)
+		params.EntriesFrom = &day
+	}
+	resp, err := e.handler.SyncPull(ctx, openapi.SyncPullRequestObject{Params: params})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, isOK := resp.(openapi.SyncPull200JSONResponse)
+	if !isOK {
+		t.Fatalf("pull answered %#v; want 200", resp)
+	}
+	return openapi.SyncPullResult(ok)
+}
+
+func entry(id uuid.UUID, date string, quantity float64, updated time.Time) openapi.SyncEntry {
+	return openapi.SyncEntry{
+		Id: id, EntryDate: date, Meal: openapi.SyncEntryMealLunch, ProductName: "Oats",
+		Source: openapi.SyncEntrySourceOff, BaseUnit: openapi.BaseUnit("g"), KcalPer100: 370, ProteinPer100: 13,
+		FatPer100: 7, CarbsPer100: 60, Quantity: quantity, Unit: "g", UpdatedAt: updated,
+	}
+}
+
+func ownProduct(id uuid.UUID, name, barcode string, updated time.Time) openapi.SyncOwnProduct {
+	return openapi.SyncOwnProduct{
+		Id: id, Name: name, Barcode: &barcode, BaseUnit: openapi.BaseUnit("g"), KcalPer100: 63,
+		ProteinPer100: 11, FatPer100: 0.2, CarbsPer100: 4, UpdatedAt: updated,
+	}
+}
+
+func favorite(id uuid.UUID, key string, updated time.Time, deleted *time.Time) openapi.SyncFavorite {
+	return openapi.SyncFavorite{Id: id, ProductKey: key, ProductSnapshot: map[string]any{"name": "Skyr"}, UpdatedAt: updated, DeletedAt: deleted}
+}
+
+func goals(kcal int, updated time.Time) *openapi.SyncSettings {
+	return &openapi.SyncSettings{GoalKcal: kcal, GoalProteinG: 100, GoalFatG: 60, GoalCarbsG: 250, UpdatedAt: updated}
+}
+
+func TestPushThenPullOnAnotherDeviceReturnsEveryCollection(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	entryID, productID, favID := uuid.New(), uuid.New(), uuid.New()
+	at := now.Add(-time.Hour)
+
+	result := e.push(t, ctx, openapi.SyncPush{
+		Entries:   &[]openapi.SyncEntry{entry(entryID, "2026-12-10", 80, at)},
+		Products:  &[]openapi.SyncOwnProduct{ownProduct(productID, "Skyr", "12345678", at)},
+		Favorites: &[]openapi.SyncFavorite{favorite(favID, "own:"+productID.String(), at, nil)},
+		Recents: &[]openapi.SyncRecent{{
+			ProductKey: "off:5900000000000", ProductSnapshot: map[string]any{"name": "Cola"}, LastQuantity: 330, LastUnit: "ml", LastUsedAt: at,
+		}},
+		Settings: goals(2000, at),
+	})
+	if len(result.Rejected) != 0 {
+		t.Fatalf("rejected: %+v", result.Rejected)
+	}
+
+	page := e.pull(t, ctx, 0, nil)
+
+	if len(page.Entries) != 1 || len(page.Products) != 1 || len(page.Favorites) != 1 || len(page.Recents) != 1 || page.Settings == nil || page.HasMore {
+		t.Fatalf("page = %+v", page)
+	}
+	if page.Settings.GoalKcal != 2000 || page.Entries[0].Quantity != 80 || page.NextCursor == 0 {
+		t.Fatalf("page = %+v", page)
+	}
+	again := e.pull(t, ctx, page.NextCursor, nil)
+	if len(again.Entries)+len(again.Products)+len(again.Favorites)+len(again.Recents) != 0 || again.Settings != nil || again.NextCursor != page.NextCursor {
+		t.Fatalf("second pull = %+v; want nothing new", again)
+	}
+}
+
+func TestLaterEditWinsWhicheverDeviceArrivesLast(t *testing.T) {
+	// FR-013: two edits of one entry with different updated_at, the later one is stored.
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	id := uuid.New()
+	older, newer := entry(id, "2026-12-10", 50, now.Add(-2*time.Hour)), entry(id, "2026-12-10", 90, now.Add(-time.Hour))
+
+	e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{newer}})
+	late := e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{older}})
+
+	if len(late.Rejected) != 0 || len(late.ServerVersions.Entries) != 1 || late.ServerVersions.Entries[0].Quantity != 90 {
+		t.Fatalf("late push = %+v; want the server version with quantity 90", late)
+	}
+	if got := e.pull(t, ctx, 0, nil).Entries; len(got) != 1 || got[0].Quantity != 90 {
+		t.Fatalf("stored = %+v", got)
+	}
+}
+
+func TestRepeatedPushOfTheSameRecordDoesNotBumpTheCursor(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	body := openapi.SyncPush{Entries: &[]openapi.SyncEntry{entry(uuid.New(), "2026-12-10", 80, now.Add(-time.Hour))}}
+	e.push(t, ctx, body)
+	cursor := e.pull(t, ctx, 0, nil).NextCursor
+
+	again := e.push(t, ctx, body)
+
+	if len(again.Rejected) != 0 || len(again.ServerVersions.Entries) != 0 {
+		t.Fatalf("retry = %+v; want a plain acceptance", again)
+	}
+	if page := e.pull(t, ctx, cursor, nil); len(page.Entries) != 0 {
+		t.Fatalf("a retried push made other devices pull a duplicate: %+v", page.Entries)
+	}
+}
+
+func TestClockAheadIsClampedAndTheClampedVersionComesBack(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+
+	result := e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{entry(uuid.New(), "2026-12-10", 80, now.Add(72*time.Hour))}})
+
+	if len(result.ServerVersions.Entries) != 1 || !result.ServerVersions.Entries[0].UpdatedAt.Equal(now) {
+		t.Fatalf("versions = %+v; want updated_at clamped to %v", result.ServerVersions.Entries, now)
+	}
+}
+
+func TestDeletedEntryComesBackAsTombstoneAndLaterEditRestoresIt(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	id := uuid.New()
+	deleted := now.Add(-time.Hour)
+	tomb := entry(id, "2026-12-10", 80, deleted)
+	tomb.DeletedAt = &deleted
+	e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{tomb}})
+
+	if got := e.pull(t, ctx, 0, nil).Entries; len(got) != 1 || got[0].DeletedAt == nil {
+		t.Fatalf("pull = %+v; want a tombstone", got)
+	}
+	e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{entry(id, "2026-12-10", 85, now.Add(-time.Minute))}})
+
+	if got := e.pull(t, ctx, 0, nil).Entries; len(got) != 1 || got[0].DeletedAt != nil || got[0].Quantity != 85 {
+		t.Fatalf("pull = %+v; want the restored entry", got)
+	}
+}
+
+func TestInvalidRecordIsRejectedAndTheRestOfTheBatchIsStored(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	bad := entry(uuid.New(), "2026-12-10", 80, now.Add(-time.Hour))
+	bad.Quantity = 1.25 // BR-003: one decimal at most
+	good := entry(uuid.New(), "2026-12-10", 80, now.Add(-time.Hour))
+
+	result := e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{bad, good}})
+
+	if len(result.Rejected) != 1 || result.Rejected[0].Code != openapi.SyncRejectionCodeVALIDATIONERROR || result.Rejected[0].Key != bad.Id.String() {
+		t.Fatalf("rejected = %+v", result.Rejected)
+	}
+	if got := e.pull(t, ctx, 0, nil).Entries; len(got) != 1 || got[0].Id != good.Id {
+		t.Fatalf("stored = %+v; want only the good entry", got)
+	}
+}
+
+func TestAnotherUsersEntryIdIsForbiddenAndLeaksNothing(t *testing.T) {
+	e := newEnv(t)
+	owner, intruder := e.newUser(t), e.newUser(t)
+	id := uuid.New()
+	e.push(t, owner, openapi.SyncPush{Entries: &[]openapi.SyncEntry{entry(id, "2026-12-10", 80, now.Add(-time.Hour))}})
+
+	result := e.push(t, intruder, openapi.SyncPush{Entries: &[]openapi.SyncEntry{entry(id, "2026-12-10", 99, now.Add(-time.Minute))}})
+
+	if len(result.Rejected) != 1 || result.Rejected[0].Code != openapi.SyncRejectionCodeFORBIDDEN || len(result.ServerVersions.Entries) != 0 {
+		t.Fatalf("result = %+v; want FORBIDDEN with no version", result)
+	}
+	if got := e.pull(t, owner, 0, nil).Entries; len(got) != 1 || got[0].Quantity != 80 {
+		t.Fatalf("owner's entry changed: %+v", got)
+	}
+	if got := e.pull(t, intruder, 0, nil).Entries; len(got) != 0 {
+		t.Fatalf("intruder sees %+v", got)
+	}
+}
+
+func TestDuplicateBarcodeIsRejectedWithTheServerVersionOfTheExistingProduct(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	first, second := uuid.New(), uuid.New()
+	e.push(t, ctx, openapi.SyncPush{Products: &[]openapi.SyncOwnProduct{ownProduct(first, "First", "12345678", now.Add(-2*time.Hour))}})
+	// The second device created the same barcode under another id, then edits the first one into a clash.
+	e.push(t, ctx, openapi.SyncPush{Products: &[]openapi.SyncOwnProduct{ownProduct(second, "Second", "87654321", now.Add(-2*time.Hour))}})
+
+	result := e.push(t, ctx, openapi.SyncPush{Products: &[]openapi.SyncOwnProduct{ownProduct(second, "Second", "12345678", now.Add(-time.Hour))}})
+
+	if len(result.Rejected) != 1 || result.Rejected[0].Code != openapi.SyncRejectionCodeDUPLICATEBARCODE {
+		t.Fatalf("rejected = %+v", result.Rejected)
+	}
+	if len(result.ServerVersions.Products) != 1 || result.ServerVersions.Products[0].Id != second || *result.ServerVersions.Products[0].Barcode != "87654321" {
+		t.Fatalf("versions = %+v; want the stored version of the second product", result.ServerVersions.Products)
+	}
+}
+
+func TestSecondDeviceFavoriteOfTheSameKeyKeepsOneRowAndLaterActionWins(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	const key = "off:5900000000000"
+	deleted := now.Add(-time.Minute)
+	e.push(t, ctx, openapi.SyncPush{Favorites: &[]openapi.SyncFavorite{favorite(uuid.New(), key, now.Add(-time.Hour), nil)}})
+
+	e.push(t, ctx, openapi.SyncPush{Favorites: &[]openapi.SyncFavorite{favorite(uuid.New(), key, deleted, &deleted)}})
+
+	got := e.pull(t, ctx, 0, nil).Favorites
+	if len(got) != 1 || got[0].DeletedAt == nil {
+		t.Fatalf("favorites = %+v; want one row, removed by the later action", got)
+	}
+}
+
+func TestRecentsAreTrimmedToTwentyAfterAPush(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	var recents []openapi.SyncRecent
+	for i := range 25 {
+		recents = append(recents, openapi.SyncRecent{
+			ProductKey: fmt.Sprintf("off:59000000000%02d", i), ProductSnapshot: map[string]any{}, LastQuantity: 1, LastUnit: "g",
+			LastUsedAt: now.Add(-time.Duration(i+1) * time.Hour),
+		})
+	}
+
+	e.push(t, ctx, openapi.SyncPush{Recents: &recents})
+
+	if got := e.pull(t, ctx, 0, nil).Recents; len(got) != 20 {
+		t.Fatalf("recents = %d; want 20", len(got))
+	}
+}
+
+func TestFirstPullOfANewDeviceKeepsRecentDaysAndEntriesEndpointServesTheRest(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	oldID, newID := uuid.New(), uuid.New()
+	e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{
+		entry(oldID, "2026-11-01", 80, now.Add(-time.Hour)), entry(newID, "2026-12-09", 80, now.Add(-time.Hour)),
+	}})
+	from := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+
+	first := e.pull(t, ctx, 0, &from)
+
+	if len(first.Entries) != 1 || first.Entries[0].Id != newID {
+		t.Fatalf("first pull = %+v; want only the recent entry", first.Entries)
+	}
+	resp, err := e.handler.SyncEntries(ctx, openapi.SyncEntriesRequestObject{Params: openapi.SyncEntriesParams{
+		From: "2026-10-01",
+		To:   "2026-12-03",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, ok := resp.(openapi.SyncEntries200JSONResponse)
+	if !ok || len(page.Items) != 1 || page.Items[0].Id != oldID || page.HasOlder {
+		t.Fatalf("entries = %#v", resp)
+	}
+}
+
+func TestSettingsLaterGoalsWin(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+
+	e.push(t, ctx, openapi.SyncPush{Settings: goals(2500, now.Add(-time.Hour))})
+	late := e.push(t, ctx, openapi.SyncPush{Settings: goals(1800, now.Add(-2*time.Hour))})
+
+	if late.ServerVersions.Settings == nil || late.ServerVersions.Settings.GoalKcal != 2500 {
+		t.Fatalf("late push = %+v; want the server goals back", late)
+	}
+	if got := e.pull(t, ctx, 0, nil).Settings; got == nil || got.GoalKcal != 2500 {
+		t.Fatalf("stored goals = %+v", got)
+	}
+}
+
+func TestPushResultJSONHasNoNullArrays(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+
+	result := e.push(t, ctx, openapi.SyncPush{})
+
+	raw, _ := json.Marshal(result)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	if m["rejected"] == nil {
+		t.Fatalf("rejected is null: %s", raw)
+	}
+}

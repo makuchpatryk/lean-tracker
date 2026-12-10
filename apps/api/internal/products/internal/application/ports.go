@@ -24,16 +24,6 @@ type Repository interface {
 	Search(ctx context.Context, userID, query string) ([]domain.Product, error)
 	// ByBarcode returns the visible live products with that barcode, in no particular order.
 	ByBarcode(ctx context.Context, userID, barcode string) ([]domain.Product, error)
-	// Get returns the live product with that id if userID may see it, else domain.ErrNotFound.
-	Get(ctx context.Context, userID, id string) (domain.Product, error)
-	// Create stores a new own product; domain.ErrDuplicateBarcode when the owner has a live one with
-	// the same barcode, domain.ErrIDTaken when the id is used already.
-	Create(ctx context.Context, p domain.Product) error
-	// Update replaces the editable data of an own product; same errors as Create plus domain.ErrNotFound.
-	Update(ctx context.Context, p domain.Product) error
-	// SoftDelete marks userID's own product deleted at at; domain.ErrNotFound when there is no such
-	// live product of that user.
-	SoftDelete(ctx context.Context, userID, id string, at time.Time) error
 }
 
 // OFFSource streams the records of an Open Food Facts dump.

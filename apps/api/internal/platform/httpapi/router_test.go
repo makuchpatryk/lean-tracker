@@ -12,12 +12,13 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
+	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth/jwttest"
 )
 
-// testAPI is the whole generated server interface for router tests: real health, stub settings.
+// testAPI is the whole generated server interface for router tests: real health, a stub sync push.
 // The embedded interface is nil, so a route the tests do not stub panics instead of passing silently,
 // and a new route in the contract does not break compilation.
 type testAPI struct {
@@ -31,12 +32,12 @@ func (a testAPI) GetHealth(ctx context.Context, r openapi.GetHealthRequestObject
 	return a.health.GetHealth(ctx, r)
 }
 
-func (testAPI) GetSettings(context.Context, openapi.GetSettingsRequestObject) (openapi.GetSettingsResponseObject, error) {
-	return openapi.GetSettings200JSONResponse{}, nil
+func (testAPI) SyncPush(context.Context, openapi.SyncPushRequestObject) (openapi.SyncPushResponseObject, error) {
+	return openapi.SyncPush200JSONResponse{}, nil
 }
 
-func (testAPI) PutSettings(context.Context, openapi.PutSettingsRequestObject) (openapi.PutSettingsResponseObject, error) {
-	return openapi.PutSettings200JSONResponse{}, nil
+func (testAPI) SyncPull(context.Context, openapi.SyncPullRequestObject) (openapi.SyncPullResponseObject, error) {
+	return openapi.SyncPull200JSONResponse{}, nil
 }
 
 func newRouter(t *testing.T) (handler http.Handler, validToken string) {
@@ -90,9 +91,9 @@ func TestRouterRequiresJWTOnEverythingExceptHealth(t *testing.T) { // NFR-004, M
 		{"root without token", http.MethodGet, "/", "", http.StatusUnauthorized},
 		{"unknown path with valid token", http.MethodGet, "/v1/unknown", valid, http.StatusNotFound},
 		{"unknown path with expired token", http.MethodGet, "/v1/unknown", expired, http.StatusUnauthorized},
-		{"GET settings without token", http.MethodGet, "/v1/settings", "", http.StatusUnauthorized},
-		{"PUT settings without token", http.MethodPut, "/v1/settings", "", http.StatusUnauthorized},
-		{"GET settings with expired token", http.MethodGet, "/v1/settings", expired, http.StatusUnauthorized},
+		{"push without token", http.MethodPost, "/v1/sync/push", "", http.StatusUnauthorized},
+		{"pull without token", http.MethodGet, "/v1/sync/pull?cursor=0", "", http.StatusUnauthorized},
+		{"pull with expired token", http.MethodGet, "/v1/sync/pull?cursor=0", expired, http.StatusUnauthorized},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,7 +114,7 @@ func TestRouterRequiresJWTOnEverythingExceptHealth(t *testing.T) { // NFR-004, M
 
 func TestRouterAnswersMalformedJSONWithJSONValidationError(t *testing.T) {
 	handler, token := newRouter(t)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/settings", strings.NewReader(`{"goal_kcal":`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/sync/push", strings.NewReader(`{"entries":`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -133,7 +134,39 @@ func TestRouterAnswersMalformedJSONWithJSONValidationError(t *testing.T) {
 	if body.Code != openapi.ErrorCodeVALIDATIONERROR {
 		t.Errorf("code = %s, want VALIDATION_ERROR", body.Code)
 	}
-	if strings.Contains(rec.Body.String(), "goal_kcal") {
+	if strings.Contains(rec.Body.String(), "entries") {
 		t.Errorf("body echoes the input: %s", rec.Body.String())
+	}
+}
+
+func TestRouterRefusesAPushBodyOverOneMegabyte(t *testing.T) {
+	handler, token := newRouter(t)
+	padding := strings.Repeat("x", limits.SyncPushBodyMaxBytes)
+	for _, tc := range []struct {
+		name string
+		body string
+		want int
+	}{
+		{"over the limit", `{"entries":[],"padding":"` + padding + `"}`, http.StatusBadRequest},
+		{"small body", `{"entries":[]}`, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/sync/push", strings.NewReader(tc.body))
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+			if tc.want == http.StatusBadRequest {
+				var body openapi.Error
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != openapi.ErrorCodeVALIDATIONERROR {
+					t.Fatalf("body %q: %v", rec.Body.String(), err)
+				}
+			}
+		})
 	}
 }

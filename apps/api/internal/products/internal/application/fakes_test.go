@@ -61,59 +61,6 @@ func (s *fakeStore) ByBarcode(_ context.Context, userID, barcode string) ([]doma
 	return out, nil
 }
 
-func (s *fakeStore) Get(_ context.Context, userID, id string) (domain.Product, error) {
-	for _, p := range s.visibleTo(userID) {
-		if p.ID == id {
-			return p, nil
-		}
-	}
-	return domain.Product{}, domain.ErrNotFound
-}
-
-func (s *fakeStore) barcodeTaken(p domain.Product) bool {
-	if p.Fields.Barcode == "" {
-		return false
-	}
-	for _, o := range s.products {
-		if o.ID != p.ID && o.Source == domain.SourceOwn && o.OwnerID == p.OwnerID && o.DeletedAt == nil && o.Fields.Barcode == p.Fields.Barcode {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *fakeStore) Create(_ context.Context, p domain.Product) error {
-	if _, taken := s.products[p.ID]; taken {
-		return domain.ErrIDTaken
-	}
-	if s.barcodeTaken(p) {
-		return domain.ErrDuplicateBarcode
-	}
-	s.products[p.ID] = p
-	return nil
-}
-
-func (s *fakeStore) Update(_ context.Context, p domain.Product) error {
-	if _, ok := s.products[p.ID]; !ok {
-		return domain.ErrNotFound
-	}
-	if s.barcodeTaken(p) {
-		return domain.ErrDuplicateBarcode
-	}
-	s.products[p.ID] = p
-	return nil
-}
-
-func (s *fakeStore) SoftDelete(_ context.Context, userID, id string, at time.Time) error {
-	p, ok := s.products[id]
-	if !ok || p.DeletedAt != nil || p.OwnerID != userID {
-		return domain.ErrNotFound
-	}
-	p.DeletedAt = &at
-	s.products[id] = p
-	return nil
-}
-
 func (s *fakeStore) OFFByBarcodes(_ context.Context, barcodes []string) (map[string]domain.Product, error) {
 	out := map[string]domain.Product{}
 	for _, p := range s.products {

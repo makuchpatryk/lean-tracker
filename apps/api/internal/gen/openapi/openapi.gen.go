@@ -41,7 +41,6 @@ const (
 	ErrorCodeFORBIDDEN        ErrorCode = "FORBIDDEN"
 	ErrorCodeINTERNALERROR    ErrorCode = "INTERNAL_ERROR"
 	ErrorCodePRODUCTNOTFOUND  ErrorCode = "PRODUCT_NOT_FOUND"
-	ErrorCodeSETTINGSNOTFOUND ErrorCode = "SETTINGS_NOT_FOUND"
 	ErrorCodeUNAUTHORIZED     ErrorCode = "UNAUTHORIZED"
 	ErrorCodeVALIDATIONERROR  ErrorCode = "VALIDATION_ERROR"
 )
@@ -56,8 +55,6 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeINTERNALERROR:
 		return true
 	case ErrorCodePRODUCTNOTFOUND:
-		return true
-	case ErrorCodeSETTINGSNOTFOUND:
 		return true
 	case ErrorCodeUNAUTHORIZED:
 		return true
@@ -104,6 +101,99 @@ func (e ProductSource) Valid() bool {
 	}
 }
 
+// Defines values for SyncCollection.
+const (
+	SyncCollectionEntries   SyncCollection = "entries"
+	SyncCollectionFavorites SyncCollection = "favorites"
+	SyncCollectionProducts  SyncCollection = "products"
+	SyncCollectionRecents   SyncCollection = "recents"
+	SyncCollectionSettings  SyncCollection = "settings"
+)
+
+// Valid indicates whether the value is a known member of the SyncCollection enum.
+func (e SyncCollection) Valid() bool {
+	switch e {
+	case SyncCollectionEntries:
+		return true
+	case SyncCollectionFavorites:
+		return true
+	case SyncCollectionProducts:
+		return true
+	case SyncCollectionRecents:
+		return true
+	case SyncCollectionSettings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncEntryMeal.
+const (
+	SyncEntryMealBreakfast SyncEntryMeal = "breakfast"
+	SyncEntryMealDinner    SyncEntryMeal = "dinner"
+	SyncEntryMealLunch     SyncEntryMeal = "lunch"
+	SyncEntryMealSnack     SyncEntryMeal = "snack"
+)
+
+// Valid indicates whether the value is a known member of the SyncEntryMeal enum.
+func (e SyncEntryMeal) Valid() bool {
+	switch e {
+	case SyncEntryMealBreakfast:
+		return true
+	case SyncEntryMealDinner:
+		return true
+	case SyncEntryMealLunch:
+		return true
+	case SyncEntryMealSnack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncEntrySource.
+const (
+	SyncEntrySourceManual SyncEntrySource = "manual"
+	SyncEntrySourceOff    SyncEntrySource = "off"
+	SyncEntrySourceOwn    SyncEntrySource = "own"
+)
+
+// Valid indicates whether the value is a known member of the SyncEntrySource enum.
+func (e SyncEntrySource) Valid() bool {
+	switch e {
+	case SyncEntrySourceManual:
+		return true
+	case SyncEntrySourceOff:
+		return true
+	case SyncEntrySourceOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncRejectionCode.
+const (
+	SyncRejectionCodeDUPLICATEBARCODE SyncRejectionCode = "DUPLICATE_BARCODE"
+	SyncRejectionCodeFORBIDDEN        SyncRejectionCode = "FORBIDDEN"
+	SyncRejectionCodeVALIDATIONERROR  SyncRejectionCode = "VALIDATION_ERROR"
+)
+
+// Valid indicates whether the value is a known member of the SyncRejectionCode enum.
+func (e SyncRejectionCode) Valid() bool {
+	switch e {
+	case SyncRejectionCodeDUPLICATEBARCODE:
+		return true
+	case SyncRejectionCodeFORBIDDEN:
+		return true
+	case SyncRejectionCodeVALIDATIONERROR:
+		return true
+	default:
+		return false
+	}
+}
+
 // BaseUnit defines model for BaseUnit.
 type BaseUnit string
 
@@ -144,35 +234,6 @@ type Product struct {
 	UpdatedAt     time.Time     `json:"updated_at"`
 }
 
-// ProductCreate A product input with the client-generated id (PRD 13).
-type ProductCreate struct {
-	Barcode       *string            `json:"barcode"`
-	BaseUnit      BaseUnit           `json:"base_unit"`
-	Brand         *string            `json:"brand"`
-	CarbsPer100   float64            `json:"carbs_per_100"`
-	FatPer100     float64            `json:"fat_per_100"`
-	Id            openapi_types.UUID `json:"id"`
-	IsShared      *bool              `json:"is_shared,omitempty"`
-	KcalPer100    float64            `json:"kcal_per_100"`
-	Name          string             `json:"name"`
-	ProteinPer100 float64            `json:"protein_per_100"`
-	ServingSize   *float64           `json:"serving_size"`
-}
-
-// ProductInput defines model for ProductInput.
-type ProductInput struct {
-	Barcode       *string  `json:"barcode"`
-	BaseUnit      BaseUnit `json:"base_unit"`
-	Brand         *string  `json:"brand"`
-	CarbsPer100   float64  `json:"carbs_per_100"`
-	FatPer100     float64  `json:"fat_per_100"`
-	IsShared      *bool    `json:"is_shared,omitempty"`
-	KcalPer100    float64  `json:"kcal_per_100"`
-	Name          string   `json:"name"`
-	ProteinPer100 float64  `json:"protein_per_100"`
-	ServingSize   *float64 `json:"serving_size"`
-}
-
 // ProductList defines model for ProductList.
 type ProductList struct {
 	Items []Product `json:"items"`
@@ -181,12 +242,144 @@ type ProductList struct {
 // ProductSource defines model for ProductSource.
 type ProductSource string
 
-// Settings defines model for Settings.
-type Settings struct {
-	GoalCarbsG   int `json:"goal_carbs_g"`
-	GoalFatG     int `json:"goal_fat_g"`
-	GoalKcal     int `json:"goal_kcal"`
-	GoalProteinG int `json:"goal_protein_g"`
+// SyncChanges defines model for SyncChanges.
+type SyncChanges struct {
+	Entries   []SyncEntry      `json:"entries"`
+	Favorites []SyncFavorite   `json:"favorites"`
+	Products  []SyncOwnProduct `json:"products"`
+	Recents   []SyncRecent     `json:"recents"`
+
+	// Settings The goals of the caller; one record per user.
+	Settings *SyncSettings `json:"settings,omitempty"`
+}
+
+// SyncCollection defines model for SyncCollection.
+type SyncCollection string
+
+// SyncEntry defines model for SyncEntry.
+type SyncEntry struct {
+	BaseUnit    BaseUnit   `json:"base_unit"`
+	CarbsPer100 float64    `json:"carbs_per_100"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+
+	// EntryDate Local calendar day, yyyy-MM-dd (BR-004).
+	EntryDate     string             `json:"entry_date"`
+	FatPer100     float64            `json:"fat_per_100"`
+	Id            openapi_types.UUID `json:"id"`
+	KcalPer100    float64            `json:"kcal_per_100"`
+	Meal          SyncEntryMeal      `json:"meal"`
+	ProductName   string             `json:"product_name"`
+	ProteinPer100 float64            `json:"protein_per_100"`
+	Quantity      float64            `json:"quantity"`
+	ServingSize   *float64           `json:"serving_size"`
+	Source        SyncEntrySource    `json:"source"`
+	SourceRef     *string            `json:"source_ref"`
+
+	// Unit The base unit or serving.
+	Unit      string    `json:"unit"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// SyncEntryMeal defines model for SyncEntry.Meal.
+type SyncEntryMeal string
+
+// SyncEntrySource defines model for SyncEntry.Source.
+type SyncEntrySource string
+
+// SyncEntryPage defines model for SyncEntryPage.
+type SyncEntryPage struct {
+	// HasOlder True when entries dated before from exist.
+	HasOlder bool        `json:"has_older"`
+	Items    []SyncEntry `json:"items"`
+
+	// NextAfter Present when the range has more entries; pass it as after.
+	NextAfter *string `json:"next_after,omitempty"`
+}
+
+// SyncFavorite One favorite per product_key; id is carried but the key is the identity.
+type SyncFavorite struct {
+	DeletedAt       *time.Time         `json:"deleted_at"`
+	Id              openapi_types.UUID `json:"id"`
+	ProductKey      string             `json:"product_key"`
+	ProductSnapshot map[string]any     `json:"product_snapshot"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+}
+
+// SyncOwnProduct defines model for SyncOwnProduct.
+type SyncOwnProduct struct {
+	Barcode       *string            `json:"barcode"`
+	BaseUnit      BaseUnit           `json:"base_unit"`
+	Brand         *string            `json:"brand"`
+	CarbsPer100   float64            `json:"carbs_per_100"`
+	DeletedAt     *time.Time         `json:"deleted_at"`
+	FatPer100     float64            `json:"fat_per_100"`
+	Id            openapi_types.UUID `json:"id"`
+	IsShared      bool               `json:"is_shared"`
+	KcalPer100    float64            `json:"kcal_per_100"`
+	Name          string             `json:"name"`
+	ProteinPer100 float64            `json:"protein_per_100"`
+	ServingSize   *float64           `json:"serving_size"`
+	UpdatedAt     time.Time          `json:"updated_at"`
+}
+
+// SyncPullResult A page of changes in cursor order.
+type SyncPullResult struct {
+	Entries    []SyncEntry      `json:"entries"`
+	Favorites  []SyncFavorite   `json:"favorites"`
+	HasMore    bool             `json:"has_more"`
+	NextCursor int64            `json:"next_cursor"`
+	Products   []SyncOwnProduct `json:"products"`
+	Recents    []SyncRecent     `json:"recents"`
+
+	// Settings The goals of the caller; one record per user.
+	Settings *SyncSettings `json:"settings,omitempty"`
+}
+
+// SyncPush Changed records per collection; at most 500 records in total.
+type SyncPush struct {
+	Entries   *[]SyncEntry      `json:"entries,omitempty"`
+	Favorites *[]SyncFavorite   `json:"favorites,omitempty"`
+	Products  *[]SyncOwnProduct `json:"products,omitempty"`
+	Recents   *[]SyncRecent     `json:"recents,omitempty"`
+
+	// Settings The goals of the caller; one record per user.
+	Settings *SyncSettings `json:"settings,omitempty"`
+}
+
+// SyncPushResult defines model for SyncPushResult.
+type SyncPushResult struct {
+	Rejected       []SyncRejection `json:"rejected"`
+	ServerVersions SyncChanges     `json:"server_versions"`
+}
+
+// SyncRecent Recent product; last_used_at is its timestamp. The server keeps the 20 newest per user and has no tombstones.
+type SyncRecent struct {
+	LastQuantity    float64        `json:"last_quantity"`
+	LastUnit        string         `json:"last_unit"`
+	LastUsedAt      time.Time      `json:"last_used_at"`
+	ProductKey      string         `json:"product_key"`
+	ProductSnapshot map[string]any `json:"product_snapshot"`
+}
+
+// SyncRejection defines model for SyncRejection.
+type SyncRejection struct {
+	Code       SyncRejectionCode `json:"code"`
+	Collection SyncCollection    `json:"collection"`
+
+	// Key Record id, product_key, or the constant settings for the goals.
+	Key string `json:"key"`
+}
+
+// SyncRejectionCode defines model for SyncRejectionCode.
+type SyncRejectionCode string
+
+// SyncSettings The goals of the caller; one record per user.
+type SyncSettings struct {
+	GoalCarbsG   int       `json:"goal_carbs_g"`
+	GoalFatG     int       `json:"goal_fat_g"`
+	GoalKcal     int       `json:"goal_kcal"`
+	GoalProteinG int       `json:"goal_protein_g"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // InternalError defines model for InternalError.
@@ -200,41 +393,49 @@ type SearchProductsParams struct {
 	Q string `form:"q" json:"q"`
 }
 
-// CreateProductJSONRequestBody defines body for CreateProduct for application/json ContentType.
-type CreateProductJSONRequestBody = ProductCreate
+// SyncEntriesParams defines parameters for SyncEntries.
+type SyncEntriesParams struct {
+	// From yyyy-MM-dd
+	From string `form:"from" json:"from"`
 
-// UpdateProductJSONRequestBody defines body for UpdateProduct for application/json ContentType.
-type UpdateProductJSONRequestBody = ProductInput
+	// To yyyy-MM-dd
+	To string `form:"to" json:"to"`
 
-// PutSettingsJSONRequestBody defines body for PutSettings for application/json ContentType.
-type PutSettingsJSONRequestBody = Settings
+	// After Opaque keyset from a previous page.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// SyncPullParams defines parameters for SyncPull.
+type SyncPullParams struct {
+	Cursor int64 `form:"cursor" json:"cursor"`
+
+	// EntriesFrom yyyy-MM-dd
+	EntriesFrom *string `form:"entries_from,omitempty" json:"entries_from,omitempty"`
+}
+
+// SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
+type SyncPushJSONRequestBody = SyncPush
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// CreateProduct Create an own product, private unless is_shared is true (FR-008).
-	// (POST /v1/products)
-	CreateProduct(w http.ResponseWriter, r *http.Request)
 	// GetProductsByBarcode Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
 	// (GET /v1/products/barcode/{code})
 	GetProductsByBarcode(w http.ResponseWriter, r *http.Request, code string)
 	// SearchProducts Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
 	// (GET /v1/products/search)
 	SearchProducts(w http.ResponseWriter, r *http.Request, params SearchProductsParams)
-	// DeleteProduct Soft-delete an own product; only its author may. Diary entries keep their snapshot (BR-007).
-	// (DELETE /v1/products/{id})
-	DeleteProduct(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// UpdateProduct Replace an own product; only its author may (BR-009).
-	// (PUT /v1/products/{id})
-	UpdateProduct(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-
-	// (GET /v1/settings)
-	GetSettings(w http.ResponseWriter, r *http.Request)
-
-	// (PUT /v1/settings)
-	PutSettings(w http.ResponseWriter, r *http.Request)
+	// SyncEntries Diary entries of a date range, newest first, for older history and days not yet on the device (FR-013).
+	// (GET /v1/sync/entries)
+	SyncEntries(w http.ResponseWriter, r *http.Request, params SyncEntriesParams)
+	// SyncPull Records changed after a server cursor, at most 500 per page, in cursor order (FR-013).
+	// (GET /v1/sync/pull)
+	SyncPull(w http.ResponseWriter, r *http.Request, params SyncPullParams)
+	// SyncPush Send changed records of all synced collections in one batch; at most 500 records in total (FR-013).
+	// (POST /v1/sync/push)
+	SyncPush(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -251,20 +452,6 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateProduct operation middleware
-func (siw *ServerInterfaceWrapper) CreateProduct(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateProduct(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -333,23 +520,56 @@ func (siw *ServerInterfaceWrapper) SearchProducts(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteProduct operation middleware
-func (siw *ServerInterfaceWrapper) DeleteProduct(w http.ResponseWriter, r *http.Request) {
+// SyncEntries operation middleware
+func (siw *ServerInterfaceWrapper) SyncEntries(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id openapi_types.UUID
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SyncEntriesParams
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteProduct(w, r, id)
+		siw.Handler.SyncEntries(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -359,23 +579,43 @@ func (siw *ServerInterfaceWrapper) DeleteProduct(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateProduct operation middleware
-func (siw *ServerInterfaceWrapper) UpdateProduct(w http.ResponseWriter, r *http.Request) {
+// SyncPull operation middleware
+func (siw *ServerInterfaceWrapper) SyncPull(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id openapi_types.UUID
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SyncPullParams
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	// ------------- Required query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entries_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entries_from", r.URL.Query(), &params.EntriesFrom, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entries_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entries_from", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateProduct(w, r, id)
+		siw.Handler.SyncPull(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -385,25 +625,11 @@ func (siw *ServerInterfaceWrapper) UpdateProduct(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// GetSettings operation middleware
-func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Request) {
+// SyncPush operation middleware
+func (siw *ServerInterfaceWrapper) SyncPush(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSettings(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PutSettings operation middleware
-func (siw *ServerInterfaceWrapper) PutSettings(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutSettings(w, r)
+		siw.Handler.SyncPush(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -534,13 +760,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/health", wrapper.GetHealth)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/settings", wrapper.GetSettings)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/settings", wrapper.PutSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/search", wrapper.SearchProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/barcode/{code}", wrapper.GetProductsByBarcode)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products", wrapper.CreateProduct)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/products/{id}", wrapper.DeleteProduct)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/products/{id}", wrapper.UpdateProduct)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sync/push", wrapper.SyncPush)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/sync/pull", wrapper.SyncPull)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/sync/entries", wrapper.SyncEntries)
 
 	return m
 }
@@ -580,84 +804,6 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateProductRequestObject struct {
-	Body *CreateProductJSONRequestBody
-}
-
-type CreateProductResponseObject interface {
-	VisitCreateProductResponse(w http.ResponseWriter) error
-}
-
-type CreateProduct201JSONResponse Product
-
-func (response CreateProduct201JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateProduct400JSONResponse Error
-
-func (response CreateProduct400JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateProduct401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response CreateProduct401JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateProduct409JSONResponse Error
-
-func (response CreateProduct409JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateProduct500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response CreateProduct500JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -790,90 +936,17 @@ func (response SearchProducts500JSONResponse) VisitSearchProductsResponse(w http
 	return err
 }
 
-type DeleteProductRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+type SyncEntriesRequestObject struct {
+	Params SyncEntriesParams
 }
 
-type DeleteProductResponseObject interface {
-	VisitDeleteProductResponse(w http.ResponseWriter) error
+type SyncEntriesResponseObject interface {
+	VisitSyncEntriesResponse(w http.ResponseWriter) error
 }
 
-type DeleteProduct204Response struct {
-}
+type SyncEntries200JSONResponse SyncEntryPage
 
-func (response DeleteProduct204Response) VisitDeleteProductResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteProduct401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response DeleteProduct401JSONResponse) VisitDeleteProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteProduct403JSONResponse Error
-
-func (response DeleteProduct403JSONResponse) VisitDeleteProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteProduct404JSONResponse Error
-
-func (response DeleteProduct404JSONResponse) VisitDeleteProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteProduct500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response DeleteProduct500JSONResponse) VisitDeleteProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateProductRequestObject struct {
-	Id   openapi_types.UUID `json:"id"`
-	Body *UpdateProductJSONRequestBody
-}
-
-type UpdateProductResponseObject interface {
-	VisitUpdateProductResponse(w http.ResponseWriter) error
-}
-
-type UpdateProduct200JSONResponse Product
-
-func (response UpdateProduct200JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
+func (response SyncEntries200JSONResponse) VisitSyncEntriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -885,9 +958,9 @@ func (response UpdateProduct200JSONResponse) VisitUpdateProductResponse(w http.R
 	return err
 }
 
-type UpdateProduct400JSONResponse Error
+type SyncEntries400JSONResponse Error
 
-func (response UpdateProduct400JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
+func (response SyncEntries400JSONResponse) VisitSyncEntriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -899,100 +972,9 @@ func (response UpdateProduct400JSONResponse) VisitUpdateProductResponse(w http.R
 	return err
 }
 
-type UpdateProduct401JSONResponse struct{ UnauthorizedJSONResponse }
+type SyncEntries401JSONResponse struct{ UnauthorizedJSONResponse }
 
-func (response UpdateProduct401JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateProduct403JSONResponse Error
-
-func (response UpdateProduct403JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateProduct404JSONResponse Error
-
-func (response UpdateProduct404JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateProduct409JSONResponse Error
-
-func (response UpdateProduct409JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateProduct500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response UpdateProduct500JSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSettingsRequestObject struct {
-}
-
-type GetSettingsResponseObject interface {
-	VisitGetSettingsResponse(w http.ResponseWriter) error
-}
-
-type GetSettings200JSONResponse Settings
-
-func (response GetSettings200JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSettings401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response GetSettings401JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response SyncEntries401JSONResponse) VisitSyncEntriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
@@ -1004,23 +986,9 @@ func (response GetSettings401JSONResponse) VisitGetSettingsResponse(w http.Respo
 	return err
 }
 
-type GetSettings404JSONResponse Error
+type SyncEntries500JSONResponse struct{ InternalErrorJSONResponse }
 
-func (response GetSettings404JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSettings500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response GetSettings500JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response SyncEntries500JSONResponse) VisitSyncEntriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
@@ -1032,17 +1000,17 @@ func (response GetSettings500JSONResponse) VisitGetSettingsResponse(w http.Respo
 	return err
 }
 
-type PutSettingsRequestObject struct {
-	Body *PutSettingsJSONRequestBody
+type SyncPullRequestObject struct {
+	Params SyncPullParams
 }
 
-type PutSettingsResponseObject interface {
-	VisitPutSettingsResponse(w http.ResponseWriter) error
+type SyncPullResponseObject interface {
+	VisitSyncPullResponse(w http.ResponseWriter) error
 }
 
-type PutSettings200JSONResponse Settings
+type SyncPull200JSONResponse SyncPullResult
 
-func (response PutSettings200JSONResponse) VisitPutSettingsResponse(w http.ResponseWriter) error {
+func (response SyncPull200JSONResponse) VisitSyncPullResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1054,9 +1022,9 @@ func (response PutSettings200JSONResponse) VisitPutSettingsResponse(w http.Respo
 	return err
 }
 
-type PutSettings400JSONResponse Error
+type SyncPull400JSONResponse Error
 
-func (response PutSettings400JSONResponse) VisitPutSettingsResponse(w http.ResponseWriter) error {
+func (response SyncPull400JSONResponse) VisitSyncPullResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1068,9 +1036,9 @@ func (response PutSettings400JSONResponse) VisitPutSettingsResponse(w http.Respo
 	return err
 }
 
-type PutSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+type SyncPull401JSONResponse struct{ UnauthorizedJSONResponse }
 
-func (response PutSettings401JSONResponse) VisitPutSettingsResponse(w http.ResponseWriter) error {
+func (response SyncPull401JSONResponse) VisitSyncPullResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
@@ -1082,9 +1050,73 @@ func (response PutSettings401JSONResponse) VisitPutSettingsResponse(w http.Respo
 	return err
 }
 
-type PutSettings500JSONResponse struct{ InternalErrorJSONResponse }
+type SyncPull500JSONResponse struct{ InternalErrorJSONResponse }
 
-func (response PutSettings500JSONResponse) VisitPutSettingsResponse(w http.ResponseWriter) error {
+func (response SyncPull500JSONResponse) VisitSyncPullResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPushRequestObject struct {
+	Body *SyncPushJSONRequestBody
+}
+
+type SyncPushResponseObject interface {
+	VisitSyncPushResponse(w http.ResponseWriter) error
+}
+
+type SyncPush200JSONResponse SyncPushResult
+
+func (response SyncPush200JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPush400JSONResponse Error
+
+func (response SyncPush400JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPush401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SyncPush401JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPush500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SyncPush500JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
@@ -1101,27 +1133,21 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
-	// CreateProduct Create an own product, private unless is_shared is true (FR-008).
-	// (POST /v1/products)
-	CreateProduct(ctx context.Context, request CreateProductRequestObject) (CreateProductResponseObject, error)
 	// GetProductsByBarcode Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
 	// (GET /v1/products/barcode/{code})
 	GetProductsByBarcode(ctx context.Context, request GetProductsByBarcodeRequestObject) (GetProductsByBarcodeResponseObject, error)
 	// SearchProducts Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
 	// (GET /v1/products/search)
 	SearchProducts(ctx context.Context, request SearchProductsRequestObject) (SearchProductsResponseObject, error)
-	// DeleteProduct Soft-delete an own product; only its author may. Diary entries keep their snapshot (BR-007).
-	// (DELETE /v1/products/{id})
-	DeleteProduct(ctx context.Context, request DeleteProductRequestObject) (DeleteProductResponseObject, error)
-	// UpdateProduct Replace an own product; only its author may (BR-009).
-	// (PUT /v1/products/{id})
-	UpdateProduct(ctx context.Context, request UpdateProductRequestObject) (UpdateProductResponseObject, error)
-
-	// (GET /v1/settings)
-	GetSettings(ctx context.Context, request GetSettingsRequestObject) (GetSettingsResponseObject, error)
-
-	// (PUT /v1/settings)
-	PutSettings(ctx context.Context, request PutSettingsRequestObject) (PutSettingsResponseObject, error)
+	// SyncEntries Diary entries of a date range, newest first, for older history and days not yet on the device (FR-013).
+	// (GET /v1/sync/entries)
+	SyncEntries(ctx context.Context, request SyncEntriesRequestObject) (SyncEntriesResponseObject, error)
+	// SyncPull Records changed after a server cursor, at most 500 per page, in cursor order (FR-013).
+	// (GET /v1/sync/pull)
+	SyncPull(ctx context.Context, request SyncPullRequestObject) (SyncPullResponseObject, error)
+	// SyncPush Send changed records of all synced collections in one batch; at most 500 records in total (FR-013).
+	// (POST /v1/sync/push)
+	SyncPush(ctx context.Context, request SyncPushRequestObject) (SyncPushResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1190,37 +1216,6 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// CreateProduct operation middleware
-func (sh *strictHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
-	var request CreateProductRequestObject
-
-	var body CreateProductJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateProduct(ctx, request.(CreateProductRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateProduct")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateProductResponseObject); ok {
-		if err := validResponse.VisitCreateProductResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetProductsByBarcode operation middleware
 func (sh *strictHandler) GetProductsByBarcode(w http.ResponseWriter, r *http.Request, code string) {
 	var request GetProductsByBarcodeRequestObject
@@ -1273,25 +1268,25 @@ func (sh *strictHandler) SearchProducts(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// DeleteProduct operation middleware
-func (sh *strictHandler) DeleteProduct(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request DeleteProductRequestObject
+// SyncEntries operation middleware
+func (sh *strictHandler) SyncEntries(w http.ResponseWriter, r *http.Request, params SyncEntriesParams) {
+	var request SyncEntriesRequestObject
 
-	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DeleteProduct(ctx, request.(DeleteProductRequestObject))
+		return sh.ssi.SyncEntries(ctx, request.(SyncEntriesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteProduct")
+		handler = middleware(handler, "SyncEntries")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteProductResponseObject); ok {
-		if err := validResponse.VisitDeleteProductResponse(w); err != nil {
+	} else if validResponse, ok := response.(SyncEntriesResponseObject); ok {
+		if err := validResponse.VisitSyncEntriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1299,13 +1294,37 @@ func (sh *strictHandler) DeleteProduct(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// UpdateProduct operation middleware
-func (sh *strictHandler) UpdateProduct(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request UpdateProductRequestObject
+// SyncPull operation middleware
+func (sh *strictHandler) SyncPull(w http.ResponseWriter, r *http.Request, params SyncPullParams) {
+	var request SyncPullRequestObject
 
-	request.Id = id
+	request.Params = params
 
-	var body UpdateProductJSONRequestBody
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SyncPull(ctx, request.(SyncPullRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SyncPull")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SyncPullResponseObject); ok {
+		if err := validResponse.VisitSyncPullResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SyncPush operation middleware
+func (sh *strictHandler) SyncPush(w http.ResponseWriter, r *http.Request) {
+	var request SyncPushRequestObject
+
+	var body SyncPushJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -1313,73 +1332,18 @@ func (sh *strictHandler) UpdateProduct(w http.ResponseWriter, r *http.Request, i
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateProduct(ctx, request.(UpdateProductRequestObject))
+		return sh.ssi.SyncPush(ctx, request.(SyncPushRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateProduct")
+		handler = middleware(handler, "SyncPush")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateProductResponseObject); ok {
-		if err := validResponse.VisitUpdateProductResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetSettings operation middleware
-func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
-	var request GetSettingsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetSettings(ctx, request.(GetSettingsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetSettings")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetSettingsResponseObject); ok {
-		if err := validResponse.VisitGetSettingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// PutSettings operation middleware
-func (sh *strictHandler) PutSettings(w http.ResponseWriter, r *http.Request) {
-	var request PutSettingsRequestObject
-
-	var body PutSettingsJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PutSettings(ctx, request.(PutSettingsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PutSettings")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PutSettingsResponseObject); ok {
-		if err := validResponse.VisitPutSettingsResponse(w); err != nil {
+	} else if validResponse, ok := response.(SyncPushResponseObject); ok {
+		if err := validResponse.VisitSyncPushResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

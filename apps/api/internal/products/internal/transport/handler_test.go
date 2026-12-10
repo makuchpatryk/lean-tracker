@@ -22,12 +22,7 @@ const (
 	other   = "00000000-0000-4000-8000-000000000002"
 	idMine  = "10000000-0000-4000-8000-000000000001"
 	idTheir = "10000000-0000-4000-8000-000000000002"
-	idNew   = "10000000-0000-4000-8000-000000000003"
 )
-
-type fixedClock struct{}
-
-func (fixedClock) Now() time.Time { return time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC) }
 
 func ptr(v float64) *float64 { return &v }
 
@@ -81,49 +76,6 @@ func (r *fakeRepo) ByBarcode(_ context.Context, userID, barcode string) ([]domai
 	return out, nil
 }
 
-func (r *fakeRepo) Get(_ context.Context, userID, id string) (domain.Product, error) {
-	if r.err != nil {
-		return domain.Product{}, r.err
-	}
-	for _, p := range r.visible(userID) {
-		if p.ID == id {
-			return p, nil
-		}
-	}
-	return domain.Product{}, domain.ErrNotFound
-}
-
-func (r *fakeRepo) Create(_ context.Context, p domain.Product) error {
-	if r.err != nil {
-		return r.err
-	}
-	for _, o := range r.products {
-		if o.OwnerID == p.OwnerID && o.DeletedAt == nil && p.Fields.Barcode != "" && o.Fields.Barcode == p.Fields.Barcode {
-			return domain.ErrDuplicateBarcode
-		}
-	}
-	r.products[p.ID] = p
-	return nil
-}
-
-func (r *fakeRepo) Update(_ context.Context, p domain.Product) error {
-	if r.err != nil {
-		return r.err
-	}
-	r.products[p.ID] = p
-	return nil
-}
-
-func (r *fakeRepo) SoftDelete(_ context.Context, _, id string, at time.Time) error {
-	if r.err != nil {
-		return r.err
-	}
-	p := r.products[id]
-	p.DeletedAt = &at
-	r.products[id] = p
-	return nil
-}
-
 // notUnderTest holds a nil interface for every route this package does not test: a stray call panics and
 // fails the test, and a new route in the contract does not break compilation. It sits one level deeper
 // than the handler, so the handler's methods win the promotion.
@@ -138,11 +90,7 @@ type testAPI struct {
 // newServer serves the generated strict handler. A request with the X-Test-User header gets that user
 // id in its context, as the JWT middleware would set it; one without gets none.
 func newServer(repo *fakeRepo) http.Handler {
-	h := transport.NewHandler(
-		application.NewSearch(repo), application.NewLookupBarcode(repo),
-		application.NewCreateOwn(repo, fixedClock{}), application.NewUpdateOwn(repo, fixedClock{}),
-		application.NewDeleteOwn(repo, fixedClock{}),
-	)
+	h := transport.NewHandler(application.NewSearch(repo), application.NewLookupBarcode(repo))
 	mux := http.NewServeMux()
 	openapi.HandlerWithOptions(openapi.NewStrictHandler(testAPI{Handler: h}, nil), openapi.StdHTTPServerOptions{BaseRouter: mux})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -198,16 +146,11 @@ func offProduct(id, name, barcode string) domain.Product {
 	}
 }
 
-const newBody = `{"id":"` + idNew + `","name":"Skyr","barcode":"12345678","base_unit":"g","kcal_per_100":63,"protein_per_100":11,"fat_per_100":0.2,"carbs_per_100":4}`
-
 func TestEveryRouteWithoutUserIs401(t *testing.T) {
 	srv := newServer(newRepo())
 	for _, tc := range []struct{ method, path, body string }{
 		{http.MethodGet, "/v1/products/search?q=sk", ""},
 		{http.MethodGet, "/v1/products/barcode/12345678", ""},
-		{http.MethodPost, "/v1/products", newBody},
-		{http.MethodPut, "/v1/products/" + idMine, newBody},
-		{http.MethodDelete, "/v1/products/" + idMine, ""},
 	} {
 		if rec := do(t, srv, tc.method, tc.path, tc.body, ""); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s: status = %d, want 401", tc.method, tc.path, rec.Code)
@@ -285,129 +228,6 @@ func TestBarcodeUnknownIsEmptyAndMalformedIs400(t *testing.T) {
 	}
 	if e := decodeError(t, rec); e.Code != openapi.ErrorCodeVALIDATIONERROR || e.Message != "barcode must be 8 to 13 digits." {
 		t.Errorf("error = %+v", e)
-	}
-}
-
-func TestCreateIsPrivateByDefault(t *testing.T) {
-	// FR-008: saved without the toggle, is_shared is false.
-	repo := newRepo()
-
-	rec := do(t, newServer(repo), http.MethodPost, "/v1/products", newBody, me)
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201; body %s", rec.Code, rec.Body.String())
-	}
-	var p openapi.Product
-	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
-		t.Fatal(err)
-	}
-	if p.IsShared || !p.IsMine || p.Id.String() != idNew || p.FatPer100 != 0.2 {
-		t.Errorf("product = %+v", p)
-	}
-	if stored := repo.products[idNew]; stored.OwnerID != me || stored.IsShared {
-		t.Errorf("stored = %+v", stored)
-	}
-}
-
-func TestCreateInvalidAndMalformedBodiesAre400(t *testing.T) {
-	srv := newServer(newRepo())
-	badKcal := strings.Replace(newBody, `"kcal_per_100":63`, `"kcal_per_100":10000`, 1)
-
-	rec := do(t, srv, http.MethodPost, "/v1/products", badKcal, me)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", rec.Code)
-	}
-	if e := decodeError(t, rec); e.Code != openapi.ErrorCodeVALIDATIONERROR || e.Message != "kcal_per_100 must be from 0 to 9999." {
-		t.Errorf("error = %+v", e)
-	}
-	if rec := do(t, srv, http.MethodPost, "/v1/products", `not json`, me); rec.Code != http.StatusBadRequest {
-		t.Errorf("malformed body: status = %d, want 400", rec.Code)
-	}
-}
-
-func TestUpdateInvalidBodyIs400WithValidationMessage(t *testing.T) {
-	repo := newRepo(ownProduct(idMine, me, "Old", "", false))
-	body := `{"name":"New","base_unit":"g","kcal_per_100":10000,"protein_per_100":0,"fat_per_100":0,"carbs_per_100":2}`
-
-	rec := do(t, newServer(repo), http.MethodPut, "/v1/products/"+idMine, body, me)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400; body %s", rec.Code, rec.Body.String())
-	}
-	if e := decodeError(t, rec); e.Code != openapi.ErrorCodeVALIDATIONERROR || e.Message != "kcal_per_100 must be from 0 to 9999." {
-		t.Errorf("error = %+v", e)
-	}
-}
-
-func TestCreateDuplicateBarcodeIs409(t *testing.T) {
-	srv := newServer(newRepo(ownProduct(idMine, me, "Old", "12345678", false)))
-
-	rec := do(t, srv, http.MethodPost, "/v1/products", newBody, me)
-
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want 409", rec.Code)
-	}
-	if e := decodeError(t, rec); e.Code != openapi.ErrorCodeDUPLICATEBARCODE {
-		t.Errorf("code = %s, want DUPLICATE_BARCODE", e.Code)
-	}
-}
-
-func TestUpdateByAuthorStoresNewValuesAndSharing(t *testing.T) {
-	// BR-009: the author edits and switches is_shared.
-	repo := newRepo(ownProduct(idMine, me, "Old", "", true))
-	body := `{"name":"New","base_unit":"ml","kcal_per_100":10,"protein_per_100":0,"fat_per_100":0,"carbs_per_100":2,"is_shared":false}`
-
-	rec := do(t, newServer(repo), http.MethodPut, "/v1/products/"+idMine, body, me)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body.String())
-	}
-	if p := repo.products[idMine]; p.Fields.Name != "New" || p.IsShared || p.Fields.BaseUnit != domain.UnitMillilitre {
-		t.Errorf("stored = %+v", p)
-	}
-}
-
-func TestUpdateAndDeleteOfSomeoneElsesProduct(t *testing.T) {
-	// BR-009: a shared product of another user is 403 FORBIDDEN; their private one is 404.
-	srv := newServer(newRepo(
-		ownProduct(idTheir, other, "Shared", "", true),
-		ownProduct("10000000-0000-4000-8000-0000000000b2", other, "Private", "", false),
-	))
-	tests := []struct {
-		id   string
-		want int
-		code openapi.ErrorCode
-	}{
-		{idTheir, http.StatusForbidden, openapi.ErrorCodeFORBIDDEN},
-		{"10000000-0000-4000-8000-0000000000b2", http.StatusNotFound, openapi.ErrorCodePRODUCTNOTFOUND},
-		{"10000000-0000-4000-8000-0000000000ff", http.StatusNotFound, openapi.ErrorCodePRODUCTNOTFOUND},
-	}
-	for _, tc := range tests {
-		put := do(t, srv, http.MethodPut, "/v1/products/"+tc.id, newBody, me)
-		del := do(t, srv, http.MethodDelete, "/v1/products/"+tc.id, "", me)
-		for name, rec := range map[string]*httptest.ResponseRecorder{"PUT": put, "DELETE": del} {
-			if rec.Code != tc.want {
-				t.Errorf("%s %s: status = %d, want %d", name, tc.id, rec.Code, tc.want)
-				continue
-			}
-			if e := decodeError(t, rec); e.Code != tc.code {
-				t.Errorf("%s %s: code = %s, want %s", name, tc.id, e.Code, tc.code)
-			}
-		}
-	}
-}
-
-func TestDeleteByAuthorIs204AndSoftDeletes(t *testing.T) {
-	repo := newRepo(ownProduct(idMine, me, "Mine", "", false))
-
-	rec := do(t, newServer(repo), http.MethodDelete, "/v1/products/"+idMine, "", me)
-
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", rec.Code)
-	}
-	if repo.products[idMine].DeletedAt == nil {
-		t.Error("the product must be soft-deleted")
 	}
 }
 

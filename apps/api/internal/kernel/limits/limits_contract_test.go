@@ -8,16 +8,16 @@ import (
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 )
 
-// TestGoalLimitsEqualContract holds the Go constants equal to the Settings schema in the
+// TestGoalLimitsEqualContract holds the Go constants equal to the SyncSettings schema in the
 // contract (AD6, BR-003).
 func TestGoalLimitsEqualContract(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
 	if err != nil {
 		t.Fatalf("load contract: %v", err)
 	}
-	schema := doc.Components.Schemas["Settings"]
+	schema := doc.Components.Schemas["SyncSettings"]
 	if schema == nil || schema.Value == nil {
-		t.Fatal("schema Settings missing from the contract")
+		t.Fatal("schema SyncSettings missing from the contract")
 	}
 	tests := []struct {
 		property string
@@ -32,7 +32,7 @@ func TestGoalLimitsEqualContract(t *testing.T) {
 		t.Run(tc.property, func(t *testing.T) {
 			prop := schema.Value.Properties[tc.property]
 			if prop == nil || prop.Value == nil {
-				t.Fatalf("property %s missing from Settings", tc.property)
+				t.Fatalf("property %s missing from SyncSettings", tc.property)
 			}
 			if prop.Value.Min == nil || prop.Value.Max == nil {
 				t.Fatalf("%s has no minimum/maximum in the contract", tc.property)
@@ -47,22 +47,22 @@ func TestGoalLimitsEqualContract(t *testing.T) {
 	}
 }
 
-// TestProductLimitsEqualContract holds the product constants equal to the ProductInput schema and the
+// TestProductLimitsEqualContract holds the product constants equal to the SyncOwnProduct schema and the
 // search query parameter in the contract (AD6, FR-008, FR-006).
 func TestProductLimitsEqualContract(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
 	if err != nil {
 		t.Fatalf("load contract: %v", err)
 	}
-	schema := doc.Components.Schemas["ProductInput"]
+	schema := doc.Components.Schemas["SyncOwnProduct"]
 	if schema == nil || schema.Value == nil {
-		t.Fatal("schema ProductInput missing from the contract")
+		t.Fatal("schema SyncOwnProduct missing from the contract")
 	}
 	prop := func(name string) *openapi3.Schema {
 		t.Helper()
 		p := schema.Value.Properties[name]
 		if p == nil || p.Value == nil {
-			t.Fatalf("property %s missing from ProductInput", name)
+			t.Fatalf("property %s missing from SyncOwnProduct", name)
 		}
 		return p.Value
 	}
@@ -100,5 +100,61 @@ func TestProductLimitsEqualContract(t *testing.T) {
 	search := doc.Paths.Find("/v1/products/search").Get.Parameters[0].Value.Schema.Value
 	if search.MinLength != limits.SearchQueryMin || search.MaxLength == nil || *search.MaxLength != limits.SearchQueryMax {
 		t.Errorf("search q length: contract %d-%v, limits %d-%d", search.MinLength, search.MaxLength, limits.SearchQueryMin, limits.SearchQueryMax)
+	}
+}
+
+// TestSyncLimitsEqualContract holds the sync constants equal to the schemas of the sync routes: the
+// record caps of a push and of a page, the product key, the entry quantity and source_ref (AD6, FR-013).
+func TestSyncLimitsEqualContract(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	prop := func(schema, name string) *openapi3.Schema {
+		t.Helper()
+		s := doc.Components.Schemas[schema]
+		if s == nil || s.Value == nil {
+			t.Fatalf("schema %s missing from the contract", schema)
+		}
+		p := s.Value.Properties[name]
+		if p == nil || p.Value == nil {
+			t.Fatalf("property %s missing from %s", name, schema)
+		}
+		return p.Value
+	}
+	maxItems := func(schema, name string, want uint64) {
+		t.Helper()
+		got := prop(schema, name).MaxItems
+		if got == nil || *got != want {
+			t.Errorf("%s.%s maxItems: contract %v, limits %d", schema, name, got, want)
+		}
+	}
+	for _, name := range []string{"entries", "products", "favorites", "recents"} {
+		maxItems("SyncPush", name, limits.SyncPushMax)
+		maxItems("SyncChanges", name, limits.SyncPageMax)
+	}
+	maxItems("SyncPushResult", "rejected", limits.SyncPushMax)
+	maxItems("SyncEntryPage", "items", limits.SyncPageMax)
+
+	for _, schema := range []string{"SyncFavorite", "SyncRecent"} {
+		key := prop(schema, "product_key")
+		if key.MinLength != limits.ProductKeyMin || key.MaxLength == nil || *key.MaxLength != limits.ProductKeyMax {
+			t.Errorf("%s.product_key length: contract %d-%v, limits %d-%d", schema, key.MinLength, key.MaxLength, limits.ProductKeyMin, limits.ProductKeyMax)
+		}
+	}
+	quantity := prop("SyncEntry", "quantity")
+	if quantity.Min == nil || quantity.Max == nil || *quantity.Min != limits.QuantityMin || *quantity.Max != limits.QuantityMax {
+		t.Errorf("SyncEntry.quantity range: contract %v-%v, limits %v-%v", quantity.Min, quantity.Max, limits.QuantityMin, limits.QuantityMax)
+	}
+	recentQuantity := prop("SyncRecent", "last_quantity")
+	if recentQuantity.Min == nil || recentQuantity.Max == nil || *recentQuantity.Min != limits.QuantityMin || *recentQuantity.Max != limits.QuantityMax {
+		t.Errorf("SyncRecent.last_quantity range: contract %v-%v, limits %v-%v", recentQuantity.Min, recentQuantity.Max, limits.QuantityMin, limits.QuantityMax)
+	}
+	if ref := prop("SyncEntry", "source_ref").MaxLength; ref == nil || *ref != limits.SourceRefMax {
+		t.Errorf("SyncEntry.source_ref maxLength: contract %v, limits %d", ref, limits.SourceRefMax)
+	}
+	name := prop("SyncEntry", "product_name")
+	if name.MinLength != limits.ProductNameMin || name.MaxLength == nil || *name.MaxLength != limits.ProductNameMax {
+		t.Errorf("SyncEntry.product_name length: contract %d-%v, limits %d-%d", name.MinLength, name.MaxLength, limits.ProductNameMin, limits.ProductNameMax)
 	}
 }

@@ -29,3 +29,28 @@ const (
 	SearchQueryMax    = 30
 	SearchResultLimit = 30
 )
+
+// Diary entry (BR-003, FR-004): quantity 0.1-10000 with at most one decimal, source_ref up to 64
+// characters. The snapshot of an entry uses the product limits above.
+const (
+	QuantityMin      = 0.1
+	QuantityMax      = 10000
+	QuantityDecimals = 1
+	SourceRefMax     = 64
+)
+
+// Sync (FR-013): at most 500 records in one push and 500 on one pull page or entries page.
+const (
+	SyncPushMax = 500
+	SyncPageMax = 500
+	// SyncPushBodyMaxBytes caps the body of POST /v1/sync/push at 1 MB.
+	SyncPushBodyMaxBytes = 1 << 20
+)
+
+// Favorites and recents (FR-009, FR-010): a product key is off:{barcode} or own:{id}, 5-80 characters;
+// the API keeps the 20 newest recents per user.
+const (
+	ProductKeyMin = 5
+	ProductKeyMax = 80
+	RecentsKeep   = 20
+)

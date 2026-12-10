@@ -30,7 +30,6 @@ const (
 	codeQueryCanceled   = "57014"
 
 	constraintOwnerBarcode = "products_owner_barcode_live_key"
-	constraintPrimaryKey   = "products_pkey"
 )
 
 // DB is the part of the connection pool the repository needs; *pgxpool.Pool satisfies it.
@@ -176,78 +175,6 @@ func (r *Repository) ByBarcode(ctx context.Context, userID, barcode string) ([]d
 		return nil, err
 	}
 	return collect(rows)
-}
-
-const getSQL = `select ` + columns + ` from public.products where ` + visible + ` and id = $2::uuid`
-
-// Get returns the live product with that id if userID may see it.
-func (r *Repository) Get(ctx context.Context, userID, id string) (domain.Product, error) {
-	p, err := scanProduct(r.db.QueryRow(ctx, getSQL, userID, id))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Product{}, domain.ErrNotFound
-	}
-	return p, err
-}
-
-const insertSQL = `insert into public.products
-  (id, source, owner_id, name, brand, barcode, base_unit, kcal_per_100, protein_per_100, fat_per_100,
-   carbs_per_100, serving_size, is_shared, manual_fields, updated_at)
-values ($1::uuid, 'own', $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, '[]', $13)`
-
-// Create inserts an own product.
-func (r *Repository) Create(ctx context.Context, p domain.Product) error {
-	_, err := r.db.Exec(ctx, insertSQL, p.ID, p.OwnerID, p.Fields.Name, nullable(p.Fields.Brand),
-		nullable(p.Fields.Barcode), string(p.Fields.BaseUnit), p.Fields.Kcal, p.Fields.Protein,
-		p.Fields.Fat, p.Fields.Carbs, p.Fields.ServingSize, p.IsShared, p.UpdatedAt)
-	return mapWriteError(err)
-}
-
-const updateSQL = `update public.products set
-  name = $3, brand = $4, barcode = $5, base_unit = $6, kcal_per_100 = $7, protein_per_100 = $8,
-  fat_per_100 = $9, carbs_per_100 = $10, serving_size = $11, is_shared = $12, updated_at = $13
-where id = $1::uuid and owner_id = $2::uuid and source = 'own' and deleted_at is null`
-
-// Update replaces the data of an own product of p.OwnerID.
-func (r *Repository) Update(ctx context.Context, p domain.Product) error {
-	tag, err := r.db.Exec(ctx, updateSQL, p.ID, p.OwnerID, p.Fields.Name, nullable(p.Fields.Brand),
-		nullable(p.Fields.Barcode), string(p.Fields.BaseUnit), p.Fields.Kcal, p.Fields.Protein,
-		p.Fields.Fat, p.Fields.Carbs, p.Fields.ServingSize, p.IsShared, p.UpdatedAt)
-	if err != nil {
-		return mapWriteError(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
-}
-
-const softDeleteSQL = `update public.products set deleted_at = $3, updated_at = $3
-where id = $2::uuid and owner_id = $1::uuid and source = 'own' and deleted_at is null`
-
-// SoftDelete marks userID's own product deleted.
-func (r *Repository) SoftDelete(ctx context.Context, userID, id string, at time.Time) error {
-	tag, err := r.db.Exec(ctx, softDeleteSQL, userID, id, at)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
-}
-
-func mapWriteError(err error) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != codeUniqueViolation {
-		return err
-	}
-	switch pgErr.ConstraintName {
-	case constraintOwnerBarcode:
-		return domain.ErrDuplicateBarcode
-	case constraintPrimaryKey:
-		return domain.ErrIDTaken
-	}
-	return err
 }
 
 func isCode(err error, code string) bool {
