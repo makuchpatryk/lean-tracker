@@ -7,51 +7,73 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"example.com/lean-tracker/apps/api/internal/platform/testdb"
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 	"example.com/lean-tracker/apps/api/internal/products/internal/infrastructure"
 )
 
 const dbDir = "../../../../db"
 
-// freshDatabase creates an empty database on the server named by TEST_DATABASE_URL, applies the local
-// auth stub and the migrations before stopBefore (all when empty), and returns a pool on it. The test
-// is skipped when the variable is unset, so a plain `make test` stays database-free. The database is
-// dropped when the test ends, so it never touches the local development database.
+// freshDatabase returns a pool on an empty database of the server named by TEST_DATABASE_URL, with the
+// local auth stub and the migrations before stopBefore (all when empty) applied. Applying them takes
+// about a second, so each stopBefore is applied once to a template database and every test gets a copy
+// of it (create database ... template). The test is skipped when the variable is unset, so a plain
+// `make test` stays database-free. The copy is dropped when the test ends and the templates when the
+// package's tests end, so nothing touches the local development database.
 func freshDatabase(t *testing.T, stopBefore string) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
+	url := testdb.URL(t)
 	ctx := context.Background()
-	admin, err := pgxpool.New(ctx, url)
-	if err != nil {
-		t.Fatalf("open admin pool: %v", err)
-	}
-	t.Cleanup(admin.Close)
+	template := migratedTemplate(t, url, stopBefore)
 
 	name := fmt.Sprintf("products_test_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, `create database `+name); err != nil {
+	if _, err := templates.admin.Exec(ctx, `create database `+name+` template `+template); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), `drop database `+name+` with (force)`) })
+	t.Cleanup(func() { _, _ = templates.admin.Exec(context.Background(), `drop database `+name+` with (force)`) })
+	return openPool(t, url, name)
+}
 
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatalf("parse url: %v", err)
-	}
-	cfg.ConnConfig.Database = name
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("open pool: %v", err)
-	}
-	t.Cleanup(pool.Close)
+// templates holds the migrated template databases of this test run. admin is a pool on the server's
+// own database; it creates and drops the databases.
+var templates struct {
+	sync.Mutex
+	admin *pgxpool.Pool
+	names map[string]string // stopBefore -> template database name, once it is migrated
+	all   []string          // every template created, to drop at the end
+}
 
+// migratedTemplate builds, once per stopBefore, a database with the auth stub and the migrations before
+// stopBefore applied, and returns its name.
+func migratedTemplate(t *testing.T, url, stopBefore string) string {
+	t.Helper()
+	templates.Lock()
+	defer templates.Unlock()
+	if name, ok := templates.names[stopBefore]; ok {
+		return name
+	}
+	ctx := context.Background()
+	if templates.admin == nil {
+		admin, err := pgxpool.New(ctx, url)
+		if err != nil {
+			t.Fatalf("open admin pool: %v", err)
+		}
+		templates.admin = admin
+		templates.names = map[string]string{}
+	}
+	name := fmt.Sprintf("products_tpl_%d", time.Now().UnixNano())
+	if _, err := templates.admin.Exec(ctx, `create database `+name); err != nil {
+		t.Fatalf("create template database: %v", err)
+	}
+	templates.all = append(templates.all, name)
+
+	pool := openPool(t, url, name)
 	files := []string{filepath.Join(dbDir, "local", "00_auth_stub.sql")}
 	migrations, err := filepath.Glob(filepath.Join(dbDir, "migrations", "*.sql"))
 	if err != nil {
@@ -73,7 +95,38 @@ func freshDatabase(t *testing.T, stopBefore string) *pgxpool.Pool {
 			t.Fatalf("apply %s: %v", f, err)
 		}
 	}
+	// A database cannot be copied while anything is connected to it.
+	pool.Close()
+	templates.names[stopBefore] = name
+	return name
+}
+
+// openPool opens a pool on database name of the server in url and closes it when the test ends.
+func openPool(t *testing.T, url, name string) *pgxpool.Pool {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
+	}
+	cfg.ConnConfig.Database = name
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("open pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
 	return pool
+}
+
+// TestMain drops the template databases after the last test.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if templates.admin != nil {
+		for _, name := range templates.all {
+			_, _ = templates.admin.Exec(context.Background(), `drop database `+name+` with (force)`)
+		}
+		templates.admin.Close()
+	}
+	os.Exit(code)
 }
 
 func newUser(t *testing.T, pool *pgxpool.Pool) string {

@@ -3,24 +3,21 @@ package infrastructure_test
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"example.com/lean-tracker/apps/api/internal/diary/internal/infrastructure"
+	"example.com/lean-tracker/apps/api/internal/platform/testdb"
 	"example.com/lean-tracker/apps/api/internal/sync"
 )
 
-// openDB connects to the local Postgres named by TEST_DATABASE_URL (make db-reset first). The test is
-// skipped when the variable is unset, so CI and a plain `make test` stay database-free.
+// openDB connects to the local Postgres named by TEST_DATABASE_URL (make db-migrate first). The test is
+// skipped when the variable is unset, so a plain `make test` stays database-free (see testdb.URL).
 func openDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
+	url := testdb.URL(t)
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
 		t.Fatalf("open pool: %v", err)

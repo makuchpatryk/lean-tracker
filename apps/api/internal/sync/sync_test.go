@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -13,7 +12,9 @@ import (
 
 	"example.com/lean-tracker/apps/api/internal/diary"
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
+	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 	"example.com/lean-tracker/apps/api/internal/kernel/requestuser"
+	"example.com/lean-tracker/apps/api/internal/platform/testdb"
 	"example.com/lean-tracker/apps/api/internal/products"
 	"example.com/lean-tracker/apps/api/internal/settings"
 	"example.com/lean-tracker/apps/api/internal/sync"
@@ -21,7 +22,7 @@ import (
 
 // These tests run the whole module (transport, use cases, unit of work and the real stores of the diary,
 // products and settings) against the local Postgres named by TEST_DATABASE_URL. They are skipped when
-// it is unset, so a plain `make test` stays database-free.
+// it is unset, so a plain `make test` stays database-free; `make test-go-db` requires the database (testdb.URL).
 
 type fixedClock struct{ now time.Time }
 
@@ -36,10 +37,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
+	url := testdb.URL(t)
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
 		t.Fatalf("open pool: %v", err)
@@ -353,5 +351,112 @@ func TestPushResultJSONHasNoNullArrays(t *testing.T) {
 	_ = json.Unmarshal(raw, &m)
 	if m["rejected"] == nil {
 		t.Fatalf("rejected is null: %s", raw)
+	}
+}
+
+func (e *env) entriesPage(t *testing.T, ctx context.Context, from, to string) openapi.SyncEntryPage {
+	t.Helper()
+	resp, err := e.handler.SyncEntries(ctx, openapi.SyncEntriesRequestObject{Params: openapi.SyncEntriesParams{From: from, To: to}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, isOK := resp.(openapi.SyncEntries200JSONResponse)
+	if !isOK {
+		t.Fatalf("entries answered %#v; want 200", resp)
+	}
+	return openapi.SyncEntryPage(ok)
+}
+
+func TestAnotherUsersDataNeverComesBackFromPullOrEntries(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newUser(t), e.newUser(t)
+	productID := uuid.New()
+	at := now.Add(-time.Hour)
+	e.push(t, a, openapi.SyncPush{
+		Entries:   &[]openapi.SyncEntry{entry(uuid.New(), "2026-12-10", 80, at)},
+		Products:  &[]openapi.SyncOwnProduct{ownProduct(productID, "Skyr", "12345678", at)},
+		Favorites: &[]openapi.SyncFavorite{favorite(uuid.New(), "own:"+productID.String(), at, nil)},
+		Recents: &[]openapi.SyncRecent{{
+			ProductKey: "off:5900000000000", ProductSnapshot: map[string]any{"name": "Cola"}, LastQuantity: 330, LastUnit: "ml", LastUsedAt: at,
+		}},
+		Settings: goals(2000, at),
+	})
+	from := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+
+	own := e.pull(t, a, 0, &from)
+	ownEntries := e.entriesPage(t, a, "2026-12-01", "2026-12-10")
+	if len(own.Entries) != 1 || len(own.Products) != 1 || len(own.Favorites) != 1 || len(own.Recents) != 1 || own.Settings == nil || len(ownEntries.Items) != 1 {
+		t.Fatalf("control: A's own pull = %+v, entries = %+v; want one record of each collection", own, ownEntries)
+	}
+
+	other := e.pull(t, b, 0, &from)
+	otherEntries := e.entriesPage(t, b, "2026-12-01", "2026-12-10")
+
+	if len(other.Entries)+len(other.Products)+len(other.Favorites)+len(other.Recents) != 0 || other.Settings != nil || other.NextCursor != 0 || other.HasMore {
+		t.Fatalf("B's pull = %+v; want nothing of A's", other)
+	}
+	if len(otherEntries.Items) != 0 || otherEntries.HasOlder {
+		t.Fatalf("B's entries = %+v; want nothing of A's", otherEntries)
+	}
+}
+
+func TestPullPagesThroughMoreThanOnePageWithoutSkippingOrRepeating(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	at := now.Add(-time.Hour)
+	entries := func(n int) *[]openapi.SyncEntry {
+		batch := make([]openapi.SyncEntry, n)
+		for i := range batch {
+			batch[i] = entry(uuid.New(), "2026-12-10", 80, at)
+		}
+		return &batch
+	}
+	favorites := make([]openapi.SyncFavorite, 300)
+	for i := range favorites {
+		favorites[i] = favorite(uuid.New(), fmt.Sprintf("off:%013d", i), at, nil)
+	}
+	// Three pushes, each within the push limit; together more than two pull pages from two tables.
+	for _, body := range []openapi.SyncPush{{Entries: entries(400)}, {Entries: entries(400)}, {Favorites: &favorites}} {
+		if result := e.push(t, ctx, body); len(result.Rejected) != 0 {
+			t.Fatalf("rejected: %+v", result.Rejected)
+		}
+	}
+
+	seen := map[string]bool{}
+	var cursor int64
+	for pages := 0; ; pages++ {
+		if pages > 10 {
+			t.Fatal("pull did not finish within 10 pages")
+		}
+		page := e.pull(t, ctx, cursor, nil)
+		count := len(page.Entries) + len(page.Favorites)
+		if count > limits.SyncPageMax {
+			t.Fatalf("page %d has %d records; want at most %d", pages, count, limits.SyncPageMax)
+		}
+		for _, item := range page.Entries {
+			key := "entry:" + item.Id.String()
+			if seen[key] {
+				t.Fatalf("%s came back twice", key)
+			}
+			seen[key] = true
+		}
+		for _, item := range page.Favorites {
+			key := "favorite:" + item.ProductKey
+			if seen[key] {
+				t.Fatalf("%s came back twice", key)
+			}
+			seen[key] = true
+		}
+		cursor = page.NextCursor
+		if !page.HasMore {
+			break
+		}
+	}
+
+	if len(seen) != 1100 {
+		t.Fatalf("pulled %d distinct records; want 1100", len(seen))
+	}
+	if rest := e.pull(t, ctx, cursor, nil); len(rest.Entries)+len(rest.Favorites) != 0 || rest.HasMore {
+		t.Fatalf("pull after the last cursor = %+v; want nothing", rest)
 	}
 }
