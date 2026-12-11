@@ -46,6 +46,32 @@ class FakeAuthGateway implements AuthGateway {
   Future<String?> accessToken() async => null;
 
   @override
+  ReauthMethod? reauthMethod = ReauthMethod.password;
+
+  final _accountGone = StreamController<void>.broadcast();
+
+  /// Plays the moment the stored session is found deleted.
+  void emitAccountGone() => _accountGone.add(null);
+
+  @override
+  Stream<void> get accountGone => _accountGone.stream;
+
+  /// What re-authentication answers.
+  AuthResult reauthResult = const AuthOk();
+
+  @override
+  Future<AuthResult> reauthenticate(Password password) async {
+    calls.add('reauthenticate');
+    return reauthResult;
+  }
+
+  @override
+  Future<AuthResult> reauthenticateWithProvider(SocialProvider provider) async {
+    calls.add('reauthenticateWithProvider:${provider.name}');
+    return reauthResult;
+  }
+
+  @override
   Future<AuthResult> signUp(Email email, Password password) async {
     calls.add('signUp');
     return result;

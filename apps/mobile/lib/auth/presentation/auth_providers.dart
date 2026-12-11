@@ -34,3 +34,20 @@ final setNewPasswordProvider = Provider(
 final signOutProvider = Provider(
   (ref) => SignOut(ref.watch(authGatewayProvider)),
 );
+
+/// Why the user was signed out and must read it on the sign-in screen (FR-016). Set by `app/`.
+enum SignInNotice { accountDeleted }
+
+class SignInNoticeNotifier extends Notifier<SignInNotice?> {
+  @override
+  SignInNotice? build() => null;
+
+  void show(SignInNotice notice) => state = notice;
+
+  void clear() => state = null;
+}
+
+final signInNoticeProvider =
+    NotifierProvider<SignInNoticeNotifier, SignInNotice?>(
+      SignInNoticeNotifier.new,
+    );

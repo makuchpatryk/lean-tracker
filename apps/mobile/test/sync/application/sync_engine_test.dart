@@ -286,6 +286,23 @@ void main() {
       await env.engine.dispose();
     });
 
+    test(
+      'an account deleted on the server stops retries like a 401 (FR-016)',
+      () async {
+        final env = _Env();
+        env.api.onPush = (_) async => const ApiAccountDeleted();
+        env.source.edit('e1', _at(1));
+
+        await env.engine.syncNow();
+        env.source.edit('e2', _at(2));
+        await settle();
+
+        expect(env.engine.currentStatus.problem, SyncOutcome.accountDeleted);
+        expect(env.scheduler.active, isEmpty);
+        await env.engine.dispose();
+      },
+    );
+
     test('a failing push is retried as a full cycle', () async {
       final env = _Env();
       var calls = 0;

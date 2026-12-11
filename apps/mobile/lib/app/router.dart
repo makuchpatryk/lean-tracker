@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../account/account.dart';
 import '../auth/auth.dart';
 import '../diary/diary.dart';
 import '../kernel/local_date.dart';
 import '../l10n/app_localizations.dart';
 import '../products/products.dart';
+import '../reminders/reminders.dart';
 import '../settings/settings.dart';
 import '../summary/summary.dart';
 import '../sync/sync.dart';
@@ -293,12 +295,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                     prepare: ref.read(prepareSignOutProvider).call,
                     confirm: (unsent) =>
                         showUnsentChangesDialog(context, count: unsent),
-                    wipe: ref.read(wipeUserDataProvider).call,
+                    // Sign-out forgets the reminders too: the next user of the phone starts clean (FR-012).
+                    wipe: () async {
+                      await ref.read(wipeUserDataProvider).call();
+                      await ref.read(clearRemindersProvider)();
+                    },
                     signOut: () async {
                       await ref.read(signOutProvider)();
                     },
                   ),
                   syncSection: const SyncSettingsSection(),
+                  remindersSection: const RemindersSection(),
+                  onDeleteAccount: () {
+                    showDeleteAccountDialog(context);
+                  },
                 ),
                 routes: [
                   GoRoute(

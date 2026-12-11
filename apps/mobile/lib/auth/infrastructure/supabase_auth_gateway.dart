@@ -10,6 +10,9 @@ import '../domain/password.dart';
 import 'auth_error_mapping.dart';
 
 /// [AuthGateway] over Supabase Auth. It never logs emails, passwords or tokens.
+/// How long the app waits for the browser to bring the user back after a Google or Apple re-authentication.
+const reauthTimeout = Duration(minutes: 3);
+
 class SupabaseAuthGateway implements AuthGateway {
   /// [callbackUrl] is the deep link the Auth emails and OAuth redirect to; the composition root passes
   /// it in, because a module never imports `app/`.
@@ -23,6 +26,7 @@ class SupabaseAuthGateway implements AuthGateway {
   final GoTrueClient _auth;
   final String _callbackUrl;
   final _controller = StreamController<AuthStatus>.broadcast();
+  final _accountGone = StreamController<void>.broadcast();
   late final StreamSubscription<AuthState> _subscription;
   late AuthStatus _current;
 
@@ -38,6 +42,7 @@ class SupabaseAuthGateway implements AuthGateway {
   void dispose() {
     unawaited(_subscription.cancel());
     unawaited(_controller.close());
+    unawaited(_accountGone.close());
   }
 
   void _emit(AuthStatus next) {
@@ -72,10 +77,15 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Stream<void> get accountGone => _accountGone.stream;
+
+  @override
   Future<String?> accessToken() async {
     try {
       return (await _auth.getSession())?.accessToken;
-    } on AuthException {
+    } on AuthException catch (e) {
+      // The token refresh says the user is gone: the account was deleted elsewhere (FR-016).
+      if (e.code == 'user_not_found') _accountGone.add(null);
       return null;
     }
   }
@@ -156,7 +166,83 @@ class SupabaseAuthGateway implements AuthGateway {
       _emit(AuthStatus.signedOut);
       return const AuthOk();
     } on Exception catch (e) {
+      // A deleted account cannot sign out on the server; the local session is gone all the same.
+      if (_auth.currentSession == null) {
+        _emit(AuthStatus.signedOut);
+      }
       return AuthError(mapAuthException(e));
     }
+  }
+
+  @override
+  ReauthMethod? get reauthMethod {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    final providers = {for (final i in user.identities ?? const []) i.provider};
+    if (providers.contains('email')) return ReauthMethod.password;
+    if (providers.contains('google')) return ReauthMethod.google;
+    if (providers.contains('apple')) return ReauthMethod.apple;
+    return ReauthMethod.password;
+  }
+
+  @override
+  Future<AuthResult> reauthenticate(Password password) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      return const AuthError(UnknownAuthFailure());
+    }
+    try {
+      final response = await _auth.signInWithPassword(
+        email: email,
+        password: password.value,
+      );
+      if (response.user?.id != user.id) {
+        await _signOutOfOtherAccount();
+        return const AuthError(NotYourAccount());
+      }
+      return const AuthOk();
+    } on Exception catch (e) {
+      return AuthError(mapAuthException(e));
+    }
+  }
+
+  @override
+  Future<AuthResult> reauthenticateWithProvider(SocialProvider provider) async {
+    final user = _auth.currentUser;
+    if (user == null) return const AuthError(UnknownAuthFailure());
+    try {
+      final launched = await _auth.signInWithOAuth(switch (provider) {
+        SocialProvider.google => OAuthProvider.google,
+        SocialProvider.apple => OAuthProvider.apple,
+      }, redirectTo: _callbackUrl);
+      if (!launched) return const AuthError(SocialSignInFailed());
+      // OAuth replaces the session when the browser returns through the deep link (PRD D-72).
+      final state = await _auth.onAuthStateChange
+          .firstWhere((s) => s.event == AuthChangeEvent.signedIn)
+          .timeout(reauthTimeout);
+      if (state.session?.user.id != user.id) {
+        await _signOutOfOtherAccount();
+        return const AuthError(NotYourAccount());
+      }
+      return const AuthOk();
+    } on TimeoutException {
+      return const AuthError(ReauthTimedOut());
+    } on Exception catch (e) {
+      final failure = mapAuthException(e);
+      return AuthError(
+        failure is NoConnection ? failure : const SocialSignInFailed(),
+      );
+    }
+  }
+
+  /// The session now belongs to another account: it is not kept, the user signs in again.
+  Future<void> _signOutOfOtherAccount() async {
+    try {
+      await _auth.signOut();
+    } on Exception {
+      // Local sign-out still happens below.
+    }
+    _emit(AuthStatus.signedOut);
   }
 }

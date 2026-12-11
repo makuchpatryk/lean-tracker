@@ -249,6 +249,40 @@ void main() {
       expect(await api.push({}), isA<ApiUnauthorized<PushResponse>>());
     });
 
+    test(
+      '401 with the ACCOUNT_DELETED code is account deleted, not unauthorized',
+      () async {
+        client.error = DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: '/x'),
+            statusCode: 401,
+            data: {
+              'code': 'ACCOUNT_DELETED',
+              'message': 'The account was deleted.',
+            },
+          ),
+        );
+
+        expect(await api.pull(cursor: 0), isA<ApiAccountDeleted<PullPage>>());
+      },
+    );
+
+    test('401 with another code stays unauthorized', () async {
+      client.error = DioException(
+        requestOptions: RequestOptions(path: '/x'),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(path: '/x'),
+          statusCode: 401,
+          data: {'code': 'UNAUTHORIZED', 'message': 'Sign in required.'},
+        ),
+      );
+
+      expect(await api.pull(cursor: 0), isA<ApiUnauthorized<PullPage>>());
+    });
+
     test('400, 500 and cancellations are failed', () async {
       for (final error in [
         _dioError(DioExceptionType.badResponse, status: 400),

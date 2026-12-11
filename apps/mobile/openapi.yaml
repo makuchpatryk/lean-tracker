@@ -1,5 +1,5 @@
 openapi: 3.0.3
-info: { title: Lean Tracker API, version: 0.4.0 }
+info: { title: Lean Tracker API, version: 0.5.0 }
 servers: [{ url: http://localhost:8080 }]
 security: [{ bearerAuth: [] }]
 paths:
@@ -84,12 +84,28 @@ paths:
         '400': { description: Invalid dates, range or keyset (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /v1/account:
+    delete:
+      operationId: deleteAccount
+      summary: Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
+      description: >
+        Deletes the user's rows (own products, diary entries, favorites, recents, settings) in one transaction,
+        then the user in Supabase Auth. Repeating the call finishes a deletion that stopped half way: no rows
+        left and an Auth user already gone both count as success. The caller is the user in the token.
+      tags: [account]
+      responses:
+        '204': { description: Account and data deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { description: Rows deleted but the Auth user could not be (ACCOUNT_DELETE_FAILED); repeat the call, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
     Unauthorized:
-      description: Missing or invalid access token
+      description: >
+        Missing or invalid access token (UNAUTHORIZED). On /v1/sync/* also a valid token of a user that no longer
+        exists (ACCOUNT_DELETED): the account was deleted on another device and the client must wipe its local data (FR-016).
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     InternalError:
       description: Unexpected server error (INTERNAL_ERROR)
@@ -102,7 +118,7 @@ components:
         status: { type: string, enum: [ok, unavailable] }
     ErrorCode:
       type: string
-      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR] # closed list; later milestones append codes
+      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR, ACCOUNT_DELETED, ACCOUNT_DELETE_FAILED] # closed list; later milestones append codes
     BaseUnit:
       type: string
       enum: [g, ml]

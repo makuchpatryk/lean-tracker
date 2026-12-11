@@ -21,6 +21,10 @@ final class AuthError extends AuthResult {
   final AuthFailure failure;
 }
 
+/// How the signed-in user proves who they are again before a sensitive action (FR-016): the password when
+/// the account has one, otherwise the provider it was created with.
+enum ReauthMethod { password, google, apple }
+
 /// What the app needs from the identity service. Declared here, implemented in `infrastructure`
 /// (Supabase Auth), so use cases and screens never see the SDK.
 abstract interface class AuthGateway {
@@ -41,4 +45,19 @@ abstract interface class AuthGateway {
   Future<AuthResult> requestPasswordReset(Email email);
   Future<AuthResult> setNewPassword(Password password);
   Future<AuthResult> signOut();
+
+  /// How the signed-in user re-authenticates, or null when signed out.
+  ReauthMethod? get reauthMethod;
+
+  /// Re-authenticates the signed-in user with the password. [AuthError] of [NotYourAccount] when the
+  /// account is not the signed-in one (then the user is signed out).
+  Future<AuthResult> reauthenticate(Password password);
+
+  /// Re-authenticates with the provider in the browser. Completes when the app is back from the browser
+  /// with the session; [ReauthTimedOut] when that does not happen in time.
+  Future<AuthResult> reauthenticateWithProvider(SocialProvider provider);
+
+  /// Fires once when the stored session belongs to a user that no longer exists (deleted on another
+  /// phone, FR-016). The session is already gone when it fires.
+  Stream<void> get accountGone;
 }

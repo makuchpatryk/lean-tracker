@@ -84,7 +84,8 @@ final syncIndicatorProvider = Provider.autoDispose<SyncIndicator>((ref) {
   final isError =
       failed > 0 ||
       problem == SyncOutcome.failed ||
-      problem == SyncOutcome.unauthorized;
+      problem == SyncOutcome.unauthorized ||
+      problem == SyncOutcome.accountDeleted;
   if (isError) return SyncIndicator.error;
   return pending > 0 ? SyncIndicator.pending : SyncIndicator.none;
 });

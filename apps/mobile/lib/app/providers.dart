@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../account/account.dart';
 import '../auth/auth.dart';
 import '../diary/diary.dart';
 import '../gen/rest_client.dart';
@@ -10,13 +11,16 @@ import '../kernel/clock.dart';
 import '../kernel/local_date.dart';
 import '../kernel/uuid.dart';
 import '../products/products.dart';
+import '../reminders/reminders.dart';
 import '../settings/settings.dart';
 import '../summary/summary.dart';
 import '../sync/sync.dart';
+import 'account_adapters.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
 import 'product_adapters.dart';
+import 'reminder_adapters.dart';
 import 'route_guard.dart';
 import 'summary_adapters.dart';
 import 'sync_adapters.dart';
@@ -91,6 +95,27 @@ List<Override> appOverrides() => [
       GoalsMissing() || null => null,
     };
   }),
+  // Reminders (FR-012): the times live on this phone per user; the notifications are the system's.
+  reminderStoreProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutReminders();
+    return DriftReminderStore(ref.watch(appDatabaseProvider), userId);
+  }),
+  reminderSchedulerProvider.overrideWithValue(LocalNotificationsScheduler()),
+  reminderTextsProvider.overrideWithValue(const DeviceReminderTexts()),
+  openNotificationSettingsProvider.overrideWithValue(openNotificationSettings),
+  // Account deletion (FR-016): the server, the identity service and the local wipe, plugged in here.
+  deleteAccountProvider.overrideWith(
+    (ref) => DeleteAccount(
+      reauth: AuthReauthenticator(ref.watch(authGatewayProvider)),
+      api: ApiAccount(ref.watch(restClientProvider).account),
+      cleaner: LocalUserWipe(
+        ref.watch(wipeUserDataProvider),
+        ref.watch(clearRemindersProvider),
+      ),
+      session: GatewaySession(ref.watch(authGatewayProvider)),
+    ),
+  ),
   clockProvider.overrideWithValue(const SystemClock()),
   uuidProvider.overrideWithValue(RandomUuid()),
   // The summary reads the diary's entries and goals through adapters; it imports neither (AD3).
@@ -226,6 +251,26 @@ final currentUserIdProvider = Provider<String?>((ref) {
   ref.watch(authStatusProvider);
   return ref.watch(authGatewayProvider).currentUserId;
 });
+
+/// Stands in for the reminders while nobody is signed in: none, and no write is kept (BR-001).
+class _SignedOutReminders implements ReminderStore {
+  const _SignedOutReminders();
+
+  @override
+  Stream<List<Reminder>> watch() => Stream.value(const []);
+
+  @override
+  Future<List<Reminder>> all() async => const [];
+
+  @override
+  Future<bool> add(Reminder reminder) async => false;
+
+  @override
+  Future<bool> remove(Reminder reminder) async => false;
+
+  @override
+  Future<bool> clear() async => false;
+}
 
 /// Stands in for the goals while nobody is signed in: none saved, every save refused (BR-001).
 class _SignedOutGoals implements GoalsRepository {

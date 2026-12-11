@@ -664,4 +664,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutAnyway => 'Sign out anyway';
+
+  @override
+  String get settingsReminders => 'Reminders';
+
+  @override
+  String get remindersHint => 'Up to 3 daily reminders on this phone.';
+
+  @override
+  String get remindersEmpty => 'No reminders set.';
+
+  @override
+  String get remindersAdd => 'Add reminder';
+
+  @override
+  String get remindersRemove => 'Remove reminder';
+
+  @override
+  String get remindersLimit => 'Maximum 3 reminders.';
+
+  @override
+  String get remindersDuplicate => 'A reminder already exists at this time.';
+
+  @override
+  String get remindersNotSaved => 'The reminder could not be saved.';
+
+  @override
+  String get remindersPermissionMissing =>
+      'Notifications are off. Reminders will not show until you allow them.';
+
+  @override
+  String get remindersOpenSettings => 'Open notification settings';
+
+  @override
+  String get remindersNotificationTitle => 'Lean Tracker';
+
+  @override
+  String get remindersNotificationBody => 'Log your meals';
+
+  @override
+  String get errorNotYourAccount => 'This is not your account.';
+
+  @override
+  String get errorReauthTimedOut => 'Sign-in did not finish. Try again.';
+
+  @override
+  String get signInNoticeAccountDeleted =>
+      'This account was deleted. Sign in with another account or create a new one.';
+
+  @override
+  String get settingsDeleteAccount => 'Delete account';
+
+  @override
+  String get accountDeleteTitle => 'Delete account?';
+
+  @override
+  String get accountDeleteWarning =>
+      'This permanently deletes your account and all your data, including the products you added. It cannot be undone.';
+
+  @override
+  String get accountDeleteReauthHint => 'To confirm, prove it is you.';
+
+  @override
+  String get accountDeleteConfirm => 'Delete account';
+
+  @override
+  String get accountPasswordLabel => 'Password';
+
+  @override
+  String get accountContinueGoogle => 'Continue with Google';
+
+  @override
+  String get accountContinueApple => 'Continue with Apple';
+
+  @override
+  String get accountDeleteWrongPassword => 'Wrong password.';
+
+  @override
+  String get accountDeleteCancelled =>
+      'Confirmation was cancelled. Nothing was deleted.';
+
+  @override
+  String get accountDeleteOffline =>
+      'No connection. Your account was not deleted.';
+
+  @override
+  String get accountDeleteFailed =>
+      'The account could not be deleted. Try again.';
 }

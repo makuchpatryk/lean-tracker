@@ -18,6 +18,10 @@ enum ErrorCode {
   forbidden('FORBIDDEN'),
   @JsonValue('INTERNAL_ERROR')
   internalError('INTERNAL_ERROR'),
+  @JsonValue('ACCOUNT_DELETED')
+  accountDeleted('ACCOUNT_DELETED'),
+  @JsonValue('ACCOUNT_DELETE_FAILED')
+  accountDeleteFailed('ACCOUNT_DELETE_FAILED'),
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);
 

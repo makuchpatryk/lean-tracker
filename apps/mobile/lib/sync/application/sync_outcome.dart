@@ -11,7 +11,10 @@ enum SyncOutcome {
   unauthorized,
 
   /// The server failed or answered something unexpected.
-  failed;
+  failed,
+
+  /// The account was deleted (FR-016): the local data goes, nothing is retried.
+  accountDeleted;
 
   bool get isOk => this == ok;
 }
@@ -21,5 +24,6 @@ SyncOutcome outcomeOfFailure<T>(ApiResult<T> result) => switch (result) {
   ApiOk() => SyncOutcome.ok,
   ApiOffline() => SyncOutcome.offline,
   ApiUnauthorized() => SyncOutcome.unauthorized,
+  ApiAccountDeleted() => SyncOutcome.accountDeleted,
   ApiFailed() => SyncOutcome.failed,
 };
