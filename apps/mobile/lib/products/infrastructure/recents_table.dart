@@ -14,6 +14,9 @@ class RecentProducts extends Table {
   TextColumn get lastUnit => text()();
   DateTimeColumn get lastUsedAt => dateTime()();
 
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  BoolColumn get pending => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {userId, productKey};
 }

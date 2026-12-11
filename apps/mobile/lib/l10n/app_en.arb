@@ -814,5 +814,89 @@
         "type": "String"
       }
     }
+  },
+  "diaryDayOffline": "No connection — this day is not on the device yet",
+  "@diaryDayOffline": {
+    "description": "Shown instead of the entries and totals of a day that is not on the device and cannot be fetched (sync)."
+  },
+  "summaryWeekOffline": "No connection — this week is not on the device yet",
+  "@summaryWeekOffline": {
+    "description": "Shown instead of the weekly chart when some of the 7 days are not on the device and cannot be fetched (sync)."
+  },
+  "syncTitle": "Synchronization",
+  "@syncTitle": {
+    "description": "Title of the sync section in Settings."
+  },
+  "syncLastSync": "Last sync: {time}",
+  "@syncLastSync": {
+    "description": "When the last sync finished; {time} is a date and time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNeverSynced": "Last sync: not yet",
+  "@syncNeverSynced": {
+    "description": "Shown in Settings before the first sync has finished."
+  },
+  "syncFailedChanges": "{count, plural, one{Could not sync {count} change} other{Could not sync {count} changes}}",
+  "@syncFailedChanges": {
+    "description": "Changes the server refused and the app dropped.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncProblemOffline": "No connection. Changes are sent when it is back.",
+  "@syncProblemOffline": {
+    "description": "Sync could not reach the server."
+  },
+  "syncProblemFailed": "Sync failed. The app will try again.",
+  "@syncProblemFailed": {
+    "description": "The server failed or answered something unexpected."
+  },
+  "syncProblemUnauthorized": "Your session has expired. Sign in again to sync.",
+  "@syncProblemUnauthorized": {
+    "description": "The access token was refused."
+  },
+  "syncNow": "Sync now",
+  "@syncNow": {
+    "description": "Button that runs a sync now."
+  },
+  "syncInProgress": "Syncing…",
+  "@syncInProgress": {
+    "description": "The label of the sync button while a sync runs."
+  },
+  "syncBadgePending": "{count, plural, one{{count} change not sent yet} other{{count} changes not sent yet}}",
+  "@syncBadgePending": {
+    "description": "Screen reader text of the dot on the Settings tab.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncBadgeError": "Sync problem",
+  "@syncBadgeError": {
+    "description": "Screen reader text of the exclamation mark on the Settings tab."
+  },
+  "signOutUnsentTitle": "Unsent changes",
+  "@signOutUnsentTitle": {
+    "description": "Title of the dialog shown when signing out with changes that were not synced."
+  },
+  "signOutUnsentMessage": "{count, plural, one{You have {count} unsent change. Signing out without sync will delete it.} other{You have {count} unsent changes. Signing out without sync will delete them.}}",
+  "@signOutUnsentMessage": {
+    "description": "Body of the sign-out warning.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutAnyway": "Sign out anyway",
+  "@signOutAnyway": {
+    "description": "Button of the sign-out warning that signs out and deletes the unsent changes."
   }
 }

@@ -5,10 +5,11 @@ import 'package:lean_tracker/kernel/limits/limits.dart';
 import 'package:yaml/yaml.dart';
 
 void main() {
-  // AD6, BR-003: the Dart limits equal the Settings schema of the committed contract copy.
+  // AD6, BR-003: the Dart limits equal the SyncSettings schema of the committed contract copy.
   final contract = loadYaml(File('openapi.yaml').readAsStringSync()) as YamlMap;
   final properties =
-      ((contract['components'] as YamlMap)['schemas'] as YamlMap)['Settings']
+      ((contract['components'] as YamlMap)['schemas']
+              as YamlMap)['SyncSettings']
           as YamlMap;
   final goals = properties['properties'] as YamlMap;
 
@@ -28,9 +29,10 @@ void main() {
     }
   });
 
-  // AD6, FR-008, FR-006: the product limits equal the ProductInput schema and the search query.
+  // AD6, FR-008, FR-006: the product limits equal the SyncOwnProduct schema and the search query.
   final schemas = (contract['components'] as YamlMap)['schemas'] as YamlMap;
-  final product = (schemas['ProductInput'] as YamlMap)['properties'] as YamlMap;
+  final product =
+      (schemas['SyncOwnProduct'] as YamlMap)['properties'] as YamlMap;
 
   test('product text lengths equal Limits (FR-008)', () {
     final name = product['name'] as YamlMap;
@@ -81,6 +83,50 @@ void main() {
         ((get['parameters'] as YamlList).first as YamlMap)['schema'] as YamlMap;
     expect(q['minLength'], Limits.searchQueryMin);
     expect(q['maxLength'], Limits.searchQueryMax);
+  });
+
+  YamlMap schema(String name) => schemas[name] as YamlMap;
+  YamlMap property(String schemaName, String name) =>
+      (schema(schemaName)['properties'] as YamlMap)[name] as YamlMap;
+
+  test('sync record caps equal Limits (FR-013)', () {
+    for (final name in ['entries', 'products', 'favorites', 'recents']) {
+      expect(
+        property('SyncPush', name)['maxItems'],
+        Limits.syncPushMax,
+        reason: 'SyncPush.$name',
+      );
+      expect(
+        property('SyncChanges', name)['maxItems'],
+        Limits.syncPageMax,
+        reason: 'SyncChanges.$name',
+      );
+    }
+    expect(
+      property('SyncPushResult', 'rejected')['maxItems'],
+      Limits.syncPushMax,
+    );
+    expect(property('SyncEntryPage', 'items')['maxItems'], Limits.syncPageMax);
+  });
+
+  test('product key length equals Limits (FR-009, FR-010)', () {
+    for (final name in ['SyncFavorite', 'SyncRecent']) {
+      final key = property(name, 'product_key');
+      expect(key['minLength'], Limits.productKeyMin, reason: name);
+      expect(key['maxLength'], Limits.productKeyMax, reason: name);
+    }
+  });
+
+  test('entry quantity and snapshot ranges equal Limits (BR-003)', () {
+    final quantity = property('SyncEntry', 'quantity');
+    expect(quantity['minimum'], Limits.quantityMin);
+    expect(quantity['maximum'], Limits.quantityMax);
+    final recent = property('SyncRecent', 'last_quantity');
+    expect(recent['minimum'], Limits.quantityMin);
+    expect(recent['maximum'], Limits.quantityMax);
+    final name = property('SyncEntry', 'product_name');
+    expect(name['minLength'], Limits.productNameMin);
+    expect(name['maxLength'], Limits.productNameMax);
   });
 
   test('password minimum is 8 characters (FR-001)', () {

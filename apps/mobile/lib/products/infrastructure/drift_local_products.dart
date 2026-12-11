@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../application/product_ports.dart';
 import '../domain/product.dart';
 import 'favorites_table.drift.dart';
+import 'own_product_filter.dart';
 import 'own_products_table.drift.dart';
 import 'product_snapshot_codec.dart';
 import 'recents_table.drift.dart';
@@ -82,6 +83,8 @@ class DriftLocalProducts implements LocalProducts {
       isShared: Value(product.isShared),
       updatedAt: product.updatedAt,
       deletedAt: Value(product.deletedAt),
+      // Every local write is a change the server has not seen (FR-013); sync clears it.
+      pending: const Value(true),
     );
     try {
       // A row with this id that belongs to another user matches the conflict but not the `where`, so
@@ -114,7 +117,12 @@ class DriftLocalProducts implements LocalProducts {
   Future<List<Product>> _favoriteProducts() async {
     final rows =
         await (_db.select(_favorites)
-              ..where((t) => t.userId.equals(_userId) & t.deletedAt.isNull())
+              ..where(
+                (t) =>
+                    t.userId.equals(_userId) &
+                    t.deletedAt.isNull() &
+                    notOfDeletedOwnProduct(_db, _userId, t.productKey),
+              )
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
             .get();
     return [
@@ -130,7 +138,11 @@ class DriftLocalProducts implements LocalProducts {
   Future<List<Product>> _recentProducts() async {
     final rows =
         await (_db.select(_recents)
-              ..where((t) => t.userId.equals(_userId))
+              ..where(
+                (t) =>
+                    t.userId.equals(_userId) &
+                    notOfDeletedOwnProduct(_db, _userId, t.productKey),
+              )
               ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)]))
             .get();
     return [

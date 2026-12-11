@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
+import '../sync/sync.dart';
 
 /// The bottom bar of the signed-in app: Diary, Summary and Settings.
 class ShellScaffold extends StatelessWidget {
@@ -30,8 +31,8 @@ class ShellScaffold extends StatelessWidget {
             label: l10n.navSummary,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
+            icon: const SyncBadge(child: Icon(Icons.settings_outlined)),
+            selectedIcon: const SyncBadge(child: Icon(Icons.settings)),
             label: l10n.navSettings,
           ),
         ],

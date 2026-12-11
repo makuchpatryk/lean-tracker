@@ -93,17 +93,8 @@ type Product struct {
 	DeletedAt *time.Time
 }
 
-// Domain errors, mapped to contract codes only in transport (AD5).
-var (
-	// ErrNotFound means no product visible to the caller has that id.
-	ErrNotFound = errors.New("products: not found")
-	// ErrForbidden means the product is visible to the caller but is not theirs to change (BR-009).
-	ErrForbidden = errors.New("products: not the author")
-	// ErrDuplicateBarcode means the owner already has a live product with that barcode.
-	ErrDuplicateBarcode = errors.New("products: duplicate barcode")
-	// ErrIDTaken means a product with the client-chosen id exists already.
-	ErrIDTaken = errors.New("products: id already used")
-)
+// ErrNotFound means the product asked for does not exist.
+var ErrNotFound = errors.New("products: not found")
 
 // ValidationError reports the first field of an own product that breaks its limit (FR-008).
 type ValidationError struct {
@@ -189,9 +180,4 @@ func inRange(v, lo, hi float64) bool { return v >= lo && v <= hi }
 // users' shared products (BR-001, BR-009). Deleted products are filtered by the repository.
 func Visible(p Product, userID string) bool {
 	return p.Source == SourceOff || p.OwnerID == userID || p.IsShared
-}
-
-// CanEdit reports whether userID may change or delete p: only the author of an own product (BR-009).
-func CanEdit(p Product, userID string) bool {
-	return p.Source == SourceOwn && p.OwnerID == userID
 }

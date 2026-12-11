@@ -22,6 +22,9 @@ class OwnProducts extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  BoolColumn get pending => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

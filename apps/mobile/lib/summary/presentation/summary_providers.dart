@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../kernel/clock.dart';
+import '../../kernel/local_date.dart';
 import '../application/week_summary.dart';
 import '../domain/week_summary.dart';
 
@@ -9,6 +10,13 @@ import '../domain/week_summary.dart';
 final weekEntriesProvider = Provider<WeekEntries>(
   (ref) => throw UnimplementedError(
     'Override weekEntriesProvider in the ProviderScope.',
+  ),
+);
+
+/// Makes sure the 7 days are on the device (FR-013).
+final weekHistoryProvider = Provider<WeekHistory>(
+  (ref) => throw UnimplementedError(
+    'Override weekHistoryProvider in the ProviderScope.',
   ),
 );
 
@@ -38,4 +46,16 @@ final weekSummaryProvider = StreamProvider.autoDispose<WeekSummary>((ref) {
   final goals = ref.watch(weekGoalsProvider);
   if (goals == null) return const Stream.empty();
   return ref.watch(watchWeekSummaryProvider)(goals);
+});
+
+/// Whether the last 7 days are on the device. When they are not and cannot be fetched, the summary shows
+/// a message instead of the chart (FR-013). Rebuilt when [weekHistoryProvider] changes, which `app/` ties
+/// to finished syncs.
+final weekAvailabilityProvider = FutureProvider.autoDispose<WeekHistoryStatus>((
+  ref,
+) {
+  final today = LocalDate.of(ref.watch(summaryClockProvider).now());
+  return ref
+      .watch(weekHistoryProvider)
+      .ensureRange(today.addDays(1 - summaryDays), today);
 });

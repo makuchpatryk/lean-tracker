@@ -42,6 +42,7 @@ Future<void> _pump(
   List<EntryIntake> entries, {
   Locale locale = const Locale('en'),
   double textScale = 1,
+  FakeWeekHistory? history,
 }) async {
   tester.view
     ..physicalSize = const Size(1080, 3000)
@@ -55,6 +56,7 @@ Future<void> _pump(
           FakeClock(DateTime(2026, 12, 9, 12)),
         ),
         weekGoalsProvider.overrideWithValue(_goals),
+        weekHistoryProvider.overrideWithValue(history ?? FakeWeekHistory()),
       ],
       child: MaterialApp(
         locale: locale,
@@ -190,5 +192,67 @@ void main() {
     test('is the tallest bar when it passes the goal', () {
       expect(WeekChartPainter.scaleMax([day(500), day(2600)], 2000), 2600);
     });
+  });
+
+  _offlineTests();
+}
+
+void _offlineTests() {
+  testWidgets(
+    'a week that is not on the device shows a message and no chart (FR-013)',
+    (tester) async {
+      await _pump(tester, [
+        _intake(0, 500),
+      ], history: FakeWeekHistory(WeekHistoryStatus.offlineMissing));
+
+      expect(
+        find.text('No connection — this week is not on the device yet'),
+        findsOneWidget,
+      );
+      expect(find.byType(WeekChart), findsNothing);
+      expect(find.text('Average (days with entries)'), findsNothing);
+    },
+  );
+
+  testWidgets('the offline message is in Polish for a Polish phone', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const [],
+      locale: const Locale('pl'),
+      history: FakeWeekHistory(WeekHistoryStatus.offlineMissing),
+    );
+
+    expect(
+      find.text('Brak połączenia — ten tydzień nie jest jeszcze na urządzeniu'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'asks for the last 7 days and shows the chart when they are there',
+    (tester) async {
+      final history = FakeWeekHistory();
+
+      await _pump(tester, [_intake(0, 500)], history: history);
+
+      expect(history.asked.single.from, const LocalDate(2026, 12, 3));
+      expect(history.asked.single.to, const LocalDate(2026, 12, 9));
+      expect(find.byType(WeekChart), findsOneWidget);
+    },
+  );
+
+  testWidgets('retry asks again and shows the chart once the week is there', (
+    tester,
+  ) async {
+    final history = FakeWeekHistory(WeekHistoryStatus.offlineMissing);
+    await _pump(tester, [_intake(0, 500)], history: history);
+
+    history.status = WeekHistoryStatus.available;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WeekChart), findsOneWidget);
   });
 }

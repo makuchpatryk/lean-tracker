@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
+	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
 )
 
@@ -21,7 +22,18 @@ func NewHandler(v jwtauth.TokenVerifier, api openapi.StrictServerInterface) http
 	})
 	openapi.HandlerWithOptions(strict, openapi.StdHTTPServerOptions{BaseRouter: mux})
 	isPublic := func(r *http.Request) bool { return r.Method == http.MethodGet && r.URL.Path == "/v1/health" }
-	return jwtauth.Middleware(v, isPublic, mux)
+	return jwtauth.Middleware(v, isPublic, limitPushBody(mux))
+}
+
+// limitPushBody caps the body of POST /v1/sync/push at 1 MB. A body over the cap fails the generated
+// decoder like malformed JSON, so it answers 400 VALIDATION_ERROR without being read to the end.
+func limitPushBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/sync/push" {
+			r.Body = http.MaxBytesReader(w, r.Body, limits.SyncPushBodyMaxBytes)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // badRequest answers 400 VALIDATION_ERROR. It never echoes the input or the decoder error.

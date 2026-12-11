@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/app/app.dart';
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/settings/settings.dart';
+import 'package:lean_tracker/sync/sync.dart';
 
 import '../../support/fakes.dart';
+import '../../sync/application/fakes.dart';
 
 Future<FakeAuthGateway> pumpLogin(
   WidgetTester tester, {
@@ -24,6 +26,8 @@ Future<FakeAuthGateway> pumpLogin(
       overrides: [
         authGatewayProvider.overrideWithValue(gateway),
         goalsRepositoryProvider.overrideWithValue(FakeGoalsRepository()),
+        syncEngineProvider.overrideWithValue(null),
+        syncStateStoreProvider.overrideWithValue(FakeStateStore()),
       ],
       child: const LeanTrackerApp(),
     ),

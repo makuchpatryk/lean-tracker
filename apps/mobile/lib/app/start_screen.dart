@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
-import '../settings/settings.dart';
+import '../sync/sync.dart';
 import '../ui/app_buttons.dart';
 import '../ui/theme.dart';
 import '../ui/tokens.dart';
@@ -44,8 +44,9 @@ class StartScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.gap),
                       PrimaryButton(
                         label: l10n.retry,
+                        // The first pull may bring the goals; trying again repeats it.
                         onPressed: () =>
-                            ref.read(goalsProvider.notifier).retry(),
+                            ref.read(syncEngineProvider)?.syncNow(),
                       ),
                     ],
                   )

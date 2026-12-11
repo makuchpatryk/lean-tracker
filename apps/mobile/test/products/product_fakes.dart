@@ -92,7 +92,7 @@ class FakeLocalProducts implements LocalProducts {
   }
 }
 
-/// A [ProductsApi] that answers with the configured results and records writes.
+/// A [ProductsApi] that answers with the configured results.
 class FakeProductsApi implements ProductsApi {
   FakeProductsApi({
     this.searchResult = const RemoteOk([]),
@@ -101,12 +101,7 @@ class FakeProductsApi implements ProductsApi {
 
   RemoteResult<List<Product>> searchResult;
   RemoteResult<List<Product>> barcodeResult;
-  final pushed = <Product>[];
-  final deleted = <String>[];
   final queries = <String>[];
-
-  /// When set, [push] and [delete] record the call and then wait for it: a slow network.
-  Completer<void>? hold;
 
   @override
   Future<RemoteResult<List<Product>>> search(String query) async {
@@ -117,20 +112,6 @@ class FakeProductsApi implements ProductsApi {
   @override
   Future<RemoteResult<List<Product>>> byBarcode(String code) async =>
       barcodeResult;
-
-  @override
-  Future<RemoteResult<void>> push(Product product) async {
-    pushed.add(product);
-    await hold?.future;
-    return const RemoteOk(null);
-  }
-
-  @override
-  Future<RemoteResult<void>> delete(String id) async {
-    deleted.add(id);
-    await hold?.future;
-    return const RemoteOk(null);
-  }
 }
 
 /// In-memory [FavoritesStore] with the semantics of the real one: toggling a live favorite removes it,

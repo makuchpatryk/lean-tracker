@@ -78,21 +78,12 @@ Future<bool> _barcodeTaken(
   return same.any((p) => p.id != exceptId);
 }
 
-/// Tells the API about a stored own product in the background and returns at once, so a slow or absent
-/// network never delays the save (AD4, BR-014). A failure is not a user error, even an unexpected one
-/// (`ignore` swallows it): the device holds the truth and M6's sync reconciles the server copy.
-OwnProductResult _stored(ProductsApi api, Product product) {
-  api.push(product).ignore();
-  return OwnProductSaved(product);
-}
-
-/// Creates an own product: private unless the user shares it (FR-008, BR-009). The device is written
-/// first so it works offline (BR-014); the API is told afterwards, in the background.
+/// Creates an own product: private unless the user shares it (FR-008, BR-009). It is saved on the device
+/// only, so it works offline (BR-014); sync sends it to the server (FR-013).
 class CreateOwn {
-  const CreateOwn(this._local, this._api, this._clock, this._uuid);
+  const CreateOwn(this._local, this._clock, this._uuid);
 
   final LocalProducts _local;
-  final ProductsApi _api;
   final Clock _clock;
   final Uuid _uuid;
 
@@ -113,7 +104,7 @@ class CreateOwn {
           _clock.now().toUtc(),
         );
         return switch (await _local.saveOwn(product)) {
-          LocalSaved() => _stored(_api, product),
+          LocalSaved() => OwnProductSaved(product),
           LocalSaveFailed() => const OwnProductNotSaved(),
         };
     }
@@ -144,10 +135,9 @@ Product _ownProduct(
 
 /// Edits an own product of the user; the id and the author stay (BR-009).
 class EditOwn {
-  const EditOwn(this._local, this._api, this._clock);
+  const EditOwn(this._local, this._clock);
 
   final LocalProducts _local;
-  final ProductsApi _api;
   final Clock _clock;
 
   /// Null when the product is not one of the user's live own products.
@@ -170,7 +160,7 @@ class EditOwn {
           _clock.now().toUtc(),
         );
         return switch (await _local.saveOwn(updated)) {
-          LocalSaved() => _stored(_api, updated),
+          LocalSaved() => OwnProductSaved(updated),
           LocalSaveFailed() => const OwnProductNotSaved(),
         };
     }
@@ -180,13 +170,12 @@ class EditOwn {
 /// Result of [DeleteOwn].
 enum DeleteOwnResult { deleted, notFound, notSaved }
 
-/// Soft-deletes an own product; the API is told in the background. Diary entries keep their snapshot
-/// (BR-007, FR-008).
+/// Soft-deletes an own product; sync sends the tombstone. Diary entries keep their snapshot (BR-007,
+/// FR-008).
 class DeleteOwn {
-  const DeleteOwn(this._local, this._api, this._clock);
+  const DeleteOwn(this._local, this._clock);
 
   final LocalProducts _local;
-  final ProductsApi _api;
   final Clock _clock;
 
   Future<DeleteOwnResult> call(String id) async {
@@ -197,8 +186,6 @@ class DeleteOwn {
       existing.copyWith(deletedAt: now, updatedAt: now),
     );
     if (saved is LocalSaveFailed) return DeleteOwnResult.notSaved;
-    // Not awaited, like the push in `_stored`: the device is already right.
-    _api.delete(id).ignore();
     return DeleteOwnResult.deleted;
   }
 }

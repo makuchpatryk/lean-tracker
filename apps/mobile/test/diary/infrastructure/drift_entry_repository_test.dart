@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/app/database.dart';
+import 'package:lean_tracker/diary/infrastructure/diary_entries_table.drift.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
@@ -61,6 +63,48 @@ void main() {
     await repository.save(entryOf(quantity: 250));
 
     expect((await repository.findById('e1'))?.quantity, 250);
+  });
+
+  group('pending (FR-013)', () {
+    Future<bool> pendingOf(String id) async => (await (db.select(
+      db.diaryEntries,
+    )..where((t) => t.id.equals(id))).getSingle()).pending;
+
+    test('a saved entry is pending', () async {
+      await repository.save(entryOf());
+
+      expect(await pendingOf('e1'), isTrue);
+    });
+
+    test('every entry of saveAll is pending', () async {
+      await repository.saveAll([entryOf(id: 'a'), entryOf(id: 'b')]);
+
+      expect(await pendingOf('a'), isTrue);
+      expect(await pendingOf('b'), isTrue);
+    });
+
+    test('an edit of a synced entry makes it pending again', () async {
+      await repository.save(entryOf());
+      await (db.update(
+        db.diaryEntries,
+      )).write(const DiaryEntriesCompanion(pending: Value(false)));
+
+      await repository.save(entryOf(quantity: 250));
+
+      expect(await pendingOf('e1'), isTrue);
+    });
+
+    test('a soft delete is pending too', () async {
+      final entry = entryOf();
+      await repository.save(entry);
+      await (db.update(
+        db.diaryEntries,
+      )).write(const DiaryEntriesCompanion(pending: Value(false)));
+
+      await repository.save(entry.delete(DateTime.utc(2026, 11, 25, 12)));
+
+      expect(await pendingOf('e1'), isTrue);
+    });
   });
 
   group('watchDay', () {

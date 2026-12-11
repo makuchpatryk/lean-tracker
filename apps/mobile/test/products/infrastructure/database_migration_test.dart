@@ -31,70 +31,67 @@ QueryExecutor _v1Database() => NativeDatabase.memory(
 );
 
 void main() {
-  test('schema is version 2', () async {
+  test('schema is version 3', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 2);
+    expect(db.schemaVersion, 3);
   });
 
-  test(
-    'upgrading v1 to v2 adds the product tables and keeps the old rows',
-    () async {
-      final db = AppDatabase(_v1Database());
-      addTearDown(db.close);
+  test('upgrading v1 adds the product tables and keeps the old rows', () async {
+    final db = AppDatabase(_v1Database());
+    addTearDown(db.close);
 
-      // Opening runs onUpgrade. The old tables keep their data...
-      final entries = await db.select(db.diaryEntries).get();
-      final goals = await db.select(db.cachedGoals).get();
-      expect(entries.map((e) => e.id), ['e1']);
-      expect(goals.single.goalKcal, 2000);
+    // Opening runs onUpgrade. The old tables keep their data...
+    final entries = await db.select(db.diaryEntries).get();
+    final goals = await db.select(db.localGoals).get();
+    expect(entries.map((e) => e.id), ['e1']);
+    expect(goals.single.goalKcal, 2000);
 
-      // ...and the new tables exist and accept rows.
-      await db
-          .into(db.ownProducts)
-          .insert(
-            OwnProductsCompanion.insert(
-              id: 'p1',
-              userId: 'user-a',
-              name: 'Skyr',
-              baseUnit: 'g',
-              kcalPer100: 63,
-              proteinPer100: 11,
-              fatPer100: 0.2,
-              carbsPer100: 4,
-              updatedAt: DateTime.utc(2026, 12, 8),
-            ),
-          );
-      await db
-          .into(db.favoriteProducts)
-          .insert(
-            FavoriteProductsCompanion.insert(
-              id: 'f1',
-              userId: 'user-a',
-              productKey: 'own:p1',
-              productSnapshot: '{}',
-              updatedAt: DateTime.utc(2026, 12, 8),
-            ),
-          );
-      await db
-          .into(db.recentProducts)
-          .insert(
-            RecentProductsCompanion.insert(
-              userId: 'user-a',
-              productKey: 'off:5901234123457',
-              productSnapshot: '{}',
-              lastQuantity: 100,
-              lastUnit: 'g',
-              lastUsedAt: DateTime.utc(2026, 12, 8),
-            ),
-          );
+    // ...and the new tables exist and accept rows.
+    await db
+        .into(db.ownProducts)
+        .insert(
+          OwnProductsCompanion.insert(
+            id: 'p1',
+            userId: 'user-a',
+            name: 'Skyr',
+            baseUnit: 'g',
+            kcalPer100: 63,
+            proteinPer100: 11,
+            fatPer100: 0.2,
+            carbsPer100: 4,
+            updatedAt: DateTime.utc(2026, 12, 8),
+          ),
+        );
+    await db
+        .into(db.favoriteProducts)
+        .insert(
+          FavoriteProductsCompanion.insert(
+            id: 'f1',
+            userId: 'user-a',
+            productKey: 'own:p1',
+            productSnapshot: '{}',
+            updatedAt: DateTime.utc(2026, 12, 8),
+          ),
+        );
+    await db
+        .into(db.recentProducts)
+        .insert(
+          RecentProductsCompanion.insert(
+            userId: 'user-a',
+            productKey: 'off:5901234123457',
+            productSnapshot: '{}',
+            lastQuantity: 100,
+            lastUnit: 'g',
+            lastUsedAt: DateTime.utc(2026, 12, 8),
+          ),
+        );
 
-      expect((await db.select(db.ownProducts).get()).single.isShared, isFalse);
-      expect(await db.select(db.favoriteProducts).get(), hasLength(1));
-      expect(await db.select(db.recentProducts).get(), hasLength(1));
-    },
-  );
+    expect((await db.select(db.ownProducts).get()).single.isShared, isFalse);
+    expect(await db.select(db.favoriteProducts).get(), hasLength(1));
+    expect(await db.select(db.recentProducts).get(), hasLength(1));
+  });
 
   test('a fresh install creates every table', () async {
     final db = AppDatabase(NativeDatabase.memory());

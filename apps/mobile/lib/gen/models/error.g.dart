@@ -19,7 +19,6 @@ Map<String, dynamic> _$ErrorToJson(Error instance) => <String, dynamic>{
 const _$ErrorCodeEnumMap = {
   ErrorCode.unauthorized: 'UNAUTHORIZED',
   ErrorCode.validationError: 'VALIDATION_ERROR',
-  ErrorCode.settingsNotFound: 'SETTINGS_NOT_FOUND',
   ErrorCode.productNotFound: 'PRODUCT_NOT_FOUND',
   ErrorCode.duplicateBarcode: 'DUPLICATE_BARCODE',
   ErrorCode.forbidden: 'FORBIDDEN',

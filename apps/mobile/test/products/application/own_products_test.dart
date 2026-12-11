@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/products/application/own_products.dart';
 import 'package:lean_tracker/products/domain/product.dart';
@@ -19,20 +17,18 @@ const draft = ProductDraft(
 
 void main() {
   late FakeLocalProducts local;
-  late FakeProductsApi api;
   late FakeClock clock;
 
   setUp(() {
     local = FakeLocalProducts();
-    api = FakeProductsApi();
     clock = FakeClock(DateTime.utc(2026, 12, 8, 10));
   });
 
-  CreateOwn create() => CreateOwn(local, api, clock, FakeUuid());
+  CreateOwn create() => CreateOwn(local, clock, FakeUuid());
 
   group('CreateOwn', () {
     test(
-      'saves a private product by default and tells the API (FR-008, BR-009)',
+      'saves a private product by default, on the device only (FR-008, BR-009)',
       () async {
         final result = await create()(draft);
 
@@ -42,7 +38,6 @@ void main() {
         expect(product.id, 'id-1');
         expect(product.updatedAt, DateTime.utc(2026, 12, 8, 10));
         expect(local.own['id-1'], isNotNull);
-        expect(api.pushed.single.id, 'id-1');
       },
     );
 
@@ -79,7 +74,6 @@ void main() {
         ProductField.kcal,
       });
       expect(local.own, isEmpty);
-      expect(api.pushed, isEmpty);
     });
 
     test('a second product with the same barcode is refused (D-68)', () async {
@@ -101,17 +95,13 @@ void main() {
       });
     });
 
-    test(
-      'a device write failure is a value, and the API is not told',
-      () async {
-        local.failSave = true;
+    test('a device write failure is a value', () async {
+      local.failSave = true;
 
-        final result = await create()(draft);
+      final result = await create()(draft);
 
-        expect(result, isA<OwnProductNotSaved>());
-        expect(api.pushed, isEmpty);
-      },
-    );
+      expect(result, isA<OwnProductNotSaved>());
+    });
   });
 
   group('EditOwn', () {
@@ -120,25 +110,24 @@ void main() {
         own: [ownProduct(id: 'p1', name: 'Old')],
       );
 
-      final result = await EditOwn(local, api, clock)('p1', draft);
+      final result = await EditOwn(local, clock)('p1', draft);
 
       final product = (result! as OwnProductSaved).product;
       expect(product.id, 'p1');
       expect(product.name, 'Skyr');
       expect(local.own['p1']?.name, 'Skyr');
-      expect(api.pushed.single.name, 'Skyr');
     });
 
     test('unsharing is stored (BR-009)', () async {
       local = FakeLocalProducts(own: [ownProduct(isShared: true)]);
 
-      await EditOwn(local, api, clock)('p1', draft);
+      await EditOwn(local, clock)('p1', draft);
 
       expect(local.own['p1']?.isShared, isFalse);
     });
 
     test('an unknown id returns null', () async {
-      expect(await EditOwn(local, api, clock)('missing', draft), isNull);
+      expect(await EditOwn(local, clock)('missing', draft), isNull);
     });
 
     test('its own barcode is not a duplicate, another product\'s is', () async {
@@ -159,73 +148,32 @@ void main() {
       );
 
       expect(
-        await EditOwn(local, api, clock)('p1', withBarcode('12345678')),
+        await EditOwn(local, clock)('p1', withBarcode('12345678')),
         isA<OwnProductSaved>(),
       );
       expect(
-        await EditOwn(local, api, clock)('p1', withBarcode('87654321')),
+        await EditOwn(local, clock)('p1', withBarcode('87654321')),
         isA<OwnProductInvalid>(),
       );
     });
   });
 
   group('DeleteOwn', () {
-    test('soft-deletes and tells the API (FR-008)', () async {
+    test('soft-deletes on the device (FR-008)', () async {
       local = FakeLocalProducts(own: [ownProduct(id: 'p1')]);
 
-      final result = await DeleteOwn(local, api, clock)('p1');
+      final result = await DeleteOwn(local, clock)('p1');
 
       expect(result, DeleteOwnResult.deleted);
       expect(local.own['p1']?.deletedAt, DateTime.utc(2026, 12, 8, 10));
       expect(await local.findOwn('p1'), isNull);
-      expect(api.deleted, ['p1']);
     });
 
     test('an unknown product is not found', () async {
       expect(
-        await DeleteOwn(local, api, clock)('missing'),
+        await DeleteOwn(local, clock)('missing'),
         DeleteOwnResult.notFound,
       );
-      expect(api.deleted, isEmpty);
-    });
-  });
-
-  group('a slow network never delays a save (AD4, BR-014)', () {
-    late Completer<void> pending;
-
-    setUp(() {
-      pending = Completer<void>();
-      api.hold = pending;
-      addTearDown(() {
-        if (!pending.isCompleted) pending.complete();
-      });
-    });
-
-    test('CreateOwn returns while the push is pending', () async {
-      final result = await create()(draft);
-
-      expect(result, isA<OwnProductSaved>());
-      expect(api.pushed.single.id, 'id-1');
-    });
-
-    test('EditOwn returns while the push is pending', () async {
-      local = FakeLocalProducts(
-        own: [ownProduct(id: 'p1', name: 'Old')],
-      );
-
-      final result = await EditOwn(local, api, clock)('p1', draft);
-
-      expect(result, isA<OwnProductSaved>());
-      expect(api.pushed.single.name, 'Skyr');
-    });
-
-    test('DeleteOwn returns while the delete is pending', () async {
-      local = FakeLocalProducts(own: [ownProduct(id: 'p1')]);
-
-      final result = await DeleteOwn(local, api, clock)('p1');
-
-      expect(result, DeleteOwnResult.deleted);
-      expect(api.deleted, ['p1']);
     });
   });
 

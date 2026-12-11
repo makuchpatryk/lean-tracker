@@ -1,12 +1,17 @@
 import '../domain/goals.dart';
 
-/// Where the goals live. Declared by the use cases, implemented in `infrastructure` (ports and adapters).
+/// Where the goals live: on the device, the source of truth (BR-014). Sync carries them to the server and
+/// back like every other collection (FR-013). Declared by the use cases, implemented in
+/// `infrastructure` (ports and adapters). One instance serves one signed-in user.
 abstract interface class GoalsRepository {
-  Future<GoalsLoad> load();
+  /// The saved goals, again after every change.
+  Stream<GoalsLoad> watch();
+
+  /// Stores the goals on the device; sync sends them later.
   Future<GoalsSave> save(Goals goals);
 }
 
-/// Result of loading the goals. Failures are values, never exceptions (CODE_QUALITY: errors).
+/// What the device holds. Failures are values, never exceptions (CODE_QUALITY: errors).
 sealed class GoalsLoad {
   const GoalsLoad();
 }
@@ -22,11 +27,6 @@ final class GoalsMissing extends GoalsLoad {
   const GoalsMissing();
 }
 
-/// The goals could not be read: no connection, timeout or a server error.
-final class GoalsUnavailable extends GoalsLoad {
-  const GoalsUnavailable();
-}
-
 /// Result of saving the goals.
 sealed class GoalsSave {
   const GoalsSave();
@@ -38,14 +38,9 @@ final class GoalsSaved extends GoalsSave {
   final Goals goals;
 }
 
-/// The API refused the values. The form validates first, so this means the app and the API disagree.
-final class GoalsRejected extends GoalsSave {
-  const GoalsRejected();
-}
-
-/// The goals could not be sent: no connection or timeout.
-final class GoalsOffline extends GoalsSave {
-  const GoalsOffline();
+/// The goals could not be written to the device; nothing changed.
+final class GoalsNotSaved extends GoalsSave {
+  const GoalsNotSaved();
 }
 
 /// A field failed validation. Only the `SaveGoals` use case returns it, before it calls the repository.

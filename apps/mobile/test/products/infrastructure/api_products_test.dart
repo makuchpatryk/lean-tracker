@@ -2,16 +2,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/gen/models/base_unit.dart' as api;
 import 'package:lean_tracker/gen/models/product.dart' as api;
-import 'package:lean_tracker/gen/models/product_create.dart';
-import 'package:lean_tracker/gen/models/product_input.dart';
 import 'package:lean_tracker/gen/models/product_list.dart';
 import 'package:lean_tracker/gen/models/product_source.dart' as api;
 import 'package:lean_tracker/gen/products/products_client.dart';
 import 'package:lean_tracker/products/application/product_ports.dart';
 import 'package:lean_tracker/products/domain/product.dart';
 import 'package:lean_tracker/products/infrastructure/api_products.dart';
-
-import '../product_fakes.dart';
 
 api.Product wire({
   api.ProductSource source = api.ProductSource.off,
@@ -41,14 +37,12 @@ DioException dioError(DioExceptionType type, {int? status}) => DioException(
         ),
 );
 
-/// A [ProductsClient] that returns [list] or throws [error], and records the writes.
+/// A [ProductsClient] that returns [list] or throws [error].
 class FakeClient implements ProductsClient {
   FakeClient({this.list = const ProductList(items: []), this.error});
 
   ProductList list;
   DioException? error;
-  DioException? updateError;
-  final calls = <String>[];
 
   @override
   Future<ProductList> searchProducts({required String q}) async {
@@ -60,29 +54,6 @@ class FakeClient implements ProductsClient {
   Future<ProductList> getProductsByBarcode({required String code}) async {
     if (error != null) throw error!;
     return list;
-  }
-
-  @override
-  Future<api.Product> createProduct({required ProductCreate body}) async {
-    calls.add('create:${body.id}');
-    if (error != null) throw error!;
-    return wire();
-  }
-
-  @override
-  Future<api.Product> updateProduct({
-    required String id,
-    required ProductInput body,
-  }) async {
-    calls.add('update:$id');
-    if (updateError != null) throw updateError!;
-    return wire();
-  }
-
-  @override
-  Future<void> deleteProduct({required String id}) async {
-    calls.add('delete:$id');
-    if (error != null) throw error!;
   }
 }
 
@@ -135,46 +106,6 @@ void main() {
         FakeClient(error: dioError(DioExceptionType.badResponse, status: 500)),
       );
       expect(await failing.search('milk'), isA<RemoteFailed<List<Product>>>());
-    },
-  );
-
-  test('push updates a product the server knows', () async {
-    final client = FakeClient();
-
-    final result = await ApiProducts(client).push(ownProduct());
-
-    expect(result, isA<RemoteOk<void>>());
-    expect(client.calls, ['update:p1']);
-  });
-
-  test('push creates the product when the server answers 404', () async {
-    final client = FakeClient()
-      ..updateError = dioError(DioExceptionType.badResponse, status: 404);
-
-    final result = await ApiProducts(client).push(ownProduct());
-
-    expect(result, isA<RemoteOk<void>>());
-    expect(client.calls, ['update:p1', 'create:p1']);
-  });
-
-  test('push offline reports offline and does not try to create', () async {
-    final client = FakeClient()
-      ..updateError = dioError(DioExceptionType.connectionError);
-
-    final result = await ApiProducts(client).push(ownProduct());
-
-    expect(result, isA<RemoteOffline<void>>());
-    expect(client.calls, ['update:p1']);
-  });
-
-  test(
-    'deleting a product the server does not know counts as deleted',
-    () async {
-      final client = FakeClient(
-        error: dioError(DioExceptionType.badResponse, status: 404),
-      );
-
-      expect(await ApiProducts(client).delete('p1'), isA<RemoteOk<void>>());
     },
   );
 }

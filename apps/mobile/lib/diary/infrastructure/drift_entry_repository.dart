@@ -119,6 +119,8 @@ class DriftEntryRepository implements EntryRepository {
       servingSize: Value(s.servingSize),
       updatedAt: e.updatedAt,
       deletedAt: Value(e.deletedAt),
+      // Every local write is a change the server has not seen (FR-013); sync clears it.
+      pending: const Value(true),
     );
   }
 

@@ -44,8 +44,9 @@ abstract interface class FavoritesStore {
   /// Whether the product with [key] is a live favorite. Emits again after every change.
   Stream<bool> watchIsFavorite(String key);
 
-  /// Un-marks [product] when it is a favorite (soft delete, D-68) and marks it otherwise with a new row
-  /// [id]. Reading and writing happen together, so a double tap never leaves two live rows.
+  /// Un-marks [product] when it is a favorite (soft delete, D-68) and marks it otherwise. A product key
+  /// has one row for ever (it is the identity in sync, D-77): marking again after an un-mark brings the
+  /// row back; [id] names a new row only when the key has none. Reading and writing happen together, so a double tap never leaves two live rows.
   Future<FavoriteToggle> toggle(
     Product product, {
     required String id,
@@ -86,17 +87,12 @@ final class RecentNotSaved extends RecentSave {
   const RecentNotSaved();
 }
 
-/// The products API: search and lookup across own, shared and Open Food Facts products, plus the
-/// own-product writes that make sharing work (BR-009).
+/// The products API: search and lookup across own, shared and Open Food Facts products. Own products
+/// reach the server only through sync (FR-013).
 abstract interface class ProductsApi {
   Future<RemoteResult<List<Product>>> search(String query);
 
   Future<RemoteResult<List<Product>>> byBarcode(String code);
-
-  /// Sends a new or changed own product. Until sync arrives in M6, a failure is not retried here.
-  Future<RemoteResult<void>> push(Product product);
-
-  Future<RemoteResult<void>> delete(String id);
 }
 
 /// Result of a call to [ProductsApi].

@@ -10,8 +10,6 @@ enum ErrorCode {
   unauthorized('UNAUTHORIZED'),
   @JsonValue('VALIDATION_ERROR')
   validationError('VALIDATION_ERROR'),
-  @JsonValue('SETTINGS_NOT_FOUND')
-  settingsNotFound('SETTINGS_NOT_FOUND'),
   @JsonValue('PRODUCT_NOT_FOUND')
   productNotFound('PRODUCT_NOT_FOUND'),
   @JsonValue('DUPLICATE_BARCODE')

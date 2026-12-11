@@ -28,3 +28,18 @@ class WatchWeekSummary {
         );
   }
 }
+
+/// Whether the days of a range are on the device.
+enum WeekHistoryStatus {
+  available,
+
+  /// Some day is not on the device and could not be fetched (FR-013): the chart gives way to a message,
+  /// since totals of the days that happen to be here would be wrong.
+  offlineMissing,
+}
+
+/// Makes sure the days of a range are on the device before the summary shows them. Declared here
+/// because the summary must not import sync (AD3, AD4); `app/` plugs in an adapter.
+abstract interface class WeekHistory {
+  Future<WeekHistoryStatus> ensureRange(LocalDate from, LocalDate to);
+}

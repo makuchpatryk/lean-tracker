@@ -3,6 +3,7 @@
 library;
 
 export 'application/daily_goals.dart';
+export 'application/day_history.dart';
 export 'application/entry_product_creator.dart';
 export 'application/entry_repository.dart';
 export 'application/entry_usage_recorder.dart';
@@ -11,6 +12,7 @@ export 'domain/meal.dart';
 export 'domain/product_snapshot.dart';
 export 'domain/units.dart';
 export 'infrastructure/diary_entries_table.dart';
+export 'infrastructure/drift_entries_sync_source.dart';
 export 'infrastructure/drift_entry_repository.dart';
 export 'presentation/copy_meal_screen.dart';
 export 'presentation/diary_format.dart';

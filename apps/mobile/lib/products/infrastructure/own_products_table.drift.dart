@@ -23,6 +23,7 @@ typedef $$OwnProductsTableCreateCompanionBuilder =
       i0.Value<bool> isShared,
       required DateTime updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 typedef $$OwnProductsTableUpdateCompanionBuilder =
@@ -41,6 +42,7 @@ typedef $$OwnProductsTableUpdateCompanionBuilder =
       i0.Value<bool> isShared,
       i0.Value<DateTime> updatedAt,
       i0.Value<DateTime?> deletedAt,
+      i0.Value<bool> pending,
       i0.Value<int> rowid,
     });
 
@@ -120,6 +122,11 @@ class $$OwnProductsTableFilterComposer
 
   i0.ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get pending => $composableBuilder(
+    column: $table.pending,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -202,6 +209,11 @@ class $$OwnProductsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get pending => $composableBuilder(
+    column: $table.pending,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $$OwnProductsTableAnnotationComposer
@@ -262,6 +274,9 @@ class $$OwnProductsTableAnnotationComposer
 
   i0.GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get pending =>
+      $composableBuilder(column: $table.pending, builder: (column) => column);
 }
 
 class $$OwnProductsTableTableManager
@@ -315,6 +330,7 @@ class $$OwnProductsTableTableManager
                 i0.Value<bool> isShared = const i0.Value.absent(),
                 i0.Value<DateTime> updatedAt = const i0.Value.absent(),
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.OwnProductsCompanion(
                 id: id,
@@ -331,6 +347,7 @@ class $$OwnProductsTableTableManager
                 isShared: isShared,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -349,6 +366,7 @@ class $$OwnProductsTableTableManager
                 i0.Value<bool> isShared = const i0.Value.absent(),
                 required DateTime updatedAt,
                 i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+                i0.Value<bool> pending = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.OwnProductsCompanion.insert(
                 id: id,
@@ -365,6 +383,7 @@ class $$OwnProductsTableTableManager
                 isShared: isShared,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pending: pending,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -567,6 +586,21 @@ class $OwnProductsTable extends i2.OwnProducts
         type: i0.DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const i0.VerificationMeta _pendingMeta = const i0.VerificationMeta(
+    'pending',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> pending = i0.GeneratedColumn<bool>(
+    'pending',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     id,
@@ -583,6 +617,7 @@ class $OwnProductsTable extends i2.OwnProducts
     isShared,
     updatedAt,
     deletedAt,
+    pending,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -704,6 +739,12 @@ class $OwnProductsTable extends i2.OwnProducts
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('pending')) {
+      context.handle(
+        _pendingMeta,
+        pending.isAcceptableOrUnknown(data['pending']!, _pendingMeta),
+      );
+    }
     return context;
   }
 
@@ -769,6 +810,10 @@ class $OwnProductsTable extends i2.OwnProducts
         i0.DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pending: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}pending'],
+      )!,
     );
   }
 
@@ -794,6 +839,9 @@ class OwnProductRow extends i0.DataClass
   final bool isShared;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+
+  /// True from the user's change until the server has taken it (FR-013); sync sends these rows.
+  final bool pending;
   const OwnProductRow({
     required this.id,
     required this.userId,
@@ -809,6 +857,7 @@ class OwnProductRow extends i0.DataClass
     required this.isShared,
     required this.updatedAt,
     this.deletedAt,
+    required this.pending,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -835,6 +884,7 @@ class OwnProductRow extends i0.DataClass
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt);
     }
+    map['pending'] = i0.Variable<bool>(pending);
     return map;
   }
 
@@ -862,6 +912,7 @@ class OwnProductRow extends i0.DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(deletedAt),
+      pending: i0.Value(pending),
     );
   }
 
@@ -885,6 +936,7 @@ class OwnProductRow extends i0.DataClass
       isShared: serializer.fromJson<bool>(json['isShared']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pending: serializer.fromJson<bool>(json['pending']),
     );
   }
   @override
@@ -905,6 +957,7 @@ class OwnProductRow extends i0.DataClass
       'isShared': serializer.toJson<bool>(isShared),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pending': serializer.toJson<bool>(pending),
     };
   }
 
@@ -923,6 +976,7 @@ class OwnProductRow extends i0.DataClass
     bool? isShared,
     DateTime? updatedAt,
     i0.Value<DateTime?> deletedAt = const i0.Value.absent(),
+    bool? pending,
   }) => i1.OwnProductRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -938,6 +992,7 @@ class OwnProductRow extends i0.DataClass
     isShared: isShared ?? this.isShared,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pending: pending ?? this.pending,
   );
   OwnProductRow copyWithCompanion(i1.OwnProductsCompanion data) {
     return OwnProductRow(
@@ -963,6 +1018,7 @@ class OwnProductRow extends i0.DataClass
       isShared: data.isShared.present ? data.isShared.value : this.isShared,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pending: data.pending.present ? data.pending.value : this.pending,
     );
   }
 
@@ -982,7 +1038,8 @@ class OwnProductRow extends i0.DataClass
           ..write('servingSize: $servingSize, ')
           ..write('isShared: $isShared, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending')
           ..write(')'))
         .toString();
   }
@@ -1003,6 +1060,7 @@ class OwnProductRow extends i0.DataClass
     isShared,
     updatedAt,
     deletedAt,
+    pending,
   );
   @override
   bool operator ==(Object other) =>
@@ -1021,7 +1079,8 @@ class OwnProductRow extends i0.DataClass
           other.servingSize == this.servingSize &&
           other.isShared == this.isShared &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.pending == this.pending);
 }
 
 class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
@@ -1039,6 +1098,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
   final i0.Value<bool> isShared;
   final i0.Value<DateTime> updatedAt;
   final i0.Value<DateTime?> deletedAt;
+  final i0.Value<bool> pending;
   final i0.Value<int> rowid;
   const OwnProductsCompanion({
     this.id = const i0.Value.absent(),
@@ -1055,6 +1115,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
     this.isShared = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   OwnProductsCompanion.insert({
@@ -1072,6 +1133,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
     this.isShared = const i0.Value.absent(),
     required DateTime updatedAt,
     this.deletedAt = const i0.Value.absent(),
+    this.pending = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : id = i0.Value(id),
        userId = i0.Value(userId),
@@ -1097,6 +1159,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
     i0.Expression<bool>? isShared,
     i0.Expression<DateTime>? updatedAt,
     i0.Expression<DateTime>? deletedAt,
+    i0.Expression<bool>? pending,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -1114,6 +1177,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
       if (isShared != null) 'is_shared': isShared,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pending != null) 'pending': pending,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1133,6 +1197,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
     i0.Value<bool>? isShared,
     i0.Value<DateTime>? updatedAt,
     i0.Value<DateTime?>? deletedAt,
+    i0.Value<bool>? pending,
     i0.Value<int>? rowid,
   }) {
     return i1.OwnProductsCompanion(
@@ -1150,6 +1215,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
       isShared: isShared ?? this.isShared,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pending: pending ?? this.pending,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1199,6 +1265,9 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
     if (deletedAt.present) {
       map['deleted_at'] = i0.Variable<DateTime>(deletedAt.value);
     }
+    if (pending.present) {
+      map['pending'] = i0.Variable<bool>(pending.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -1222,6 +1291,7 @@ class OwnProductsCompanion extends i0.UpdateCompanion<i1.OwnProductRow> {
           ..write('isShared: $isShared, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pending: $pending, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

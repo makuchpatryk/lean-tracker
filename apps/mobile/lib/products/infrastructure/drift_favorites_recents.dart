@@ -4,6 +4,7 @@ import '../application/product_ports.dart';
 import '../domain/product.dart';
 import '../domain/recent_product.dart';
 import 'favorites_table.drift.dart';
+import 'own_product_filter.dart';
 import 'product_snapshot_codec.dart';
 import 'recents_table.drift.dart';
 
@@ -20,7 +21,12 @@ class DriftFavorites implements FavoritesStore {
   @override
   Stream<List<Product>> watchFavorites() {
     final query = _db.select(_table)
-      ..where((t) => t.userId.equals(_userId) & t.deletedAt.isNull())
+      ..where(
+        (t) =>
+            t.userId.equals(_userId) &
+            t.deletedAt.isNull() &
+            notOfDeletedOwnProduct(_db, _userId, t.productKey),
+      )
       ..orderBy([
         (t) => OrderingTerm.desc(t.updatedAt),
         (t) => OrderingTerm.asc(t.productKey),
@@ -44,9 +50,14 @@ class DriftFavorites implements FavoritesStore {
         (t) =>
             t.userId.equals(_userId) &
             t.productKey.equals(key) &
-            t.deletedAt.isNull(),
+            t.deletedAt.isNull() &
+            notOfDeletedOwnProduct(_db, _userId, t.productKey),
       );
     return query.watch().map((rows) => rows.isNotEmpty).distinct();
+  }
+
+  Future<void> _update(String id, FavoriteProductsCompanion values) async {
+    await (_db.update(_table)..where((t) => t.id.equals(id))).write(values);
   }
 
   @override
@@ -56,22 +67,39 @@ class DriftFavorites implements FavoritesStore {
     required DateTime now,
   }) async {
     try {
-      // Read and write in one transaction, so a double tap cannot leave two live rows for one key.
+      // Read and write in one transaction, so a double tap cannot leave two rows for one key. A key has
+      // one row for ever (the identity in sync, D-77): un-marking tombstones it and marking again brings
+      // the same row back.
       return await _db.transaction(() async {
-        Expression<bool> isLive($FavoriteProductsTable t) =>
-            t.userId.equals(_userId) &
-            t.productKey.equals(product.key) &
-            t.deletedAt.isNull();
-        final live = await (_db.select(_table)..where(isLive)).get();
-        if (live.isNotEmpty) {
-          // A soft delete keeps a tombstone for sync (D-68); marking again inserts a new row.
-          await (_db.update(_table)..where(isLive)).write(
+        final row =
+            await (_db.select(_table)..where(
+                  (t) =>
+                      t.userId.equals(_userId) &
+                      t.productKey.equals(product.key),
+                ))
+                .getSingleOrNull();
+        if (row != null && row.deletedAt == null) {
+          await _update(
+            row.id,
             FavoriteProductsCompanion(
               deletedAt: Value(now),
               updatedAt: Value(now),
+              pending: const Value(true),
             ),
           );
           return FavoriteToggle.removed;
+        }
+        if (row != null) {
+          await _update(
+            row.id,
+            FavoriteProductsCompanion(
+              productSnapshot: Value(encodeSnapshot(product)),
+              deletedAt: const Value<DateTime?>(null),
+              updatedAt: Value(now),
+              pending: const Value(true),
+            ),
+          );
+          return FavoriteToggle.added;
         }
         await _db
             .into(_table)
@@ -105,7 +133,11 @@ class DriftRecents implements RecentsStore {
   @override
   Stream<List<RecentProduct>> watchRecents() {
     final query = _db.select(_table)
-      ..where((t) => t.userId.equals(_userId))
+      ..where(
+        (t) =>
+            t.userId.equals(_userId) &
+            notOfDeletedOwnProduct(_db, _userId, t.productKey),
+      )
       ..orderBy(_newestFirst);
     return query.watch().map(
       (rows) => [for (final row in rows) ?_toRecent(row)],
@@ -133,22 +165,11 @@ class DriftRecents implements RecentsStore {
                 lastQuantity: quantity,
                 lastUnit: unit.name,
                 lastUsedAt: now,
+                pending: const Value(true),
               ),
               mode: InsertMode.insertOrReplace,
             );
-        final keys =
-            await (_db.select(_table)
-                  ..where((t) => t.userId.equals(_userId))
-                  ..orderBy(_newestFirst))
-                .map((row) => row.productKey)
-                .get();
-        final dropped = keys.skip(limit).toList();
-        if (dropped.isNotEmpty) {
-          await (_db.delete(_table)..where(
-                (t) => t.userId.equals(_userId) & t.productKey.isIn(dropped),
-              ))
-              .go();
-        }
+        await trimRecents(_db, _userId, limit);
       });
       return const RecentSaved();
     } on Exception {
@@ -156,12 +177,7 @@ class DriftRecents implements RecentsStore {
     }
   }
 
-  /// Last used first; a tie goes to the smaller key, so the trim is deterministic (Q4).
-  static final List<OrderingTerm Function($RecentProductsTable)> _newestFirst =
-      [
-        (t) => OrderingTerm.desc(t.lastUsedAt),
-        (t) => OrderingTerm.asc(t.productKey),
-      ];
+  static final _newestFirst = _recentsNewestFirst;
 
   /// The stored row as a recent, or null when it is not valid (untrusted boundary).
   RecentProduct? _toRecent(RecentRow row) {
@@ -176,4 +192,28 @@ class DriftRecents implements RecentsStore {
       usedAt: usedAt,
     );
   }
+}
+
+/// Last used first; a tie goes to the smaller key, so the trim is deterministic (Q4) and the same on the
+/// server (`RecentsStore.AfterPush`).
+final List<OrderingTerm Function($RecentProductsTable)> _recentsNewestFirst = [
+  (t) => OrderingTerm.desc(t.lastUsedAt),
+  (t) => OrderingTerm.asc(t.productKey),
+];
+
+/// Keeps the [limit] newest recents of [userId] and deletes the rest. Used after a local use of a
+/// product and after recents arrive from the server, so every device ends with the same list (FR-013).
+Future<void> trimRecents(GeneratedDatabase db, String userId, int limit) async {
+  final table = $RecentProductsTable(db);
+  final keys =
+      await (db.select(table)
+            ..where((t) => t.userId.equals(userId))
+            ..orderBy(_recentsNewestFirst))
+          .map((row) => row.productKey)
+          .get();
+  final dropped = keys.skip(limit).toList();
+  if (dropped.isEmpty) return;
+  await (db.delete(
+    table,
+  )..where((t) => t.userId.equals(userId) & t.productKey.isIn(dropped))).go();
 }

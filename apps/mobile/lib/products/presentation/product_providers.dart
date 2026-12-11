@@ -90,7 +90,6 @@ final lookupBarcodeProvider = Provider(
 final createOwnProvider = Provider(
   (ref) => CreateOwn(
     ref.watch(localProductsProvider),
-    ref.watch(productsApiProvider),
     ref.watch(productsClockProvider),
     ref.watch(productsUuidProvider),
   ),
@@ -99,7 +98,6 @@ final createOwnProvider = Provider(
 final editOwnProvider = Provider(
   (ref) => EditOwn(
     ref.watch(localProductsProvider),
-    ref.watch(productsApiProvider),
     ref.watch(productsClockProvider),
   ),
 );
@@ -107,7 +105,6 @@ final editOwnProvider = Provider(
 final deleteOwnProvider = Provider(
   (ref) => DeleteOwn(
     ref.watch(localProductsProvider),
-    ref.watch(productsApiProvider),
     ref.watch(productsClockProvider),
   ),
 );

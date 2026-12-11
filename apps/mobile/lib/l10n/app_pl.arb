@@ -169,5 +169,21 @@
   "summaryMacrosTitle": "Średnie makro dziennie",
   "summaryMacroAverage": "{value} / {goal} g",
   "summaryChartDay": "{day}: {kcal} kcal",
-  "summaryChartLabel": "Kalorie dziennie, ostatnie 7 dni. Cel {goal} kcal. {days}"
+  "summaryChartLabel": "Kalorie dziennie, ostatnie 7 dni. Cel {goal} kcal. {days}",
+  "diaryDayOffline": "Brak połączenia — ten dzień nie jest jeszcze na urządzeniu",
+  "summaryWeekOffline": "Brak połączenia — ten tydzień nie jest jeszcze na urządzeniu",
+  "syncTitle": "Synchronizacja",
+  "syncLastSync": "Ostatnia synchronizacja: {time}",
+  "syncNeverSynced": "Ostatnia synchronizacja: jeszcze nie było",
+  "syncFailedChanges": "{count, plural, one{Nie udało się zsynchronizować {count} zmiany} few{Nie udało się zsynchronizować {count} zmian} many{Nie udało się zsynchronizować {count} zmian} other{Nie udało się zsynchronizować {count} zmian}}",
+  "syncProblemOffline": "Brak połączenia. Zmiany zostaną wysłane, gdy wróci.",
+  "syncProblemFailed": "Synchronizacja nie powiodła się. Aplikacja spróbuje ponownie.",
+  "syncProblemUnauthorized": "Sesja wygasła. Zaloguj się ponownie, aby synchronizować.",
+  "syncNow": "Synchronizuj teraz",
+  "syncInProgress": "Synchronizuję…",
+  "syncBadgePending": "{count, plural, one{{count} zmiana jeszcze niewysłana} few{{count} zmiany jeszcze niewysłane} many{{count} zmian jeszcze niewysłanych} other{{count} zmiany jeszcze niewysłanej}}",
+  "syncBadgeError": "Problem z synchronizacją",
+  "signOutUnsentTitle": "Niewysłane zmiany",
+  "signOutUnsentMessage": "{count, plural, one{Masz {count} niewysłaną zmianę. Wylogowanie bez sync ją usunie.} few{Masz {count} niewysłane zmiany. Wylogowanie bez sync je usunie.} many{Masz {count} niewysłanych zmian. Wylogowanie bez sync je usunie.} other{Masz {count} niewysłanej zmiany. Wylogowanie bez sync je usunie.}}",
+  "signOutAnyway": "Wyloguj mimo to"
 }

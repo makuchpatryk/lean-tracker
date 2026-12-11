@@ -9,6 +9,8 @@ import '../l10n/app_localizations.dart';
 import '../products/products.dart';
 import '../settings/settings.dart';
 import '../summary/summary.dart';
+import '../sync/sync.dart';
+import 'manual_sign_out.dart';
 import 'product_adapters.dart';
 import 'providers.dart';
 import 'route_guard.dart';
@@ -287,7 +289,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, _) => SettingsScreen(
                   onEditGoals: () => context.go(Routes.editGoals),
                   onOpenAbout: () => context.go(Routes.about),
-                  onSignOut: () => ref.read(signOutProvider)(),
+                  onSignOut: () => manualSignOut(
+                    prepare: ref.read(prepareSignOutProvider).call,
+                    confirm: (unsent) =>
+                        showUnsentChangesDialog(context, count: unsent),
+                    wipe: ref.read(wipeUserDataProvider).call,
+                    signOut: () async {
+                      await ref.read(signOutProvider)();
+                    },
+                  ),
+                  syncSection: const SyncSettingsSection(),
                 ),
                 routes: [
                   GoRoute(

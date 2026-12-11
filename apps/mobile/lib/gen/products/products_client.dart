@@ -5,9 +5,6 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-import '../models/product.dart';
-import '../models/product_create.dart';
-import '../models/product_input.dart';
 import '../models/product_list.dart';
 
 part 'products_client.g.dart';
@@ -26,24 +23,5 @@ abstract class ProductsClient {
   @GET('/v1/products/barcode/{code}')
   Future<ProductList> getProductsByBarcode({
     @Path('code') required String code,
-  });
-
-  /// Create an own product, private unless is_shared is true (FR-008).
-  @POST('/v1/products')
-  Future<Product> createProduct({
-    @Body() required ProductCreate body,
-  });
-
-  /// Replace an own product; only its author may (BR-009).
-  @PUT('/v1/products/{id}')
-  Future<Product> updateProduct({
-    @Path('id') required String id,
-    @Body() required ProductInput body,
-  });
-
-  /// Soft-delete an own product; only its author may. Diary entries keep their snapshot (BR-007).
-  @DELETE('/v1/products/{id}')
-  Future<void> deleteProduct({
-    @Path('id') required String id,
   });
 }

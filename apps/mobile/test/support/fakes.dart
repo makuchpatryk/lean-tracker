@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:lean_tracker/auth/auth.dart';
+import 'package:lean_tracker/diary/application/day_history.dart';
 import 'package:lean_tracker/diary/application/entry_product_creator.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
 import 'package:lean_tracker/diary/application/entry_usage_recorder.dart';
@@ -11,6 +12,7 @@ import 'package:lean_tracker/kernel/clock.dart';
 import 'package:lean_tracker/kernel/local_date.dart';
 import 'package:lean_tracker/kernel/uuid.dart';
 import 'package:lean_tracker/settings/settings.dart';
+import 'package:lean_tracker/summary/application/week_summary.dart';
 
 /// Records calls and answers with [result]. [emit] plays the part of the SDK's status stream.
 class FakeAuthGateway implements AuthGateway {
@@ -81,36 +83,35 @@ class FakeAuthGateway implements AuthGateway {
 }
 
 class FakeGoalsRepository implements GoalsRepository {
-  FakeGoalsRepository({this.loadResult = const GoalsMissing()});
+  FakeGoalsRepository({GoalsLoad initial = const GoalsMissing()})
+    : _current = initial;
 
-  GoalsLoad loadResult;
+  GoalsLoad _current;
+  final _changes = StreamController<GoalsLoad>.broadcast();
 
-  /// The answer of [save]; null saves and echoes the goals.
+  /// The answer of [save]; null saves, stores and echoes the goals.
   GoalsSave? saveResult;
   final saved = <Goals>[];
 
+  /// Plays a change of the stored goals, like a pull from the server.
+  void emit(GoalsLoad value) {
+    _current = value;
+    _changes.add(value);
+  }
+
   @override
-  Future<GoalsLoad> load() async => loadResult;
+  Stream<GoalsLoad> watch() async* {
+    yield _current;
+    yield* _changes.stream;
+  }
 
   @override
   Future<GoalsSave> save(Goals goals) async {
     saved.add(goals);
-    return saveResult ?? GoalsSaved(goals);
+    final result = saveResult ?? GoalsSaved(goals);
+    if (result is GoalsSaved) emit(GoalsFound(result.goals));
+    return result;
   }
-}
-
-/// In-memory [GoalsCache], one slot per user.
-class FakeGoalsCache implements GoalsCache {
-  final goals = <String, Goals>{};
-
-  @override
-  Future<Goals?> read(String userId) async => goals[userId];
-
-  @override
-  Future<void> write(String userId, Goals value) async => goals[userId] = value;
-
-  @override
-  Future<void> clear(String userId) async => goals.remove(userId);
 }
 
 /// In-memory [EntryRepository]. Like the real one it hides soft-deleted entries and orders a day by
@@ -245,5 +246,33 @@ class FakeEntryUsageRecorder implements EntryUsageRecorder {
   ) async {
     if (fail) throw Exception('recorder failed');
     recorded.add((snapshot: snapshot, quantity: quantity, unit: unit));
+  }
+}
+
+/// Answers [status] for every day, and records which days were asked for.
+class FakeDayHistory implements DayHistory {
+  FakeDayHistory([this.status = DayHistoryStatus.available]);
+
+  DayHistoryStatus status;
+  final asked = <LocalDate>[];
+
+  @override
+  Future<DayHistoryStatus> ensureDay(LocalDate date) async {
+    asked.add(date);
+    return status;
+  }
+}
+
+/// Answers [status] for every range, and records which ranges were asked for.
+class FakeWeekHistory implements WeekHistory {
+  FakeWeekHistory([this.status = WeekHistoryStatus.available]);
+
+  WeekHistoryStatus status;
+  final asked = <({LocalDate from, LocalDate to})>[];
+
+  @override
+  Future<WeekHistoryStatus> ensureRange(LocalDate from, LocalDate to) async {
+    asked.add((from: from, to: to));
+    return status;
   }
 }

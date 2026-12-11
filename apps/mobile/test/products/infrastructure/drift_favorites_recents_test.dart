@@ -55,17 +55,25 @@ void main() {
     });
 
     test(
-      'marking again after removing inserts a new row with a new id',
+      'marking again after removing brings the same row back, with the same id (D-77)',
       () async {
         await favorites.toggle(ownProduct(), id: 'f1', now: t0);
         await favorites.toggle(ownProduct(), id: 'f2', now: t0);
 
-        final result = await favorites.toggle(ownProduct(), id: 'f3', now: t0);
+        final later = t0.add(const Duration(hours: 2));
+        final result = await favorites.toggle(
+          ownProduct(name: 'Renamed'),
+          id: 'f3',
+          now: later,
+        );
 
         expect(result, FavoriteToggle.added);
-        final rows = await favoriteRows();
-        expect(rows.map((r) => r.id), unorderedEquals(['f1', 'f3']));
-        expect(rows.where((r) => r.deletedAt == null).single.id, 'f3');
+        final row = (await favoriteRows()).single;
+        expect(row.id, 'f1', reason: 'the key keeps its one row');
+        expect(row.deletedAt, isNull);
+        expect(row.updatedAt.toUtc(), later);
+        expect(row.productSnapshot, contains('Renamed'));
+        expect((await favorites.watchFavorites().first).single.name, 'Renamed');
       },
     );
 
