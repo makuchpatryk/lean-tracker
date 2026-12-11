@@ -58,3 +58,43 @@
 | E118 | 2026-12-10 23:20 | implementation | S24 done: gen, check-contract, lint, test | make gen ok, make check-contract ok, make lint ok (go + dart), test-go with TEST_DATABASE_URL ok (all packages), test-dart 626 passed in 54 s; files: apps/mobile/test/app/app_test.dart (pumpApp: engine.dispose not awaited in tearDown, it hung the whole run; two badge tests got ensureSemantics + RegExp finder: they never ran before the hang was fixed) |
 | E119 | 2026-12-10 23:20 | implementation | Decision: test audit | user asked to drop unneeded tests; audit found no redundant ones (history_test pair covers domain vs application), nothing deleted; the long run was the hung test, not the suite size |
 | E120 | 2026-12-10 23:20 | implementation | finished | steps done 1-24, left none |
+| E151 | 2026-12-10 23:24 | implementation | resumed | fix-test-1.md: steps 1-16 open (S25+); workspace feature/03-synchronization; checks tests, lint, types once at end (E116) |
+| E152 | 2026-12-10 23:24 | implementation | Decision: stops: only when something comes up | |
+| E153 | 2026-12-10 23:24 | implementation | S25 started: testdb.URL helper + testdb_test.go (step 1, TST1) | |
+| E154 | 2026-12-10 23:25 | implementation | S25 done: testdb.URL helper + testdb_test.go (step 1, TST1) | files: apps/api/internal/platform/testdb/testdb.go, testdb_test.go; snapshot: 7c7b07a; deviation: architecture says modules never import platform/, but testdb is test-only support, chosen by plan decision Q31; not run yet (checks at end) |
+| E155 | 2026-12-10 23:25 | implementation | S26 started: switch five DB helpers to testdb.URL (step 2, TST1) | |
+| E156 | 2026-12-10 23:25 | implementation | S26 done: switch five DB helpers to testdb.URL (step 2, TST1) | files: sync/sync_test.go, sync/internal/infrastructure/unit_of_work_test.go, diary/internal/infrastructure/entries_store_test.go, settings/internal/infrastructure/goals_store_test.go, products/internal/infrastructure/repository_test.go (under apps/api/internal); snapshot: 791938f |
+| E157 | 2026-12-10 23:25 | implementation | S27 started: Makefile db-migrate and test-go-db (step 3, TST1) | |
+| E158 | 2026-12-10 23:25 | implementation | S27 done: Makefile db-migrate and test-go-db (step 3, TST1) | files: Makefile (db-reset now calls db-migrate); snapshot: bcda64d |
+| E159 | 2026-12-10 23:25 | implementation | S28 started: CI job test-db (step 4, TST1) | |
+| E160 | 2026-12-10 23:25 | implementation | S28 done: CI job test-db (step 4, TST1) | files: .github/workflows/ci.yml (cache key shared with test job, as plan says); snapshot: e5f559d |
+| E161 | 2026-12-10 23:25 | implementation | S29 started: TestAnotherUsersDataNeverComesBackFromPullOrEntries (step 5, TST3) | |
+| E162 | 2026-12-10 23:26 | implementation | S29 done: TestAnotherUsersDataNeverComesBackFromPullOrEntries (step 5, TST3) | files: apps/api/internal/sync/sync_test.go (+ entriesPage helper); snapshot: 9d4543c |
+| E163 | 2026-12-10 23:26 | implementation | S30 started: TestPullPagesThroughMoreThanOnePageWithoutSkippingOrRepeating (step 6, TST9) | |
+| E164 | 2026-12-10 23:26 | implementation | S30 done: TestPullPagesThroughMoreThanOnePageWithoutSkippingOrRepeating (step 6, TST9) | files: apps/api/internal/sync/sync_test.go; snapshot: e015c7c; tests.md also asked for last NextCursor == max server_seq, plan step does not, left out |
+| E165 | 2026-12-10 23:26 | implementation | S31 started: migration_0007_test.go (step 7, TST10) | |
+| E166 | 2026-12-10 23:26 | implementation | S31 done: migration_0007_test.go (step 7, TST10) | files: apps/api/internal/products/internal/infrastructure/migration_0007_test.go; snapshot: 76f2531 |
+| E167 | 2026-12-10 23:26 | implementation | S32 started: pull_pages_drift_test.dart (step 8, TST2) | |
+| E168 | 2026-12-10 23:27 | implementation | S32 done: pull_pages_drift_test.dart (step 8, TST2) | files: apps/mobile/test/sync/infrastructure/pull_pages_drift_test.dart; snapshot: 2e7ef4c |
+| E169 | 2026-12-10 23:27 | implementation | S33 started: fake_sync_server.dart (step 9, TST4 TST6) | |
+| E170 | 2026-12-10 23:27 | implementation | S33 done: fake_sync_server.dart (step 9, TST4 TST6) | files: apps/mobile/test/sync/support/fake_sync_server.dart (also exposes seed() and stored() so a test can plant a newer server version); snapshot: 7b2f5cf |
+| E171 | 2026-12-10 23:27 | implementation | S34 started: two_phones_round_trip_test.dart (step 10, TST4) | |
+| E172 | 2026-12-11 09:09 | implementation | S34 done: two_phones_round_trip_test.dart (step 10, TST4) | files: apps/mobile/test/sync/infrastructure/two_phones_round_trip_test.dart, test/sync/support/fake_sync_server.dart (imports Json from fakes.dart); snapshot: def7fe4; not run yet |
+| E173 | 2026-12-11 09:09 | implementation | S35 started: public syncApiProvider (step 11, TST6) | |
+| E174 | 2026-12-11 09:09 | implementation | S35 done: public syncApiProvider (step 11, TST6) | files: apps/mobile/lib/app/providers.dart; snapshot: e3d7476 |
+| E175 | 2026-12-11 09:09 | implementation | S36 started: sync_wiring_test.dart (step 12, TST6) | |
+| E176 | 2026-12-11 09:10 | implementation | S36 done: sync_wiring_test.dart (step 12, TST6) | files: apps/mobile/test/app/sync_wiring_test.dart; snapshot: 8882f94; plan said FakeSyncServer, test uses a subclass without pull so users sharing one fake do not pull each other's rows; not run yet |
+| E177 | 2026-12-11 09:10 | implementation | S37 started: lifecycle resume test in app_test.dart (step 13, TST5) | |
+| E178 | 2026-12-11 09:10 | implementation | S37 done: lifecycle resume test in app_test.dart (step 13, TST5) | files: apps/mobile/test/app/app_test.dart; snapshot: 103a155 |
+| E179 | 2026-12-11 09:10 | implementation | S38 started: sync_indicator_test.dart (step 14, TST7) | |
+| E180 | 2026-12-11 09:11 | implementation | S38 done: sync_indicator_test.dart (step 14, TST7) | files: apps/mobile/test/sync/presentation/sync_indicator_test.dart; snapshot: 34143f9; not run yet |
+| E181 | 2026-12-11 09:11 | implementation | S39 started: sync_settings_section_test.dart (step 15, TST8) | |
+| E182 | 2026-12-11 09:11 | implementation | S39 done: sync_settings_section_test.dart (step 15, TST8) | files: apps/mobile/test/sync/presentation/sync_settings_section_test.dart; snapshot: 34143f9; not run yet |
+| E183 | 2026-12-11 09:11 | implementation | S40 started: make lint, make test, make db-migrate test-go-db (step 16) | |
+| E184 | 2026-12-11 09:11 | implementation | S40 progress: make lint green (fixed format of 3 test files, one unnecessary import) | |
+| E185 | 2026-12-11 09:12 | implementation | S40 progress: db-migrate (after docker compose down -v on the local dev db) and test-go-db green, go test -v: no SKIP, new Go tests pass | |
+| E186 | 2026-12-11 09:19 | implementation | S40 done: make lint, make test, make db-migrate test-go-db (step 16) | lint ok (go + dart); test-go-db ok, go test -v: no SKIP; dart test: 644 passed. Fixed in new tests: lifecycle test used invalid paused->resumed (now full transition chain), indicator test started its engine after the providers subscribed (now before), wiring test cannot override authGatewayProvider twice (filtered out of appOverrides via Override.origin) and needs authStatus and currentUserId listened as the router does; files: apps/mobile/test/app/app_test.dart, test/app/sync_wiring_test.dart, test/sync/presentation/sync_indicator_test.dart, test/sync/support/fake_sync_server.dart (format) |
+| E187 | 2026-12-11 09:19 | implementation | finished | steps done 1-16 of fix-test-1.md (S25-S40), left none |
+| E188 | 2026-12-11 10:03 | implementation | Decision: test speed | user asked to cut test time; measured: dart widget tests ~85 of ~99 s cumulative (13 files), go products/infrastructure 23 s; user chose: speed up without deleting tests |
+| E189 | 2026-12-11 10:03 | implementation | Speed: Go test databases from a template | files: apps/api/internal/products/internal/infrastructure/repository_test.go (freshDatabase copies a migrated template per stopBefore, TestMain drops templates); products/infrastructure 23 s -> 9 s; lint-go 0 issues, make test-go-db green, no leftover databases; Dart: no change, daily loop is make test-fast (skips widget tests) |
+| E190 | 2026-12-11 10:04 | implementation | Decision: headroom: show | 195114 tokens saved (lifetime diff); estimated $0.75 compression + $33.66 cache = $34.41 |
