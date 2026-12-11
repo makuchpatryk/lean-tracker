@@ -262,6 +262,7 @@
 ### UF-006: Settings
 1. Sections: Goals, Reminders (up to 3 times), Language follows system (no manual switch), Delete account, Sign out.
 - **M2 scope:** the Settings screen has Goals (energy and macros summary, edit button), "Language and theme" ("Follows system settings.") and the button "Sign out". Reminders and Delete account arrive in M7.
+- **M7 delivered:** Reminders (up to 3 daily local notifications, times on the phone only) and Delete account (re-authentication, `DELETE /v1/account`, other phones wipe their data on `ACCOUNT_DELETED`). Architecture: AD17.
 - **Error states:** adding a fourth reminder is disabled with message "Maximum 3 reminders."
 
 ## 12. Functional Requirements

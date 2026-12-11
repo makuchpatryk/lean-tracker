@@ -31,7 +31,7 @@ make sync-contract   # copy apps/api/openapi.yaml to apps/mobile/openapi.yaml
 
 ## Configuration
 
-- API: copy `.env.example` (root) to `.env` and fill `SUPABASE_JWKS_URL`. Running the API on the host also needs `PORT` and `DATABASE_URL` from the same file. Leaving it empty starts the API, which then rejects every token.
+- API: copy `.env.example` (root) to `.env` and fill `SUPABASE_JWKS_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Running the API on the host also needs `PORT` and `DATABASE_URL` from the same file. Leaving `SUPABASE_JWKS_URL` empty starts the API, which then rejects every token. `SUPABASE_SERVICE_ROLE_KEY` is a secret: it lets the API delete users in Supabase Auth (account deletion). Locally `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless it is exported; hosted, it is a secret of the API deployment.
 - Mobile: copy `apps/mobile/env/example.json` to `apps/mobile/env/local.json` (git-ignored) and fill `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `API_BASE_URL`; run with `flutter run --dart-define-from-file=env/local.json`. Nothing secret goes in the repo.
 
 ## Local sign-in stack
