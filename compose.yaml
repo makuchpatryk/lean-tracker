@@ -19,6 +19,10 @@ services:
       # Local GoTrue behind the gateway (profile `auth`). With profile `app` alone this host does not
       # resolve: the API still starts and rejects every token.
       SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-http://auth-gateway/auth/v1/.well-known/jwks.json}
+      # Account deletion calls the Auth admin API at <SUPABASE_URL>/auth/v1/admin (FR-016). The key is a secret on a
+      # hosted project. `make run-api` fills it with the local key from .cache/auth/ unless it is already exported.
+      SUPABASE_URL: ${SUPABASE_URL:-http://auth-gateway}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
   # Local Supabase Auth (PRD D-71): GoTrue on our database, behind an nginx gateway that serves the
   # same /auth/v1 paths as a hosted project, with Mailpit catching the confirmation and reset mails.
   # Start with `make up`. Every password and key below is local only, not a secret.

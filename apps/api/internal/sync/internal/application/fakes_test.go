@@ -203,3 +203,15 @@ func (u *fakeUOW) Read(_ context.Context, fn func(domain.Querier) error) error {
 	u.reads++
 	return fn(fakeTx{u: u})
 }
+
+// fakeUsers is a domain.Users where every user exists unless listed in gone.
+type fakeUsers struct {
+	gone  map[string]bool
+	err   error
+	calls int
+}
+
+func (f *fakeUsers) Exists(_ context.Context, _ domain.Querier, userID string) (bool, error) {
+	f.calls++
+	return !f.gone[userID], f.err
+}

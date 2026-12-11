@@ -14,7 +14,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys up down db-migrate db-reset test-go-db run-api sync-contract check-contract
+.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -68,6 +68,11 @@ test-fast:
 auth-keys:
 	@test -f .cache/auth/jwt-keys.json || $(GO_RUN) $(GO_IMAGE) go run ./cmd/devjwk -out /work/.cache/auth/jwt-keys.json
 
+# A service-role token signed with that key (FR-016): the API sends it to the local Auth admin API to delete a user.
+# Rewritten on every run; the signing key stays the same, so a token the API already uses keeps working.
+service-role-key: auth-keys
+	$(GO_RUN) $(GO_IMAGE) go run ./cmd/devjwk -keys /work/.cache/auth/jwt-keys.json -service-role /work/.cache/auth/service-role.jwt
+
 up: auth-keys
 	docker compose --profile auth up -d --wait db auth auth-gateway mailpit
 
@@ -95,5 +100,6 @@ db-reset:
 test-go-db:
 	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:54322/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
-run-api:
-	docker compose --profile app up --build -d --wait
+# The API needs the Auth admin key: an exported SUPABASE_SERVICE_ROLE_KEY wins, otherwise the local token is used.
+run-api: service-role-key
+	SUPABASE_SERVICE_ROLE_KEY="$${SUPABASE_SERVICE_ROLE_KEY:-$$(cat .cache/auth/service-role.jwt)}" docker compose --profile app up --build -d --wait

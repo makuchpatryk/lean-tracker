@@ -70,6 +70,9 @@ const (
 // Reject returns the error a Store gives for a record it refuses.
 func Reject(code RejectionCode, reason string) error { return domain.Reject(code, reason) }
 
+// ErrAccountGone is what a sync request answers when the user in the token no longer exists in Auth.
+var ErrAccountGone = domain.ErrAccountGone
+
 // ErrInvalidRequest is what an EntryHistory returns for a malformed keyset.
 var ErrInvalidRequest = domain.ErrInvalidRequest
 
@@ -86,10 +89,11 @@ type Pool = infrastructure.Pool
 // implements EntryHistory (the diary's); history is the one that serves /v1/sync/entries.
 func New(pool Pool, clk clock.Clock, history EntryHistory, stores ...Store) *Handler {
 	uow := infrastructure.NewUnitOfWork(pool)
+	users := infrastructure.NewUsers()
 	return transport.NewHandler(
-		application.NewPush(uow, clk, stores),
-		application.NewPull(uow, stores),
-		application.NewEntries(uow, history),
+		application.NewPush(uow, clk, users, stores),
+		application.NewPull(uow, users, stores),
+		application.NewEntries(uow, users, history),
 	)
 }
 

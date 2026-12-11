@@ -392,3 +392,22 @@ func TestEntriesRejectsDatesWithATime(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }
+
+func TestDeletedAccountIs401AccountDeletedOnEveryRoute(t *testing.T) {
+	e := newEnv()
+	e.push.err, e.pull.err, e.entries.err = domain.ErrAccountGone, domain.ErrAccountGone, domain.ErrAccountGone
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodPost, "/v1/sync/push", `{}`},
+		{http.MethodGet, "/v1/sync/pull?cursor=0", ""},
+		{http.MethodGet, "/v1/sync/entries?from=2026-12-01&to=2026-12-02", ""},
+	} {
+		rec := e.do(t, tc.method, tc.path, tc.body, me)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s: status = %d, want 401", tc.method, tc.path, rec.Code)
+		}
+		if got := decodeBody[openapi.Error](t, rec); got.Code != openapi.ErrorCodeACCOUNTDELETED {
+			t.Errorf("%s %s: code = %s, want ACCOUNT_DELETED", tc.method, tc.path, got.Code)
+		}
+	}
+}

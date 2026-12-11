@@ -43,25 +43,31 @@ type PushResult struct {
 type Push struct {
 	uow    UnitOfWork
 	clock  clock.Clock
+	users  domain.Users
 	stores []domain.Store
 }
 
-// NewPush returns the use case writing through uow to the given stores, in this order.
-func NewPush(uow UnitOfWork, clk clock.Clock, stores []domain.Store) *Push {
-	return &Push{uow: uow, clock: clk, stores: stores}
+// NewPush returns the use case writing through uow to the given stores, in this order. users tells
+// whether the caller still exists.
+func NewPush(uow UnitOfWork, clk clock.Clock, users domain.Users, stores []domain.Store) *Push {
+	return &Push{uow: uow, clock: clk, users: users, stores: stores}
 }
 
 // Execute applies the batch in one transaction under the user's advisory lock. For each record it
 // decodes and validates through the owner's store, clamps its timestamps to the server's now, reads the
 // stored stamp, lets Resolve decide (last writer wins) and writes the winners in a savepoint of their
 // own: a refused record rolls back alone, the rest goes on. Any other error aborts the whole batch.
-// A batch over limits.SyncPushMax records is domain.ErrInvalidRequest.
+// A batch over limits.SyncPushMax records is domain.ErrInvalidRequest; a caller that no longer exists
+// is domain.ErrAccountGone.
 func (p *Push) Execute(ctx context.Context, userID string, in PushInput) (PushResult, error) {
 	if in.Total() > limits.SyncPushMax {
 		return PushResult{}, fmt.Errorf("%w: more than %d records", domain.ErrInvalidRequest, limits.SyncPushMax)
 	}
 	result := PushResult{Rejected: []Refusal{}, Versions: map[domain.Collection][]domain.Record{}}
 	err := p.uow.Write(ctx, userID, func(tx Tx) error {
+		if err := requireUser(ctx, p.users, tx, userID); err != nil {
+			return err
+		}
 		now := p.clock.Now()
 		for _, store := range p.stores {
 			payloads := in[store.Collection()]

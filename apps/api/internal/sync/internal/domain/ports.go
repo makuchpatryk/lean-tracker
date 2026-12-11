@@ -68,3 +68,10 @@ type EntryPage struct {
 type EntryHistory interface {
 	EntriesInRange(ctx context.Context, q Querier, userID string, from, to time.Time, after string, limit int) (EntryPage, error)
 }
+
+// Users tells whether a user still exists in Auth. Every sync request asks first, so a phone of a
+// deleted account learns it at its next contact with the server (FR-016).
+type Users interface {
+	// Exists reports whether userID is a user, on the snapshot or transaction of q.
+	Exists(ctx context.Context, q Querier, userID string) (bool, error)
+}
