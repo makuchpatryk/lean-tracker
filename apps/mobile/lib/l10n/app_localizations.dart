@@ -1213,6 +1213,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out anyway'**
   String get signOutAnyway;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get settingsReminders;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 3 daily reminders on this phone.'**
+  String get remindersHint;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'No reminders set.'**
+  String get remindersEmpty;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Add reminder'**
+  String get remindersAdd;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reminder'**
+  String get remindersRemove;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum 3 reminders.'**
+  String get remindersLimit;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder already exists at this time.'**
+  String get remindersDuplicate;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'The reminder could not be saved.'**
+  String get remindersNotSaved;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off. Reminders will not show until you allow them.'**
+  String get remindersPermissionMissing;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Open notification settings'**
+  String get remindersOpenSettings;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Lean Tracker'**
+  String get remindersNotificationTitle;
+
+  /// Reminders (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Log your meals'**
+  String get remindersNotificationBody;
+
+  /// Re-auth and account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'This is not your account.'**
+  String get errorNotYourAccount;
+
+  /// Re-auth and account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in did not finish. Try again.'**
+  String get errorReauthTimedOut;
+
+  /// Re-auth and account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'This account was deleted. Sign in with another account or create a new one.'**
+  String get signInNoticeAccountDeleted;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get settingsDeleteAccount;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account?'**
+  String get accountDeleteTitle;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes your account and all your data, including the products you added. It cannot be undone.'**
+  String get accountDeleteWarning;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'To confirm, prove it is you.'**
+  String get accountDeleteReauthHint;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get accountDeleteConfirm;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get accountPasswordLabel;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get accountContinueGoogle;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Apple'**
+  String get accountContinueApple;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password.'**
+  String get accountDeleteWrongPassword;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation was cancelled. Nothing was deleted.'**
+  String get accountDeleteCancelled;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Your account was not deleted.'**
+  String get accountDeleteOffline;
+
+  /// Account deletion (M7).
+  ///
+  /// In en, this message translates to:
+  /// **'The account could not be deleted. Try again.'**
+  String get accountDeleteFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -35,6 +35,7 @@ class SyncSettingsSection extends ConsumerWidget {
       SyncOutcome.offline => l10n.syncProblemOffline,
       SyncOutcome.failed => l10n.syncProblemFailed,
       SyncOutcome.unauthorized => l10n.syncProblemUnauthorized,
+      SyncOutcome.accountDeleted => l10n.syncProblemUnauthorized,
       SyncOutcome.ok || null => null,
     };
 

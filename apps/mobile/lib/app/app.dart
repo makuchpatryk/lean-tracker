@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth.dart';
 import '../l10n/app_localizations.dart';
+import '../reminders/reminders.dart';
 import '../sync/sync.dart';
 import '../ui/theme.dart';
+import 'account_gone.dart';
+import 'providers.dart';
 import 'router.dart';
 
 /// Root widget: DESIGN themes that follow the system light or dark setting, PL and EN text from ARB
@@ -53,19 +59,34 @@ class _SyncLifecycle extends ConsumerStatefulWidget {
 
 class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
   late final AppLifecycleListener _listener;
+  StreamSubscription<void>? _accountGone;
 
   @override
   void initState() {
     super.initState();
     _listener = AppLifecycleListener(
-      onStateChange: (state) => ref
-          .read(syncEngineProvider)
-          ?.setForeground(foreground: state == AppLifecycleState.resumed),
+      onStateChange: (state) {
+        final foreground = state == AppLifecycleState.resumed;
+        ref.read(syncEngineProvider)?.setForeground(foreground: foreground);
+        // Reminders follow the permission, the zone and the language, which can change while the app was
+        // away (FR-012).
+        if (foreground) unawaited(ref.read(rescheduleRemindersProvider)());
+      },
     );
+    // The reminders of the user who is signed in at start are scheduled too (FR-012).
+    if (ref.read(currentUserIdProvider) != null) {
+      unawaited(ref.read(rescheduleRemindersProvider)());
+    }
+    // The gateway reports a session whose user was deleted elsewhere (FR-016).
+    _accountGone = ref
+        .read(authGatewayProvider)
+        .accountGone
+        .listen((_) => ref.read(accountGoneProvider).handle());
   }
 
   @override
   void dispose() {
+    unawaited(_accountGone?.cancel());
     _listener.dispose();
     super.dispose();
   }
@@ -74,6 +95,16 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
   Widget build(BuildContext context) {
     // Reading the engine creates and starts it for the signed-in user; it stays alive while watched.
     ref.watch(syncEngineProvider);
+    // Sync reports a deleted account by its status: the same reaction (FR-016).
+    ref.listen(syncStatusProvider, (_, next) {
+      if (next.value?.problem == SyncOutcome.accountDeleted) {
+        unawaited(ref.read(accountGoneProvider).handle());
+      }
+    });
+    // The reminders of a new user are scheduled when the user changes (FR-012).
+    ref.listen(currentUserIdProvider, (_, userId) {
+      if (userId != null) unawaited(ref.read(rescheduleRemindersProvider)());
+    });
     return widget.child;
   }
 }

@@ -94,9 +94,15 @@ class ApiSync implements SyncApi {
     DioExceptionType.receiveTimeout ||
     DioExceptionType.connectionError => const ApiOffline(),
     DioExceptionType.badResponse when e.response?.statusCode == 401 =>
-      const ApiUnauthorized(),
+      _isAccountDeleted(e.response?.data)
+          ? const ApiAccountDeleted()
+          : const ApiUnauthorized(),
     _ => const ApiFailed(),
   };
+
+  /// The contract's error code of a 401 body. Only the code is read, never the message (AD5).
+  static bool _isAccountDeleted(Object? body) =>
+      body is Map && body['code'] == 'ACCOUNT_DELETED';
 
   static SyncPush _toPush(Rows batch) => SyncPush(
     entries: _list(batch['entries'], SyncEntry.fromJson),

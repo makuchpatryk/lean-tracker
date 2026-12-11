@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/app/app.dart';
 import 'package:lean_tracker/auth/auth.dart';
+import 'package:lean_tracker/reminders/reminders.dart';
 import 'package:lean_tracker/settings/settings.dart';
 import 'package:lean_tracker/sync/sync.dart';
 
+import '../../reminders/support.dart';
 import '../../support/fakes.dart';
 import '../../sync/application/fakes.dart';
 
@@ -24,6 +26,10 @@ Future<FakeAuthGateway> pumpLogin(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        reminderStoreProvider.overrideWithValue(FakeReminderStore()),
+        reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
+        reminderTextsProvider.overrideWithValue(FakeReminderTexts()),
+        openNotificationSettingsProvider.overrideWithValue(() async {}),
         authGatewayProvider.overrideWithValue(gateway),
         goalsRepositoryProvider.overrideWithValue(FakeGoalsRepository()),
         syncEngineProvider.overrideWithValue(null),

@@ -12,5 +12,7 @@ String authFailureText(AppLocalizations l10n, AuthFailure failure) =>
       EmailNotConfirmed() => l10n.errorEmailNotConfirmed,
       NoConnection() => l10n.errorNoConnection,
       SocialSignInFailed() => l10n.errorSocialSignIn,
+      NotYourAccount() => l10n.errorNotYourAccount,
+      ReauthTimedOut() => l10n.errorReauthTimedOut,
       UnknownAuthFailure() => l10n.errorUnknown,
     };

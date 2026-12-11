@@ -172,7 +172,8 @@ class SyncEngine implements SyncRunner {
     if (outcome.isOk) {
       _failures = 0;
       if (full) _startBackfill();
-    } else if (outcome == SyncOutcome.unauthorized) {
+    } else if (outcome == SyncOutcome.unauthorized ||
+        outcome == SyncOutcome.accountDeleted) {
       _stopped = true;
     } else {
       _scheduleRetry();
@@ -197,10 +198,11 @@ class SyncEngine implements SyncRunner {
     if (_backfilling != null) return;
     _backfilling = _backfill(isCancelled: () => _disposed).then((outcome) {
       _backfilling = null;
-      if (!_disposed && !outcome.isOk && outcome != SyncOutcome.unauthorized) {
-        _scheduleRetry();
-      }
-      if (outcome == SyncOutcome.unauthorized) _stopped = true;
+      final stops =
+          outcome == SyncOutcome.unauthorized ||
+          outcome == SyncOutcome.accountDeleted;
+      if (!_disposed && !outcome.isOk && !stops) _scheduleRetry();
+      if (stops) _stopped = true;
     });
   }
 

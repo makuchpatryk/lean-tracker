@@ -39,6 +39,11 @@ func RejectionOf(err error) (*Rejection, bool) {
 	return nil, false
 }
 
+// ErrAccountGone means the user in the token no longer exists in Auth: the account was deleted, for
+// example on another phone. Transport maps it to 401 ACCOUNT_DELETED so the phone wipes its local data
+// (FR-016).
+var ErrAccountGone = errors.New("sync: account no longer exists")
+
 // ErrInvalidRequest means the caller asked for something malformed (a bad range or keyset); transport
 // maps it to 400 VALIDATION_ERROR.
 var ErrInvalidRequest = errors.New("sync: invalid request")

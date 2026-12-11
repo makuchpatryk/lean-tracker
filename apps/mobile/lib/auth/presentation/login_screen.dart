@@ -10,6 +10,7 @@ import '../../ui/tokens.dart';
 import '../application/auth_gateway.dart';
 import '../domain/auth_failure.dart';
 import 'auth_controller.dart';
+import 'auth_providers.dart';
 import 'auth_failure_text.dart';
 
 /// Board "Logowanie": sign in, sign up, forgot password and social sign-in (UF-001).
@@ -68,6 +69,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Center(
                     child: Mascot(size: 120, semanticLabel: l10n.mascotLabel),
                   ),
+                  if (ref.watch(signInNoticeProvider) case final notice?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        switch (notice) {
+                          SignInNotice.accountDeleted =>
+                            l10n.signInNoticeAccountDeleted,
+                        },
+                        textAlign: TextAlign.center,
+                        style: nunito(
+                          15,
+                          AppWeights.semiBold,
+                          color: palette.ink,
+                        ),
+                      ),
+                    ),
                   Text(
                     l10n.appTitle,
                     textAlign: TextAlign.center,

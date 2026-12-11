@@ -10,7 +10,24 @@ import (
 const (
 	dsn     = "postgres://localhost:5432/db"
 	jwksURL = "https://example.supabase.co/auth/v1/.well-known/jwks.json"
+	baseURL = "https://example.supabase.co"
+	svcKey  = "service-role-key-value"
 )
+
+// base returns the minimal valid environment, with the given overrides; an empty value removes the variable.
+func base(overrides map[string]string) map[string]string {
+	vars := map[string]string{
+		"DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL, "SUPABASE_URL": baseURL, "SUPABASE_SERVICE_ROLE_KEY": svcKey,
+	}
+	for k, v := range overrides {
+		if v == "" {
+			delete(vars, k)
+			continue
+		}
+		vars[k] = v
+	}
+	return vars
+}
 
 func env(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
@@ -23,50 +40,21 @@ func TestLoad(t *testing.T) {
 		wantPort string
 		wantErr  []string // variable names the error must mention
 	}{
-		{
-			name:     "all set",
-			vars:     map[string]string{"PORT": "9000", "DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL},
-			wantPort: "9000",
-		},
-		{
-			name:     "port unset defaults to 8080",
-			vars:     map[string]string{"DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL},
-			wantPort: "8080",
-		},
-		{
-			name:    "missing DATABASE_URL",
-			vars:    map[string]string{"SUPABASE_JWKS_URL": jwksURL},
-			wantErr: []string{"DATABASE_URL"},
-		},
-		{
-			name:    "missing SUPABASE_JWKS_URL",
-			vars:    map[string]string{"DATABASE_URL": dsn},
-			wantErr: []string{"SUPABASE_JWKS_URL"},
-		},
-		{
-			name:    "JWKS URL without scheme",
-			vars:    map[string]string{"DATABASE_URL": dsn, "SUPABASE_JWKS_URL": "example.supabase.co/jwks"},
-			wantErr: []string{"SUPABASE_JWKS_URL"},
-		},
-		{
-			name:    "JWKS URL with a non-http scheme",
-			vars:    map[string]string{"DATABASE_URL": dsn, "SUPABASE_JWKS_URL": "ftp://example.supabase.co/jwks"},
-			wantErr: []string{"SUPABASE_JWKS_URL"},
-		},
-		{
-			name:    "port is not a number",
-			vars:    map[string]string{"PORT": "abc", "DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL},
-			wantErr: []string{"PORT"},
-		},
-		{
-			name:    "port above 65535",
-			vars:    map[string]string{"PORT": "70000", "DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL},
-			wantErr: []string{"PORT"},
-		},
+		{name: "all set", vars: base(map[string]string{"PORT": "9000"}), wantPort: "9000"},
+		{name: "port unset defaults to 8080", vars: base(nil), wantPort: "8080"},
+		{name: "missing DATABASE_URL", vars: base(map[string]string{"DATABASE_URL": ""}), wantErr: []string{"DATABASE_URL"}},
+		{name: "missing SUPABASE_JWKS_URL", vars: base(map[string]string{"SUPABASE_JWKS_URL": ""}), wantErr: []string{"SUPABASE_JWKS_URL"}},
+		{name: "JWKS URL without scheme", vars: base(map[string]string{"SUPABASE_JWKS_URL": "example.supabase.co/jwks"}), wantErr: []string{"SUPABASE_JWKS_URL"}},
+		{name: "JWKS URL with a non-http scheme", vars: base(map[string]string{"SUPABASE_JWKS_URL": "ftp://example.supabase.co/jwks"}), wantErr: []string{"SUPABASE_JWKS_URL"}},
+		{name: "missing SUPABASE_URL", vars: base(map[string]string{"SUPABASE_URL": ""}), wantErr: []string{"SUPABASE_URL"}},
+		{name: "SUPABASE_URL without scheme", vars: base(map[string]string{"SUPABASE_URL": "example.supabase.co"}), wantErr: []string{"SUPABASE_URL"}},
+		{name: "missing SUPABASE_SERVICE_ROLE_KEY", vars: base(map[string]string{"SUPABASE_SERVICE_ROLE_KEY": ""}), wantErr: []string{"SUPABASE_SERVICE_ROLE_KEY"}},
+		{name: "port is not a number", vars: base(map[string]string{"PORT": "abc"}), wantErr: []string{"PORT"}},
+		{name: "port above 65535", vars: base(map[string]string{"PORT": "70000"}), wantErr: []string{"PORT"}},
 		{
 			name:    "every problem is reported",
 			vars:    map[string]string{"PORT": "0"},
-			wantErr: []string{"PORT", "DATABASE_URL", "SUPABASE_JWKS_URL"},
+			wantErr: []string{"PORT", "DATABASE_URL", "SUPABASE_JWKS_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"},
 		},
 	}
 	for _, tt := range tests {
@@ -77,7 +65,8 @@ func TestLoad(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Load() error = %v, want nil", err)
 				}
-				if cfg.Port != tt.wantPort || cfg.DatabaseURL != dsn || cfg.SupabaseJWKSURL != jwksURL {
+				if cfg.Port != tt.wantPort || cfg.DatabaseURL != dsn || cfg.SupabaseJWKSURL != jwksURL ||
+					cfg.SupabaseURL != baseURL || cfg.SupabaseServiceRoleKey != svcKey {
 					t.Fatalf("Load() = %+v, want port %s and the given URLs", cfg, tt.wantPort)
 				}
 				return
@@ -96,14 +85,16 @@ func TestLoad(t *testing.T) {
 
 func TestLoadErrorNeverContainsValues(t *testing.T) {
 	_, err := config.Load(env(map[string]string{
-		"PORT":              "not-a-port-secret",
-		"DATABASE_URL":      "",
-		"SUPABASE_JWKS_URL": "s3cret-not-a-url",
+		"PORT":                      "not-a-port-secret",
+		"DATABASE_URL":              "",
+		"SUPABASE_JWKS_URL":         "s3cret-not-a-url",
+		"SUPABASE_URL":              "s3cret-also-not-a-url",
+		"SUPABASE_SERVICE_ROLE_KEY": "",
 	}))
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error")
 	}
-	for _, leaked := range []string{"not-a-port-secret", "s3cret-not-a-url"} {
+	for _, leaked := range []string{"not-a-port-secret", "s3cret-not-a-url", "s3cret-also-not-a-url"} {
 		if strings.Contains(err.Error(), leaked) {
 			t.Errorf("error %q echoes the value %q", err, leaked)
 		}

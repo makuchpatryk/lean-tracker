@@ -16,6 +16,11 @@ type Config struct {
 	Port            string // PORT, default "8080", must be 1–65535
 	DatabaseURL     string // DATABASE_URL, required
 	SupabaseJWKSURL string // SUPABASE_JWKS_URL, required, absolute http(s) URL
+
+	// SupabaseURL is the project URL without a path; the Auth admin API is {SUPABASE_URL}/auth/v1/admin (FR-016).
+	SupabaseURL string // SUPABASE_URL, required, absolute http(s) URL
+	// SupabaseServiceRoleKey authorises account deletion in Auth. A secret: only from the environment, never logged.
+	SupabaseServiceRoleKey string // SUPABASE_SERVICE_ROLE_KEY, required
 }
 
 // Load reads the configuration through getenv. The error names every missing or invalid variable and
@@ -25,6 +30,9 @@ func Load(getenv func(string) string) (Config, error) {
 		Port:            getenv("PORT"),
 		DatabaseURL:     getenv("DATABASE_URL"),
 		SupabaseJWKSURL: getenv("SUPABASE_JWKS_URL"),
+
+		SupabaseURL:            getenv("SUPABASE_URL"),
+		SupabaseServiceRoleKey: getenv("SUPABASE_SERVICE_ROLE_KEY"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = defaultPort
@@ -42,6 +50,15 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, errors.New("SUPABASE_JWKS_URL is required"))
 	case !isAbsoluteHTTPURL(cfg.SupabaseJWKSURL):
 		problems = append(problems, errors.New("SUPABASE_JWKS_URL must be an absolute http(s) URL"))
+	}
+	switch {
+	case cfg.SupabaseURL == "":
+		problems = append(problems, errors.New("SUPABASE_URL is required"))
+	case !isAbsoluteHTTPURL(cfg.SupabaseURL):
+		problems = append(problems, errors.New("SUPABASE_URL must be an absolute http(s) URL"))
+	}
+	if cfg.SupabaseServiceRoleKey == "" {
+		problems = append(problems, errors.New("SUPABASE_SERVICE_ROLE_KEY is required"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)

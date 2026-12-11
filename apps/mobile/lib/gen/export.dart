@@ -6,6 +6,7 @@
 export 'fallback/fallback_client.dart';
 export 'products/products_client.dart';
 export 'sync/sync_client.dart';
+export 'account/account_client.dart';
 // Data classes
 export 'models/health.dart';
 export 'models/error_code.dart';

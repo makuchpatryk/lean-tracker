@@ -66,6 +66,8 @@ func (h *Handler) SyncPush(ctx context.Context, request openapi.SyncPushRequestO
 			return openapi.SyncPush500JSONResponse{InternalErrorJSONResponse: internalError(ctx, err)}, nil
 		}
 		return openapi.SyncPush200JSONResponse(body), nil
+	case errors.Is(err, domain.ErrAccountGone):
+		return openapi.SyncPush401JSONResponse{UnauthorizedJSONResponse: accountDeleted()}, nil
 	case errors.Is(err, domain.ErrInvalidRequest):
 		return openapi.SyncPush400JSONResponse(pushRefusal(errTooManyRecords)), nil
 	default:
@@ -91,6 +93,9 @@ func (h *Handler) SyncPull(ctx context.Context, request openapi.SyncPullRequestO
 		from = &day
 	}
 	result, err := h.pull.Execute(ctx, userID, request.Params.Cursor, from)
+	if errors.Is(err, domain.ErrAccountGone) {
+		return openapi.SyncPull401JSONResponse{UnauthorizedJSONResponse: accountDeleted()}, nil
+	}
 	if err != nil {
 		return openapi.SyncPull500JSONResponse{InternalErrorJSONResponse: internalError(ctx, err)}, nil
 	}
@@ -128,6 +133,8 @@ func (h *Handler) SyncEntries(ctx context.Context, request openapi.SyncEntriesRe
 			return openapi.SyncEntries500JSONResponse{InternalErrorJSONResponse: internalError(ctx, err)}, nil
 		}
 		return openapi.SyncEntries200JSONResponse(body), nil
+	case errors.Is(err, domain.ErrAccountGone):
+		return openapi.SyncEntries401JSONResponse{UnauthorizedJSONResponse: accountDeleted()}, nil
 	case errors.Is(err, domain.ErrInvalidRequest):
 		return openapi.SyncEntries400JSONResponse(validationBody("from, to or after is not valid.")), nil
 	default:
@@ -272,6 +279,12 @@ func validationBody(message string) openapi.Error {
 // unauthorized is a defensive answer: the JWT middleware already rejects requests without a user.
 func unauthorized() openapi.UnauthorizedJSONResponse {
 	return openapi.UnauthorizedJSONResponse{Code: openapi.ErrorCodeUNAUTHORIZED, Message: "Sign in required."}
+}
+
+// accountDeleted is the 401 for a valid token of a user that no longer exists; the phone wipes its local
+// data on this code (FR-016).
+func accountDeleted() openapi.UnauthorizedJSONResponse {
+	return openapi.UnauthorizedJSONResponse{Code: openapi.ErrorCodeACCOUNTDELETED, Message: "The account was deleted."}
 }
 
 // internalError logs the cause (never the request body) and returns a fixed body that leaks nothing.

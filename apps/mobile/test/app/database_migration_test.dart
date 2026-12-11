@@ -5,8 +5,9 @@ import 'package:lean_tracker/app/database.dart';
 
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v2.dart' as v2;
+import 'generated_migrations/schema_v3.dart' as v3;
 
-// The migration from the M5 database (v2) to the sync database (v3, D-77). The data below is what an M5
+// The migration from the M5 database (v2) to the sync database (v3, D-77), and on to the reminders (v4). The data below is what an M5
 // phone holds: entries, own products, favorites (with duplicates, since v2 had no unique key), recents
 // and the cached goals.
 void main() {
@@ -46,7 +47,7 @@ void main() {
     }
     await old.close();
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
     addTearDown(db.close);
     return db;
   }
@@ -55,12 +56,12 @@ void main() {
     for (final row in await db.customSelect(sql).get()) row.data,
   ];
 
-  test('the migrated schema equals the v3 schema', () async {
+  test('the migrated schema equals the v4 schema', () async {
     final schema = await verifier.schemaAt(2);
     final db = AppDatabase(schema.newConnection());
     addTearDown(db.close);
 
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
   });
 
   test('every row the phone already holds becomes pending (D-77)', () async {
@@ -199,4 +200,26 @@ void main() {
     expect(await rows(db, 'SELECT pending FROM diary_entries'), isEmpty);
     expect(await rows(db, 'SELECT cursor FROM sync_state'), isEmpty);
   });
+
+  test(
+    'v3 to v4 adds the empty reminders table and keeps the data (M7)',
+    () async {
+      final schema = await verifier.schemaAt(3);
+      final old = v3.DatabaseAtV3(schema.newConnection());
+      await old.customStatement(
+        "INSERT INTO user_settings (user_id, goal_kcal, goal_protein_g, goal_fat_g, goal_carbs_g, updated_at, pending) "
+        "VALUES ('u1', 2000, 100, 60, 250, 1796000000, 0)",
+      );
+      await old.close();
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 4);
+
+      expect(await rows(db, 'SELECT user_id FROM reminders'), isEmpty);
+      expect(await rows(db, 'SELECT goal_kcal FROM user_settings'), [
+        {'goal_kcal': 2000},
+      ]);
+    },
+  );
 }

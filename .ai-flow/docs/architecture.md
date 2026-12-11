@@ -63,10 +63,11 @@ The code is organised in rings. The inner rings hold what the app *is* (business
 | Mobile state and routing | Riverpod, `go_router` | Providers declared in `app/`; routing in `app/` (AD9) |
 | Device storage | Drift (SQLite) | Local database; each module owns its tables (AD12) |
 | Mobile auth client | `supabase_flutter` | Talks to Supabase Auth; used only in `infrastructure` |
+| Mobile reminders | `flutter_local_notifications`, `timezone`, `flutter_timezone` | Daily local notifications and the device time zone; used only in `reminders/infrastructure` behind the `ReminderScheduler` port (AD17) |
 | Barcode scan | `mobile_scanner`, `app_settings` | Camera scan and the link to system settings; used only in `infrastructure`, screens get them through builder providers set in `app/` |
 | API (`apps/api`) | Go, `net/http` | HTTP server; module `transport` implements the generated server interface |
 | API data access | pgx, SQL migrations | Postgres access from `infrastructure` repositories; `pg_trgm` trigram index for name search; migrations are forward-only |
-| Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml` |
+| Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml`; the Auth admin API (service-role key, env only) deletes a user in `account` (AD17) |
 | Contract | OpenAPI (`apps/api/openapi.yaml`) | Wire contract; Go server stubs and the Dart client are generated from it |
 | Tooling | Makefile, Docker-run toolchain, `golangci-lint` | `make gen`, `make lint`, `make test`, local database and API |
 
@@ -187,6 +188,8 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 15. **AD15** — The weekly summary is the mobile-only module `summary` (domain aggregation, `WatchWeekSummary`, a `CustomPaint` chart, no chart dependency). It reads entries through its own port `WeekEntries` and takes its goals as its own `WeekGoals` type (AD3); `app/` adapts `EntryRepository.watchRange` and the diary goals. `CopyMeal` writes its copies through `EntryRepository.saveAll`, one transaction, so a failed copy leaves nothing behind.
 
 16. **AD16** — Sync (M6) is generic and the phone is local-first. Each module that owns syncable rows implements a `SyncSource` on the phone (`lib/sync/sync.dart`: `pending`, `markSynced`, `applyRemote`, `discard`, `clear`, contract JSON) and a `sync.Store` on the API (public package `internal/sync`: `Decode`, `Stored`, `Put`, `Changes`; the Go `Querier` carries the open transaction); `app/` and `cmd/api` register them, `sync` imports no feature module. The contract is `POST /v1/sync/push`, `GET /v1/sync/pull` and `GET /v1/sync/entries`. A write bumps `server_seq` from the global sequence `sync_seq`, which is the pull cursor; a push runs in one transaction under `pg_advisory_xact_lock` of the user, one SAVEPOINT per record, and a pull reads one snapshot, so the cursor never skips a record. Conflicts are decided on the server by `updated_at` of the whole record (`sync/internal/domain`: `Clamp`, `Resolve`, `Classify`). The phone marks unsent rows with `pending`.
+
+17. **AD17** — Reminders and account deletion (M7). `reminders` is the mobile-only module: up to three daily local notifications (`flutter_local_notifications` with an inexact daily schedule, so no exact-alarm permission); the times live in the Drift table `reminders` (schema v4) and are not synced. The plugin is used only in `reminders/infrastructure` behind the `ReminderScheduler` port, and `app/` reschedules on resume, on a new user and on sign-out. `account` (mobile and API) deletes the account: re-authentication goes through new `AuthGateway` methods (password, or the provider again), and `DELETE /v1/account` deletes the user's rows in one transaction and then the Auth user through the GoTrue admin API with the service-role key, which comes only from the environment. A repeated call finishes a half-done deletion. `account` declares its own ports and imports neither `auth` nor `sync` (AD3); `app/` adapts them. Sync answers `401 ACCOUNT_DELETED` for a valid token of a user that no longer exists, and the phone wipes its local data without a dialog.
 
 ## Diagrams
 

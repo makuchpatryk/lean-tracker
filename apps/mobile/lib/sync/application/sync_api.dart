@@ -39,6 +39,12 @@ final class ApiUnauthorized<T> extends ApiResult<T> {
   const ApiUnauthorized();
 }
 
+/// A valid token of a user that no longer exists: the account was deleted, on this phone or another one
+/// (FR-016). The phone wipes its local data without asking.
+final class ApiAccountDeleted<T> extends ApiResult<T> {
+  const ApiAccountDeleted();
+}
+
 /// The server answered with an error, or with something that is not the contract.
 final class ApiFailed<T> extends ApiResult<T> {
   const ApiFailed();

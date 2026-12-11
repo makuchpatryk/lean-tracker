@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/lean-tracker/apps/api/internal/account"
 	"example.com/lean-tracker/apps/api/internal/diary"
 	"example.com/lean-tracker/apps/api/internal/kernel/clock"
 	"example.com/lean-tracker/apps/api/internal/platform/config"
@@ -61,6 +62,7 @@ func run(getenv func(string) string) error {
 		HealthServer:   httpapi.NewHealthServer(pool),
 		ProductHandler: products.New(pool),
 		Handler:        sync.New(pool, clock.System{}, entries, stores...),
+		AccountHandler: account.New(pool, account.NewAuthAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)),
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

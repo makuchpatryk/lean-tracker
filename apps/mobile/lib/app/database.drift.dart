@@ -11,7 +11,9 @@ import 'package:lean_tracker/products/infrastructure/favorites_table.drift.dart'
     as i4;
 import 'package:lean_tracker/products/infrastructure/recents_table.drift.dart'
     as i5;
-import 'package:lean_tracker/sync/infrastructure/sync_tables.drift.dart' as i6;
+import 'package:lean_tracker/reminders/infrastructure/reminders_table.drift.dart'
+    as i6;
+import 'package:lean_tracker/sync/infrastructure/sync_tables.drift.dart' as i7;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -24,8 +26,9 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i5.$RecentProductsTable recentProducts = i5.$RecentProductsTable(
     this,
   );
-  late final i6.$SyncStatesTable syncStates = i6.$SyncStatesTable(this);
-  late final i6.$SyncFetchedDaysTable syncFetchedDays = i6
+  late final i6.$RemindersTable reminders = i6.$RemindersTable(this);
+  late final i7.$SyncStatesTable syncStates = i7.$SyncStatesTable(this);
+  late final i7.$SyncFetchedDaysTable syncFetchedDays = i7
       .$SyncFetchedDaysTable(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -37,6 +40,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     ownProducts,
     favoriteProducts,
     recentProducts,
+    reminders,
     syncStates,
     syncFetchedDays,
     i1.diaryEntriesUserDateIdx,
@@ -58,8 +62,10 @@ class $AppDatabaseManager {
       i4.$$FavoriteProductsTableTableManager(_db, _db.favoriteProducts);
   i5.$$RecentProductsTableTableManager get recentProducts =>
       i5.$$RecentProductsTableTableManager(_db, _db.recentProducts);
-  i6.$$SyncStatesTableTableManager get syncStates =>
-      i6.$$SyncStatesTableTableManager(_db, _db.syncStates);
-  i6.$$SyncFetchedDaysTableTableManager get syncFetchedDays =>
-      i6.$$SyncFetchedDaysTableTableManager(_db, _db.syncFetchedDays);
+  i6.$$RemindersTableTableManager get reminders =>
+      i6.$$RemindersTableTableManager(_db, _db.reminders);
+  i7.$$SyncStatesTableTableManager get syncStates =>
+      i7.$$SyncStatesTableTableManager(_db, _db.syncStates);
+  i7.$$SyncFetchedDaysTableTableManager get syncFetchedDays =>
+      i7.$$SyncFetchedDaysTableTableManager(_db, _db.syncFetchedDays);
 }

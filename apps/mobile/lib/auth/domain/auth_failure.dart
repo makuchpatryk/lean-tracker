@@ -38,6 +38,18 @@ final class SocialSignInFailed extends AuthFailure {
   const SocialSignInFailed();
 }
 
+/// Re-authentication ended with another account than the signed-in one (FR-016): the user is signed out
+/// and the account is not touched.
+final class NotYourAccount extends AuthFailure {
+  const NotYourAccount();
+}
+
+/// Re-authentication with Google or Apple was not finished in time (the user did not return from the
+/// browser).
+final class ReauthTimedOut extends AuthFailure {
+  const ReauthTimedOut();
+}
+
 /// Anything else. The cause is not shown to the user.
 final class UnknownAuthFailure extends AuthFailure {
   const UnknownAuthFailure();

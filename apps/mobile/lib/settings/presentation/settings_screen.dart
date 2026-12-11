@@ -16,6 +16,8 @@ class SettingsScreen extends ConsumerWidget {
     required this.onOpenAbout,
     required this.onSignOut,
     this.syncSection,
+    this.remindersSection,
+    this.onDeleteAccount,
     super.key,
   });
 
@@ -25,6 +27,12 @@ class SettingsScreen extends ConsumerWidget {
 
   /// The sync block (last sync, "Sync now"). `app/` plugs it in, so the module does not know sync.
   final Widget? syncSection;
+
+  /// The reminders block (FR-012). `app/` plugs it in, so the module does not know the reminders module.
+  final Widget? remindersSection;
+
+  /// Opens the account deletion (FR-016). Null hides the button.
+  final VoidCallback? onDeleteAccount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -128,6 +136,10 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     sync,
                   ],
+                  if (remindersSection case final reminders?) ...[
+                    const SizedBox(height: 12),
+                    reminders,
+                  ],
                   const SizedBox(height: 12),
                   section(l10n.settingsLanguageTheme, [
                     Padding(
@@ -161,6 +173,22 @@ class SettingsScreen extends ConsumerWidget {
                   ]),
                   const SizedBox(height: 12),
                   SecondaryButton(label: l10n.signOut, onPressed: onSignOut),
+                  if (onDeleteAccount case final onDelete?) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      button: true,
+                      child: TextButton(
+                        onPressed: onDelete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: palette.error,
+                          minimumSize: const Size.fromHeight(
+                            AppSpacing.touchTarget,
+                          ),
+                        ),
+                        child: Text(l10n.settingsDeleteAccount),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.gap),
                 ],
               ),

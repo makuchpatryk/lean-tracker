@@ -19,11 +19,15 @@ type PullResult struct {
 // Pull returns the changes of a user after a server cursor.
 type Pull struct {
 	uow    UnitOfWork
+	users  domain.Users
 	stores []domain.Store
 }
 
-// NewPull returns the use case reading through uow from the given stores.
-func NewPull(uow UnitOfWork, stores []domain.Store) *Pull { return &Pull{uow: uow, stores: stores} }
+// NewPull returns the use case reading through uow from the given stores. users tells whether the
+// caller still exists.
+func NewPull(uow UnitOfWork, users domain.Users, stores []domain.Store) *Pull {
+	return &Pull{uow: uow, users: users, stores: stores}
+}
 
 // Execute reads, from one snapshot, the changes of every store after cursor (entriesFrom limits diary
 // entries to that date and later), merges them by server_seq and cuts the page at limits.SyncPageMax.
@@ -34,6 +38,9 @@ func (p *Pull) Execute(ctx context.Context, userID string, cursor int64, entries
 	var all []taggedChange
 	full := false
 	err := p.uow.Read(ctx, func(q domain.Querier) error {
+		if err := requireUser(ctx, p.users, q, userID); err != nil {
+			return err
+		}
 		for _, store := range p.stores {
 			changes, err := store.Changes(ctx, q, userID, cursor, limits.SyncPageMax, entriesFrom)
 			if err != nil {

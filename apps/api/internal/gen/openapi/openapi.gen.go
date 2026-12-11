@@ -37,17 +37,23 @@ func (e BaseUnit) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeDUPLICATEBARCODE ErrorCode = "DUPLICATE_BARCODE"
-	ErrorCodeFORBIDDEN        ErrorCode = "FORBIDDEN"
-	ErrorCodeINTERNALERROR    ErrorCode = "INTERNAL_ERROR"
-	ErrorCodePRODUCTNOTFOUND  ErrorCode = "PRODUCT_NOT_FOUND"
-	ErrorCodeUNAUTHORIZED     ErrorCode = "UNAUTHORIZED"
-	ErrorCodeVALIDATIONERROR  ErrorCode = "VALIDATION_ERROR"
+	ErrorCodeACCOUNTDELETED      ErrorCode = "ACCOUNT_DELETED"
+	ErrorCodeACCOUNTDELETEFAILED ErrorCode = "ACCOUNT_DELETE_FAILED"
+	ErrorCodeDUPLICATEBARCODE    ErrorCode = "DUPLICATE_BARCODE"
+	ErrorCodeFORBIDDEN           ErrorCode = "FORBIDDEN"
+	ErrorCodeINTERNALERROR       ErrorCode = "INTERNAL_ERROR"
+	ErrorCodePRODUCTNOTFOUND     ErrorCode = "PRODUCT_NOT_FOUND"
+	ErrorCodeUNAUTHORIZED        ErrorCode = "UNAUTHORIZED"
+	ErrorCodeVALIDATIONERROR     ErrorCode = "VALIDATION_ERROR"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case ErrorCodeACCOUNTDELETED:
+		return true
+	case ErrorCodeACCOUNTDELETEFAILED:
+		return true
 	case ErrorCodeDUPLICATEBARCODE:
 		return true
 	case ErrorCodeFORBIDDEN:
@@ -418,6 +424,9 @@ type SyncPushJSONRequestBody = SyncPush
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// DeleteAccount Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
+	// (DELETE /v1/account)
+	DeleteAccount(w http.ResponseWriter, r *http.Request)
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -446,6 +455,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// DeleteAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -765,6 +788,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sync/push", wrapper.SyncPush)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/sync/pull", wrapper.SyncPull)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/sync/entries", wrapper.SyncEntries)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/account", wrapper.DeleteAccount)
 
 	return m
 }
@@ -772,6 +796,63 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type InternalErrorJSONResponse Error
 
 type UnauthorizedJSONResponse Error
+
+type DeleteAccountRequestObject struct {
+}
+
+type DeleteAccountResponseObject interface {
+	VisitDeleteAccountResponse(w http.ResponseWriter) error
+}
+
+type DeleteAccount204Response struct {
+}
+
+func (response DeleteAccount204Response) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAccount401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteAccount401JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccount500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccount502JSONResponse Error
+
+func (response DeleteAccount502JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -1130,6 +1211,9 @@ func (response SyncPush500JSONResponse) VisitSyncPushResponse(w http.ResponseWri
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// DeleteAccount Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
+	// (DELETE /v1/account)
+	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -1190,6 +1274,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// DeleteAccount operation middleware
+func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	var request DeleteAccountRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAccount(ctx, request.(DeleteAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
+		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware

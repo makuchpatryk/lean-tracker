@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func newPullEnv() *pullEnv {
 	seq := new(int64)
 	entries, products := newFakeStore(domain.Entries, seq), newFakeStore(domain.Products, seq)
 	uow := &fakeUOW{stores: []*fakeStore{entries, products}}
-	return &pullEnv{entries: entries, products: products, uow: uow, pull: application.NewPull(uow, []domain.Store{entries, products})}
+	return &pullEnv{entries: entries, products: products, uow: uow, pull: application.NewPull(uow, &fakeUsers{}, []domain.Store{entries, products})}
 }
 
 func TestPullMergesStoresInServerSeqOrder(t *testing.T) {
@@ -120,5 +121,18 @@ func TestPullPassesEntriesFromToEveryStoreAndReadsOnOneSnapshot(t *testing.T) {
 
 	if env.entries.lastFrom == nil || !env.entries.lastFrom.Equal(from) || env.uow.reads != 1 {
 		t.Fatalf("from=%v reads=%d; want the date passed on and one snapshot", env.entries.lastFrom, env.uow.reads)
+	}
+}
+
+func TestPullOfADeletedAccountIsRefusedBeforeAnyRead(t *testing.T) {
+	seq := new(int64)
+	entries := newFakeStore(domain.Entries, seq)
+	entries.seed(user, "e1", now)
+	pull := application.NewPull(&fakeUOW{stores: []*fakeStore{entries}}, &fakeUsers{gone: map[string]bool{user: true}}, []domain.Store{entries})
+
+	res, err := pull.Execute(context.Background(), user, 0, nil)
+
+	if !errors.Is(err, domain.ErrAccountGone) || len(res.Changes) != 0 {
+		t.Fatalf("res=%+v err=%v, want ErrAccountGone and no changes", res, err)
 	}
 }

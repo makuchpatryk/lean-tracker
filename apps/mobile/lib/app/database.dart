@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../diary/diary.dart';
 import '../products/products.dart';
+import '../reminders/reminders.dart';
 import '../settings/settings.dart';
 import '../sync/sync.dart';
 import 'database.drift.dart';
@@ -16,6 +17,7 @@ import 'database.drift.dart';
     OwnProducts,
     FavoriteProducts,
     RecentProducts,
+    Reminders,
     SyncStates,
     SyncFetchedDays,
   ],
@@ -28,9 +30,10 @@ class AppDatabase extends $AppDatabase {
   AppDatabase.open() : super(driftDatabase(name: 'lean_tracker'));
 
   /// v1: diary entries and cached goals (M2, M3). v2: own products, favorites and recents (M4). v3: sync
-  /// (M6): `pending` on every synced table, `updated_at` on the goals, the sync tables.
+  /// (M6): `pending` on every synced table, `updated_at` on the goals, the sync tables. v4: the daily reminder
+  /// times (M7).
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +47,7 @@ class AppDatabase extends $AppDatabase {
         await m.createTable(recentProducts);
       }
       if (from < 3) await _upgradeToSync(m, hadProducts: from >= 2);
+      if (from < 4) await m.createTable(reminders);
     },
   );
 

@@ -28,7 +28,7 @@ func TestEntriesDelegatesToTheDiaryWithThePageLimit(t *testing.T) {
 	uow := &fakeUOW{}
 	from, to := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 
-	page, err := application.NewEntries(uow, history).Execute(context.Background(), user, from, to, "prev")
+	page, err := application.NewEntries(uow, &fakeUsers{}, history).Execute(context.Background(), user, from, to, "prev")
 
 	if err != nil || !page.HasOlder || page.NextAfter != "k" {
 		t.Fatalf("page=%+v err=%v", page, err)
@@ -42,7 +42,7 @@ func TestEntriesRejectsRangeEndingBeforeItStarts(t *testing.T) {
 	history := &fakeHistory{}
 	from := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 
-	_, err := application.NewEntries(&fakeUOW{}, history).Execute(context.Background(), user, from, from.AddDate(0, 0, -1), "")
+	_, err := application.NewEntries(&fakeUOW{}, &fakeUsers{}, history).Execute(context.Background(), user, from, from.AddDate(0, 0, -1), "")
 
 	if !errors.Is(err, domain.ErrInvalidRequest) || history.limit != 0 {
 		t.Fatalf("err=%v limit=%d", err, history.limit)
@@ -53,9 +53,20 @@ func TestEntriesPassesDiaryErrorsOn(t *testing.T) {
 	history := &fakeHistory{err: domain.ErrInvalidRequest}
 	day := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 
-	_, err := application.NewEntries(&fakeUOW{}, history).Execute(context.Background(), user, day, day, "garbage")
+	_, err := application.NewEntries(&fakeUOW{}, &fakeUsers{}, history).Execute(context.Background(), user, day, day, "garbage")
 
 	if !errors.Is(err, domain.ErrInvalidRequest) {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestEntriesOfADeletedAccountAreRefusedBeforeTheDiaryIsRead(t *testing.T) {
+	history := &fakeHistory{}
+	day := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+
+	_, err := application.NewEntries(&fakeUOW{}, &fakeUsers{gone: map[string]bool{user: true}}, history).Execute(context.Background(), user, day, day, "")
+
+	if !errors.Is(err, domain.ErrAccountGone) || history.limit != 0 {
+		t.Fatalf("err=%v limit=%d, want ErrAccountGone and no diary read", err, history.limit)
 	}
 }

@@ -898,5 +898,113 @@
   "signOutAnyway": "Sign out anyway",
   "@signOutAnyway": {
     "description": "Button of the sign-out warning that signs out and deletes the unsent changes."
+  },
+  "settingsReminders": "Reminders",
+  "@settingsReminders": {
+    "description": "Reminders (M7)."
+  },
+  "remindersHint": "Up to 3 daily reminders on this phone.",
+  "@remindersHint": {
+    "description": "Reminders (M7)."
+  },
+  "remindersEmpty": "No reminders set.",
+  "@remindersEmpty": {
+    "description": "Reminders (M7)."
+  },
+  "remindersAdd": "Add reminder",
+  "@remindersAdd": {
+    "description": "Reminders (M7)."
+  },
+  "remindersRemove": "Remove reminder",
+  "@remindersRemove": {
+    "description": "Reminders (M7)."
+  },
+  "remindersLimit": "Maximum 3 reminders.",
+  "@remindersLimit": {
+    "description": "Reminders (M7)."
+  },
+  "remindersDuplicate": "A reminder already exists at this time.",
+  "@remindersDuplicate": {
+    "description": "Reminders (M7)."
+  },
+  "remindersNotSaved": "The reminder could not be saved.",
+  "@remindersNotSaved": {
+    "description": "Reminders (M7)."
+  },
+  "remindersPermissionMissing": "Notifications are off. Reminders will not show until you allow them.",
+  "@remindersPermissionMissing": {
+    "description": "Reminders (M7)."
+  },
+  "remindersOpenSettings": "Open notification settings",
+  "@remindersOpenSettings": {
+    "description": "Reminders (M7)."
+  },
+  "remindersNotificationTitle": "Lean Tracker",
+  "@remindersNotificationTitle": {
+    "description": "Reminders (M7)."
+  },
+  "remindersNotificationBody": "Log your meals",
+  "@remindersNotificationBody": {
+    "description": "Reminders (M7)."
+  },
+  "errorNotYourAccount": "This is not your account.",
+  "@errorNotYourAccount": {
+    "description": "Re-auth and account deletion (M7)."
+  },
+  "errorReauthTimedOut": "Sign-in did not finish. Try again.",
+  "@errorReauthTimedOut": {
+    "description": "Re-auth and account deletion (M7)."
+  },
+  "signInNoticeAccountDeleted": "This account was deleted. Sign in with another account or create a new one.",
+  "@signInNoticeAccountDeleted": {
+    "description": "Re-auth and account deletion (M7)."
+  },
+  "settingsDeleteAccount": "Delete account",
+  "@settingsDeleteAccount": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteTitle": "Delete account?",
+  "@accountDeleteTitle": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteWarning": "This permanently deletes your account and all your data, including the products you added. It cannot be undone.",
+  "@accountDeleteWarning": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteReauthHint": "To confirm, prove it is you.",
+  "@accountDeleteReauthHint": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteConfirm": "Delete account",
+  "@accountDeleteConfirm": {
+    "description": "Account deletion (M7)."
+  },
+  "accountPasswordLabel": "Password",
+  "@accountPasswordLabel": {
+    "description": "Account deletion (M7)."
+  },
+  "accountContinueGoogle": "Continue with Google",
+  "@accountContinueGoogle": {
+    "description": "Account deletion (M7)."
+  },
+  "accountContinueApple": "Continue with Apple",
+  "@accountContinueApple": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteWrongPassword": "Wrong password.",
+  "@accountDeleteWrongPassword": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteCancelled": "Confirmation was cancelled. Nothing was deleted.",
+  "@accountDeleteCancelled": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteOffline": "No connection. Your account was not deleted.",
+  "@accountDeleteOffline": {
+    "description": "Account deletion (M7)."
+  },
+  "accountDeleteFailed": "The account could not be deleted. Try again.",
+  "@accountDeleteFailed": {
+    "description": "Account deletion (M7)."
   }
 }

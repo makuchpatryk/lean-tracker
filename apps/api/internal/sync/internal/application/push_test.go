@@ -25,7 +25,7 @@ func newPushEnv() *pushEnv {
 	seq := new(int64)
 	store := newFakeStore(domain.Entries, seq)
 	uow := &fakeUOW{stores: []*fakeStore{store}}
-	return &pushEnv{store: store, uow: uow, seq: seq, push: application.NewPush(uow, fixedClock{now}, []domain.Store{store})}
+	return &pushEnv{store: store, uow: uow, seq: seq, push: application.NewPush(uow, fixedClock{now}, &fakeUsers{}, []domain.Store{store})}
 }
 
 func (e *pushEnv) run(t *testing.T, records ...json.RawMessage) application.PushResult {
@@ -289,7 +289,7 @@ func TestPushRollsBackARefusedRecordsWritesWithItsSavepoint(t *testing.T) {
 	// The savepoint of a refused record undoes what the store wrote before refusing.
 	env := newPushEnv()
 	failing := &writeThenRefuse{fakeStore: env.store}
-	push := application.NewPush(env.uow, fixedClock{now}, []domain.Store{failing})
+	push := application.NewPush(env.uow, fixedClock{now}, &fakeUsers{}, []domain.Store{failing})
 
 	res, err := push.Execute(context.Background(), user, application.PushInput{domain.Entries: {payload("a", now.Add(-time.Minute), "")}})
 
@@ -313,7 +313,7 @@ func TestPushCallsAfterPushOnceForACollectionWithRecordsAndNotForOthers(t *testi
 	entries := &afterPushStore{newFakeStore(domain.Entries, seq)}
 	recents := &afterPushStore{newFakeStore(domain.Recents, seq)}
 	uow := &fakeUOW{stores: []*fakeStore{entries.fakeStore, recents.fakeStore}}
-	push := application.NewPush(uow, fixedClock{now}, []domain.Store{entries, recents})
+	push := application.NewPush(uow, fixedClock{now}, &fakeUsers{}, []domain.Store{entries, recents})
 
 	_, err := push.Execute(context.Background(), user, application.PushInput{
 		domain.Recents: {payload("r1", now.Add(-time.Minute), ""), payload("r2", now.Add(-time.Minute), "")},
@@ -328,7 +328,7 @@ func TestPushSkipsStoresWithNoRecords(t *testing.T) {
 	seq := new(int64)
 	entries, products := newFakeStore(domain.Entries, seq), newFakeStore(domain.Products, seq)
 	uow := &fakeUOW{stores: []*fakeStore{entries, products}}
-	push := application.NewPush(uow, fixedClock{now}, []domain.Store{entries, products})
+	push := application.NewPush(uow, fixedClock{now}, &fakeUsers{}, []domain.Store{entries, products})
 
 	if _, err := push.Execute(context.Background(), user, application.PushInput{domain.Products: {payload("p", now.Add(-time.Minute), "")}}); err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func TestPushWritesEveryCollectionOfTheBatch(t *testing.T) {
 	seq := new(int64)
 	entries, products := newFakeStore(domain.Entries, seq), newFakeStore(domain.Products, seq)
 	uow := &fakeUOW{stores: []*fakeStore{entries, products}}
-	push := application.NewPush(uow, fixedClock{now}, []domain.Store{entries, products})
+	push := application.NewPush(uow, fixedClock{now}, &fakeUsers{}, []domain.Store{entries, products})
 
 	_, err := push.Execute(context.Background(), user, application.PushInput{
 		domain.Entries:  {payload("e", now.Add(-time.Minute), "")},
@@ -352,5 +352,32 @@ func TestPushWritesEveryCollectionOfTheBatch(t *testing.T) {
 
 	if err != nil || len(entries.puts) != 1 || len(products.puts) != 1 {
 		t.Fatalf("err=%v entries=%d products=%d", err, len(entries.puts), len(products.puts))
+	}
+}
+
+func TestPushOfADeletedAccountIsRefusedBeforeAnyWrite(t *testing.T) {
+	seq := new(int64)
+	store := newFakeStore(domain.Entries, seq)
+	uow := &fakeUOW{stores: []*fakeStore{store}}
+	push := application.NewPush(uow, fixedClock{now}, &fakeUsers{gone: map[string]bool{user: true}}, []domain.Store{store})
+
+	_, err := push.Execute(context.Background(), user, application.PushInput{domain.Entries: {payload("e1", now, "")}})
+
+	if !errors.Is(err, domain.ErrAccountGone) {
+		t.Fatalf("err = %v, want ErrAccountGone", err)
+	}
+	if len(store.puts) != 0 || store.storedCall != 0 || uow.committed {
+		t.Errorf("a deleted account was written: puts=%d stored=%d committed=%v", len(store.puts), store.storedCall, uow.committed)
+	}
+}
+
+func TestPushFailsWhenTheUserCheckFails(t *testing.T) {
+	store := newFakeStore(domain.Entries, new(int64))
+	push := application.NewPush(&fakeUOW{stores: []*fakeStore{store}}, fixedClock{now}, &fakeUsers{err: errors.New("db down")}, []domain.Store{store})
+
+	_, err := push.Execute(context.Background(), user, application.PushInput{domain.Entries: {payload("e1", now, "")}})
+
+	if err == nil || errors.Is(err, domain.ErrAccountGone) {
+		t.Fatalf("err = %v, want a plain error that is not ErrAccountGone", err)
 	}
 }

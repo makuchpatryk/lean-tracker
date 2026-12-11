@@ -674,4 +674,92 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get signOutAnyway => 'Wyloguj mimo to';
+
+  @override
+  String get settingsReminders => 'Przypomnienia';
+
+  @override
+  String get remindersHint => 'Do 3 dziennych przypomnień na tym telefonie.';
+
+  @override
+  String get remindersEmpty => 'Brak przypomnień.';
+
+  @override
+  String get remindersAdd => 'Dodaj przypomnienie';
+
+  @override
+  String get remindersRemove => 'Usuń przypomnienie';
+
+  @override
+  String get remindersLimit => 'Maksymalnie 3 przypomnienia.';
+
+  @override
+  String get remindersDuplicate => 'Przypomnienie o tej godzinie już istnieje.';
+
+  @override
+  String get remindersNotSaved => 'Nie udało się zapisać przypomnienia.';
+
+  @override
+  String get remindersPermissionMissing =>
+      'Powiadomienia są wyłączone. Przypomnienia nie będą się pokazywać, dopóki ich nie włączysz.';
+
+  @override
+  String get remindersOpenSettings => 'Otwórz ustawienia powiadomień';
+
+  @override
+  String get remindersNotificationTitle => 'Lean Tracker';
+
+  @override
+  String get remindersNotificationBody => 'Zapisz swoje posiłki';
+
+  @override
+  String get errorNotYourAccount => 'To nie jest Twoje konto.';
+
+  @override
+  String get errorReauthTimedOut =>
+      'Logowanie nie zostało dokończone. Spróbuj ponownie.';
+
+  @override
+  String get signInNoticeAccountDeleted =>
+      'To konto zostało usunięte. Zaloguj się na inne konto albo utwórz nowe.';
+
+  @override
+  String get settingsDeleteAccount => 'Usuń konto';
+
+  @override
+  String get accountDeleteTitle => 'Usunąć konto?';
+
+  @override
+  String get accountDeleteWarning =>
+      'To trwale usunie Twoje konto i wszystkie dane, w tym dodane produkty. Nie da się tego cofnąć.';
+
+  @override
+  String get accountDeleteReauthHint => 'Aby potwierdzić, udowodnij, że to Ty.';
+
+  @override
+  String get accountDeleteConfirm => 'Usuń konto';
+
+  @override
+  String get accountPasswordLabel => 'Hasło';
+
+  @override
+  String get accountContinueGoogle => 'Kontynuuj z Google';
+
+  @override
+  String get accountContinueApple => 'Kontynuuj z Apple';
+
+  @override
+  String get accountDeleteWrongPassword => 'Złe hasło.';
+
+  @override
+  String get accountDeleteCancelled =>
+      'Potwierdzenie zostało anulowane. Nic nie usunięto.';
+
+  @override
+  String get accountDeleteOffline =>
+      'Brak połączenia. Konto nie zostało usunięte.';
+
+  @override
+  String get accountDeleteFailed =>
+      'Nie udało się usunąć konta. Spróbuj ponownie.';
 }
