@@ -157,7 +157,9 @@ final _syncStateStoreOfUserProvider = Provider<SyncStateStore?>((ref) {
   return DriftSyncStateStore(ref.watch(appDatabaseProvider), userId);
 });
 
-final _syncApiProvider = Provider<SyncApi>(
+/// The server side of sync: the generated client behind the [SyncApi] port. An override point like the
+/// other ports (AD9), so a test can plug in an in-memory server and still run the real engine wiring.
+final syncApiProvider = Provider<SyncApi>(
   (ref) => ApiSync(ref.watch(restClientProvider).sync),
 );
 
@@ -167,7 +169,7 @@ final _syncEngineOfUserProvider = Provider<SyncEngine?>((ref) {
   final store = ref.watch(_syncStateStoreOfUserProvider);
   if (store == null) return null;
   final sources = ref.watch(_syncSourcesProvider);
-  final api = ref.watch(_syncApiProvider);
+  final api = ref.watch(syncApiProvider);
   const clock = SystemClock();
   final pull = PullPages(sources: sources, api: api, state: store);
   final engine = SyncEngine(
@@ -192,7 +194,7 @@ final _ensureDaysProvider = Provider<EnsureDays?>((ref) {
   if (store == null) return null;
   return EnsureDays(
     sources: ref.watch(_syncSourcesProvider),
-    api: ref.watch(_syncApiProvider),
+    api: ref.watch(syncApiProvider),
     state: store,
   );
 });

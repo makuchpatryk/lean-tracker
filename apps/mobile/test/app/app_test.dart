@@ -301,6 +301,41 @@ void syncTests() {
       },
     );
 
+    testWidgets('coming back to the foreground runs a sync cycle', (
+      tester,
+    ) async {
+      final harness = EngineHarness();
+      await pumpApp(
+        tester,
+        gateway: FakeAuthGateway(initial: AuthStatus.signedIn),
+        goals: FakeGoalsRepository(initial: goals),
+        sync: harness,
+      );
+      final pulls = harness.api.pulls.length;
+
+      // The framework only allows the real transitions: resumed - inactive - hidden - paused and back.
+      Future<void> go(List<AppLifecycleState> states) async {
+        for (final state in states) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await go([
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      expect(harness.api.pulls.length, pulls);
+
+      await go([
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      expect(harness.api.pulls.length, pulls + 1);
+    });
+
     testWidgets(
       'signing out with nothing unsent wipes the data and ends the session',
       (tester) async {
