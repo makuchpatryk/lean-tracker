@@ -55,9 +55,12 @@ func NewOffsync(pool *pgxpool.Pool, clk clock.Clock) *Offsync {
 	return &Offsync{store: infrastructure.NewRepository(pool), locker: infrastructure.NewLocker(pool), clock: clk}
 }
 
-// Sync imports the JSONL dump at dumpPath (plain or .gz). See application.SyncOFF.
-func (o *Offsync) Sync(ctx context.Context, dumpPath string) (SyncReport, error) {
-	return application.NewSyncOFF(infrastructure.NewDumpFile(dumpPath), o.store, o.locker, o.clock).Execute(ctx)
+// Sync imports the JSONL dump at dumpPath (plain or .gz). A non-empty country (an OFF country name such as
+// "poland") limits the import to products listing it. See application.SyncOFF.
+func (o *Offsync) Sync(ctx context.Context, dumpPath, country string) (SyncReport, error) {
+	sync := application.NewSyncOFF(infrastructure.NewDumpFile(dumpPath), o.store, o.locker, o.clock)
+	sync.Country = country
+	return sync.Execute(ctx)
 }
 
 // Report calls emit for every OFF product without a name or kcal.

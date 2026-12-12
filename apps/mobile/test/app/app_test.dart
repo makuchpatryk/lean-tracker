@@ -111,6 +111,18 @@ void main() {
     expect(find.text('Sign in'), findsOneWidget);
   });
 
+  testWidgets('a light system theme uses the light theme (FR-017)', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+
+    await pumpApp(tester);
+
+    final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(theme.brightness, Brightness.light);
+    expect(theme.scaffoldBackgroundColor, AppPalette.light.background);
+  });
+
   testWidgets('a dark system theme uses the dark theme (FR-017)', (
     tester,
   ) async {

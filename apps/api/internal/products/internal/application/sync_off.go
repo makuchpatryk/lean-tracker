@@ -27,6 +27,10 @@ type SyncOFF struct {
 	clock  clock.Clock
 	// BatchSize is how many records go into one transaction; NewSyncOFF sets DefaultBatchSize.
 	BatchSize int
+	// Country limits the import to records listing that country (an OFF country name such as "poland"); empty
+	// imports everything. Products outside it are not read into the table, so a sync with a country hides the stored
+	// OFF products of other countries like any product gone from the dump.
+	Country string
 }
 
 // NewSyncOFF returns the use case reading source and writing to store under locker.
@@ -52,6 +56,7 @@ func (u *SyncOFF) Execute(ctx context.Context) (SyncReport, error) {
 	defer unlock()
 
 	started := u.clock.Now().UTC()
+	country := domain.CountryTag(u.Country)
 	var report SyncReport
 	batch := newBatch()
 	flush := func() error {
@@ -62,6 +67,9 @@ func (u *SyncOFF) Execute(ctx context.Context) (SyncReport, error) {
 		return u.save(ctx, batch, started, &report)
 	}
 	err = u.source.Each(ctx, func(r domain.OFFRecord) error {
+		if country != "" && !r.InCountry(country) {
+			return nil
+		}
 		fields, ok := domain.MapOFF(r)
 		if !ok {
 			report.Skipped++

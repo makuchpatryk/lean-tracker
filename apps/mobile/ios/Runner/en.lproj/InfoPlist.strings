@@ -1,0 +1,2 @@
+/* Shown when the app asks for the camera (barcode scan, FR-005). Keep in step with the ARB texts in lib/l10n. */
+"NSCameraUsageDescription" = "The camera scans product barcodes so you can add food quickly.";

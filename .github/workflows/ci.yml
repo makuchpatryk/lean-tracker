@@ -20,6 +20,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: make check-contract
 
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the scan covers the whole history
+      - run: make secret-scan
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -54,4 +63,4 @@ jobs:
           path: .cache
           key: tools-test-${{ hashFiles('apps/api/go.sum', 'apps/mobile/pubspec.lock') }}
           restore-keys: tools-test-
-      - run: make db-migrate test-go-db
+      - run: make db-migrate test-go-db test-migrate-remote

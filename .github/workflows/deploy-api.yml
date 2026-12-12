@@ -1,0 +1,105 @@
+name: Deploy API
+
+# Manual deploy of apps/api to the `test` environment (PRD 18.2): tests -> migrations -> image build -> push -> Cloud Run.
+# Each job needs the previous one, so a failure stops the later steps.
+# Rollback: run it again with `image_tag` set to an image already in Artifact Registry (a commit SHA);
+# tests, migrations and the build are skipped and only that image is deployed. The database is never rolled back.
+# Names of the secrets and variables: .ai-flow/docs/deploy.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Rollback: tag of an image already pushed (commit SHA). Empty = test, migrate, build and deploy this commit."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+# One deploy at a time; a running deploy or migration is never cancelled.
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/api:${{ inputs.image_tag || github.sha }}
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: tools-test-${{ hashFiles('apps/api/go.sum', 'apps/mobile/pubspec.lock') }}
+          restore-keys: tools-test-
+      - run: make test
+      - run: make db-migrate test-go-db
+
+  migrate:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations to the hosted database
+        env:
+          # Supabase pooler URL in session mode: the runner has IPv4 only, the direct host is IPv6.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: make db-migrate-remote
+
+  build-push:
+    needs: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Log in to Artifact Registry
+        run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+      - name: Build image
+        run: docker build -t "$IMAGE" apps/api
+      - name: Push image
+        run: docker push "$IMAGE"
+
+  deploy:
+    # `!failure()` lets a rollback run (test, migrate and build-push skipped) while any failure upstream still stops it.
+    needs: [test, migrate, build-push]
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Deploy to Cloud Run
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          # An env file keeps the values off the command line and handles commas in URLs. GitHub masks the secrets in the log.
+          envfile="$RUNNER_TEMP/cloudrun-env.json"
+          jq -n 'env | {DATABASE_URL, SUPABASE_URL, SUPABASE_JWKS_URL, SUPABASE_SERVICE_ROLE_KEY}' > "$envfile"
+          gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE }}" \
+            --image "$IMAGE" \
+            --region "${{ vars.GCP_REGION }}" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --allow-unauthenticated \
+            --min-instances 0 \
+            --env-vars-file "$envfile"
+          rm -f "$envfile"
+      - name: Check health
+        run: |
+          url=$(gcloud run services describe "${{ vars.CLOUD_RUN_SERVICE }}" \
+            --region "${{ vars.GCP_REGION }}" --project "${{ vars.GCP_PROJECT_ID }}" --format 'value(status.url)')
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$url/v1/health"

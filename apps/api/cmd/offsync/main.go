@@ -1,7 +1,7 @@
 // Command offsync maintains the Open Food Facts part of the products table. It is run by hand by the
 // author, never by the API:
 //
-//	offsync <dump.jsonl[.gz]>                         import a dump
+//	offsync [--country poland] <dump.jsonl[.gz]>      import a dump (only products of one country)
 //	offsync --report [--out gaps.csv]                 write the products without name or kcal as CSV
 //	offsync --fix <barcode> --kcal_per_100 52         set a field and protect it from later imports
 //
@@ -36,7 +36,7 @@ const (
 
 // tools is what a command needs from the products module; *products.Offsync satisfies it.
 type tools interface {
-	Sync(ctx context.Context, dumpPath string) (products.SyncReport, error)
+	Sync(ctx context.Context, dumpPath, country string) (products.SyncReport, error)
 	Report(ctx context.Context, emit func(products.Gap) error) error
 	Fix(ctx context.Context, barcode, field, value string) error
 }
@@ -77,7 +77,7 @@ func run(ctx context.Context, cmd command, t tools, stdout, stderr io.Writer) in
 	switch cmd.mode {
 	case modeSync:
 		var report products.SyncReport
-		report, err = t.Sync(ctx, cmd.dumpPath)
+		report, err = t.Sync(ctx, cmd.dumpPath, cmd.country)
 		if err == nil {
 			_, _ = fmt.Fprintf(stdout, "synced: %d records, %d without a barcode skipped, %d incomplete (hidden), %d gone from OFF (hidden)\n",
 				report.Records, report.Skipped, report.Incomplete, report.Hidden)

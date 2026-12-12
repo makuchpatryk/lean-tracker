@@ -1,0 +1,10 @@
+# Secret scan config (make secret-scan, job `secrets` in CI). Default gitleaks rules plus an explicit allowlist.
+# An exception needs a comment: what it is and why it is not a secret. A real secret is never allowlisted: rotate it.
+[extend]
+useDefault = true
+
+# Known false positives. Public keys (the Supabase anon key) and local dev placeholders from compose.yaml are
+# not secrets; add them here with a comment if a scan ever flags them. None so far.
+# [[allowlists]]
+# description = "..."
+# regexes = ['''...''']

@@ -106,3 +106,4 @@ postgres-data/
 # Local toolchain caches (root Makefile, Docker-run tools)
 # ---------------------------------------------------------------
 .cache/
+apps/mobile/ios/Flutter/Signing.xcconfig

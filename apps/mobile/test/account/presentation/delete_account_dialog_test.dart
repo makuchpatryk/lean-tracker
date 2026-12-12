@@ -47,6 +47,7 @@ Widget host(DeleteAccount useCase) => ProviderScope(
   overrides: [deleteAccountProvider.overrideWithValue(useCase)],
   child: MaterialApp(
     theme: lightTheme(),
+    darkTheme: darkTheme(),
     locale: const Locale('en'),
     localizationsDelegates: const [
       AppLocalizations.delegate,

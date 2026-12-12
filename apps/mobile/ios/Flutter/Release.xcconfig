@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// Written by the build-mobile workflow for a signed archive (manual signing with the distribution profile); absent locally.
+#include? "Signing.xcconfig"

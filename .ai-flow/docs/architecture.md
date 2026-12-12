@@ -70,6 +70,10 @@ The code is organised in rings. The inner rings hold what the app *is* (business
 | Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml`; the Auth admin API (service-role key, env only) deletes a user in `account` (AD17) |
 | Contract | OpenAPI (`apps/api/openapi.yaml`) | Wire contract; Go server stubs and the Dart client are generated from it |
 | Tooling | Makefile, Docker-run toolchain, `golangci-lint` | `make gen`, `make lint`, `make test`, local database and API |
+| CI/CD | GitHub Actions (`.github/workflows`) | `ci.yml` on every push and pull request (contract, secret scan, lint, tests); manual `deploy-api.yml` and `build-mobile.yml`; steps, secrets and rollback in [deploy.md](deploy.md) (AD18) |
+| Secret scan | `gitleaks` (pinned image, `make secret-scan`) | Whole git history, config `.gitleaks.toml` |
+| Hosted migrations | `scripts/migrate-remote.sh` (psql), table `public.schema_migrations` | Applies `apps/api/db/migrations` to the hosted database, skipping applied files; run by `deploy-api.yml` and `make db-migrate-remote` |
+| Hosting | Cloud Run (API), Artifact Registry (images), Supabase (database, auth) | One `test` environment; TestFlight and Google Play internal testing for the app |
 
 ## Directory layout
 
@@ -109,6 +113,9 @@ apps/api/                         Go application
   internal/platform/              technical services
   internal/kernel/                framework-free primitives (`requestuser`: user id in `context`; `clock`; `limits`)
   internal/gen/openapi/           generated server interface and models (never edited; `make gen-go`)
+scripts/                          operations scripts run by `make` and the workflows: hosted migration runner (and its test), application id guard, load and cold-start measurements (outside application code)
+docs/privacy-policy.md            privacy policy (PL and EN) that the owner publishes for the store listings
+.github/workflows/                ci.yml, deploy-api.yml, build-mobile.yml
 Makefile                          Docker-run toolchain: gen, lint, test, local database
 compose.yaml                      local Postgres (`supabase/postgres`), local Supabase Auth with an nginx gateway that serves GoTrue under `/auth/v1` like a hosted project (profile `auth`), and the API image (profile `app`)
 apps/web/                         reserved for post-MVP; not created now
@@ -190,6 +197,8 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 16. **AD16** — Sync (M6) is generic and the phone is local-first. Each module that owns syncable rows implements a `SyncSource` on the phone (`lib/sync/sync.dart`: `pending`, `markSynced`, `applyRemote`, `discard`, `clear`, contract JSON) and a `sync.Store` on the API (public package `internal/sync`: `Decode`, `Stored`, `Put`, `Changes`; the Go `Querier` carries the open transaction); `app/` and `cmd/api` register them, `sync` imports no feature module. The contract is `POST /v1/sync/push`, `GET /v1/sync/pull` and `GET /v1/sync/entries`. A write bumps `server_seq` from the global sequence `sync_seq`, which is the pull cursor; a push runs in one transaction under `pg_advisory_xact_lock` of the user, one SAVEPOINT per record, and a pull reads one snapshot, so the cursor never skips a record. Conflicts are decided on the server by `updated_at` of the whole record (`sync/internal/domain`: `Clamp`, `Resolve`, `Classify`). The phone marks unsent rows with `pending`.
 
 17. **AD17** — Reminders and account deletion (M7). `reminders` is the mobile-only module: up to three daily local notifications (`flutter_local_notifications` with an inexact daily schedule, so no exact-alarm permission); the times live in the Drift table `reminders` (schema v4) and are not synced. The plugin is used only in `reminders/infrastructure` behind the `ReminderScheduler` port, and `app/` reschedules on resume, on a new user and on sign-out. `account` (mobile and API) deletes the account: re-authentication goes through new `AuthGateway` methods (password, or the provider again), and `DELETE /v1/account` deletes the user's rows in one transaction and then the Auth user through the GoTrue admin API with the service-role key, which comes only from the environment. A repeated call finishes a half-done deletion. `account` declares its own ports and imports neither `auth` nor `sync` (AD3); `app/` adapts them. Sync answers `401 ACCOUNT_DELETED` for a valid token of a user that no longer exists, and the phone wipes its local data without a dialog.
+
+18. **AD18** — Distribution (M8). CI, deploy and measurement tooling lives outside the application code: `.github/workflows`, `Makefile` and `scripts/`; the modules do not know about it. API deploy is one manual workflow in a fixed order (tests, migrations, image build and push, Cloud Run); migrations run before the new API and must be backward compatible, the database is never rolled back, and the API is rolled back by redeploying an earlier image tag. Hosted migrations use a psql runner with a `schema_migrations` table, not the Supabase CLI (the `NNNN_*.sql` names do not fit its format). Mobile builds are plain `flutter build` plus the stores' upload actions, signed from GitHub Secrets (no Fastlane); the build number is the workflow run number and a guard stops a build while the application id is still the placeholder. The only application-code change for distribution is the optional `--country` filter of `offsync` (products module, AD13).
 
 ## Diagrams
 

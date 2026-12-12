@@ -16,6 +16,7 @@ import '../../support/fakes.dart';
 Widget app(Widget home, {Locale locale = const Locale('en')}) => MaterialApp(
   locale: locale,
   theme: lightTheme(),
+  darkTheme: darkTheme(),
   localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,

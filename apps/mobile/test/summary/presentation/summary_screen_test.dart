@@ -61,6 +61,7 @@ Future<void> _pump(
       child: MaterialApp(
         locale: locale,
         theme: lightTheme(),
+        darkTheme: darkTheme(),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
