@@ -10,7 +10,8 @@ import (
 
 // UserData removes the rows a user owns.
 type UserData interface {
-	// DeleteAll removes every row of the user in one transaction. No rows left is not an error.
+	// DeleteAll removes every row of the user and marks the account deleted, in one transaction. No rows
+	// left and an account already marked are not errors.
 	DeleteAll(ctx context.Context, userID string) error
 }
 
@@ -32,8 +33,9 @@ func NewDeleteAccount(data UserData, auth AuthAdmin) *DeleteAccount {
 }
 
 // Execute deletes the rows first, then the Auth user. The order makes a half-done deletion repeatable:
-// when Auth fails the user can still sign in and ask again, and the repeat finds nothing to delete and
-// finishes Auth. The other order would leave rows nobody can reach or delete.
+// when Auth fails the user can still sign in and ask again (the API keeps this call open to a deleted
+// account), and the repeat finds nothing to delete and finishes Auth. The other order would leave rows
+// nobody can reach or delete.
 func (d *DeleteAccount) Execute(ctx context.Context, userID string) error {
 	if err := d.data.DeleteAll(ctx, userID); err != nil {
 		return fmt.Errorf("account: delete rows: %w", err)

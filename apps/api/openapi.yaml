@@ -89,9 +89,11 @@ paths:
       operationId: deleteAccount
       summary: Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
       description: >
-        Deletes the user's rows (own products, diary entries, favorites, recents, settings) in one transaction,
-        then the user in Supabase Auth. Repeating the call finishes a deletion that stopped half way: no rows
-        left and an Auth user already gone both count as success. The caller is the user in the token.
+        Deletes the user's rows (own products, diary entries, favorites, recents, settings) and marks the account
+        deleted in one transaction, then deletes the user at the auth provider. From then on every other operation
+        answers 401 ACCOUNT_DELETED for the user's tokens; this one stays open, so repeating it finishes a deletion
+        that stopped half way: no rows left and an auth user already gone both count as success. The caller is the
+        user in the token.
       tags: [account]
       responses:
         '204': { description: Account and data deleted }
@@ -104,8 +106,9 @@ components:
   responses:
     Unauthorized:
       description: >
-        Missing or invalid access token (UNAUTHORIZED). On /v1/sync/* also a valid token of a user that no longer
-        exists (ACCOUNT_DELETED): the account was deleted on another device and the client must wipe its local data (FR-016).
+        Missing or invalid access token (UNAUTHORIZED). On every authenticated operation except DELETE /v1/account
+        also a valid token of a deleted account (ACCOUNT_DELETED): the account was deleted on another device and the
+        client must wipe its local data (FR-016).
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     InternalError:
       description: Unexpected server error (INTERNAL_ERROR)

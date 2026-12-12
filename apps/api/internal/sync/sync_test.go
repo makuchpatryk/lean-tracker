@@ -52,10 +52,10 @@ func newEnv(t *testing.T) *env {
 func (e *env) newUser(t *testing.T) context.Context {
 	t.Helper()
 	var id string
-	if err := e.pool.QueryRow(context.Background(), `insert into auth.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
-		t.Fatalf("insert auth user: %v", err)
+	if err := e.pool.QueryRow(context.Background(), `insert into public.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
+		t.Fatalf("insert user: %v", err)
 	}
-	t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), `delete from auth.users where id = $1`, id) })
+	t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), `delete from public.users where id = $1`, id) })
 	return requestuser.WithUserID(context.Background(), id)
 }
 

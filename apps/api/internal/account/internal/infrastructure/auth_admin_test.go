@@ -40,7 +40,7 @@ func authServer(t *testing.T, status int) (*httptest.Server, *seen) {
 func TestDeleteUserCallsTheAdminEndpointWithTheServiceRoleKey(t *testing.T) {
 	srv, got := authServer(t, http.StatusNoContent)
 
-	err := infrastructure.NewAuthAdmin(srv.URL+"/", key).DeleteUser(context.Background(), userID)
+	err := infrastructure.NewSupabaseAuthAdmin(srv.URL+"/", key).DeleteUser(context.Background(), userID)
 
 	if err != nil {
 		t.Fatalf("DeleteUser() = %v", err)
@@ -57,7 +57,7 @@ func TestDeleteUserTreats200And204And404AsSuccess(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusNoContent, http.StatusNotFound} {
 		srv, _ := authServer(t, status)
 
-		if err := infrastructure.NewAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID); err != nil {
+		if err := infrastructure.NewSupabaseAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID); err != nil {
 			t.Errorf("status %d: DeleteUser() = %v, want nil", status, err)
 		}
 	}
@@ -67,7 +67,7 @@ func TestDeleteUserFailsOnOtherStatusesWithoutLeakingKeyOrBody(t *testing.T) {
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusInternalServerError, http.StatusBadGateway} {
 		srv, _ := authServer(t, status)
 
-		err := infrastructure.NewAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID)
+		err := infrastructure.NewSupabaseAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID)
 
 		if err == nil {
 			t.Fatalf("status %d: DeleteUser() = nil, want an error", status)
@@ -84,7 +84,7 @@ func TestDeleteUserErrorOfAnUnreachableServerHasNoKeyAndNoUserID(t *testing.T) {
 	var logs bytes.Buffer
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 
-	err := infrastructure.NewAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID)
+	err := infrastructure.NewSupabaseAuthAdmin(srv.URL, key).DeleteUser(context.Background(), userID)
 
 	if err == nil {
 		t.Fatal("DeleteUser() = nil, want an error")
@@ -99,9 +99,31 @@ func TestDeleteUserErrorOfAnUnreachableServerHasNoKeyAndNoUserID(t *testing.T) {
 func TestDeleteUserRejectsAnIdThatIsNotAUUIDWithoutCallingAuth(t *testing.T) {
 	srv, got := authServer(t, http.StatusOK)
 
-	err := infrastructure.NewAuthAdmin(srv.URL, key).DeleteUser(context.Background(), "../admin/users")
+	err := infrastructure.NewSupabaseAuthAdmin(srv.URL, key).DeleteUser(context.Background(), "../admin/users")
 
 	if err == nil || got.calls != 0 {
 		t.Fatalf("err = %v, calls = %d, want an error and no request", err, got.calls)
+	}
+}
+
+func TestNewAuthAdminBuildsTheSupabaseAdapter(t *testing.T) {
+	srv, got := authServer(t, http.StatusNoContent)
+
+	admin, err := infrastructure.NewAuthAdmin(infrastructure.ProviderSupabase, srv.URL, key)
+	if err != nil {
+		t.Fatalf("NewAuthAdmin(supabase) error = %v", err)
+	}
+	if err := admin.DeleteUser(context.Background(), userID); err != nil || got.path != "/auth/v1/admin/users/"+userID {
+		t.Fatalf("DeleteUser() = %v, path %q, want the GoTrue admin endpoint", err, got.path)
+	}
+}
+
+func TestNewAuthAdminRefusesAnUnknownProvider(t *testing.T) {
+	for _, provider := range []string{"", "firebase", "Supabase"} {
+		admin, err := infrastructure.NewAuthAdmin(provider, "https://auth.example.com", key)
+
+		if err == nil || admin != nil {
+			t.Errorf("NewAuthAdmin(%q) = %v, %v, want an error", provider, admin, err)
+		}
 	}
 }

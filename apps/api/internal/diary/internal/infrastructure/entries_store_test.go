@@ -29,10 +29,10 @@ func openDB(t *testing.T) *pgxpool.Pool {
 func newUser(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	var id string
-	if err := pool.QueryRow(context.Background(), `insert into auth.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
-		t.Fatalf("insert auth user: %v", err)
+	if err := pool.QueryRow(context.Background(), `insert into public.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
+		t.Fatalf("insert user: %v", err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `delete from auth.users where id = $1`, id) })
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `delete from public.users where id = $1`, id) })
 	return id
 }
 

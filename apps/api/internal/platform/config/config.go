@@ -9,33 +9,50 @@ import (
 	"strconv"
 )
 
-const defaultPort = "8080"
+const (
+	defaultPort         = "8080"
+	defaultAuthAudience = "authenticated"
+)
 
-// Config holds the settings the API needs to start.
+// Config holds the settings the API needs to start. The auth settings are provider-neutral (AD19):
+// AUTH_PROVIDER picks the adapters, the rest describes the provider's endpoints.
 type Config struct {
-	Port            string // PORT, default "8080", must be 1–65535
-	DatabaseURL     string // DATABASE_URL, required
-	SupabaseJWKSURL string // SUPABASE_JWKS_URL, required, absolute http(s) URL
+	Port        string // PORT, default "8080", must be 1–65535
+	DatabaseURL string // DATABASE_URL, required
 
-	// SupabaseURL is the project URL without a path; the Auth admin API is {SUPABASE_URL}/auth/v1/admin (FR-016).
-	SupabaseURL string // SUPABASE_URL, required, absolute http(s) URL
-	// SupabaseServiceRoleKey authorises account deletion in Auth. A secret: only from the environment, never logged.
-	SupabaseServiceRoleKey string // SUPABASE_SERVICE_ROLE_KEY, required
+	// AuthProvider names the auth provider; the account module builds the matching admin adapter and
+	// refuses to start with a provider it does not know (today only "supabase").
+	AuthProvider string // AUTH_PROVIDER, required
+	AuthJWKSURL  string // AUTH_JWKS_URL, required, absolute http(s) URL of the provider's signing keys
+	AuthAudience string // AUTH_AUDIENCE, the required `aud` of access tokens, default "authenticated"
+	AuthIssuer   string // AUTH_ISSUER, optional: when set, the `iss` of access tokens must equal it
+
+	// AuthAdminURL is the base URL of the provider's admin API, used to delete a user (FR-016); for
+	// supabase the project URL without a path.
+	AuthAdminURL string // AUTH_ADMIN_URL, required, absolute http(s) URL
+	// AuthAdminKey authorises account deletion at the provider. A secret: only from the environment, never logged.
+	AuthAdminKey string // AUTH_ADMIN_KEY, required
 }
 
 // Load reads the configuration through getenv. The error names every missing or invalid variable and
 // never echoes a value (a DSN or URL can hold credentials).
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		Port:            getenv("PORT"),
-		DatabaseURL:     getenv("DATABASE_URL"),
-		SupabaseJWKSURL: getenv("SUPABASE_JWKS_URL"),
+		Port:        getenv("PORT"),
+		DatabaseURL: getenv("DATABASE_URL"),
 
-		SupabaseURL:            getenv("SUPABASE_URL"),
-		SupabaseServiceRoleKey: getenv("SUPABASE_SERVICE_ROLE_KEY"),
+		AuthProvider: getenv("AUTH_PROVIDER"),
+		AuthJWKSURL:  getenv("AUTH_JWKS_URL"),
+		AuthAudience: getenv("AUTH_AUDIENCE"),
+		AuthIssuer:   getenv("AUTH_ISSUER"),
+		AuthAdminURL: getenv("AUTH_ADMIN_URL"),
+		AuthAdminKey: getenv("AUTH_ADMIN_KEY"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = defaultPort
+	}
+	if cfg.AuthAudience == "" {
+		cfg.AuthAudience = defaultAuthAudience
 	}
 
 	var problems []error
@@ -45,25 +62,29 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.DatabaseURL == "" {
 		problems = append(problems, errors.New("DATABASE_URL is required"))
 	}
-	switch {
-	case cfg.SupabaseJWKSURL == "":
-		problems = append(problems, errors.New("SUPABASE_JWKS_URL is required"))
-	case !isAbsoluteHTTPURL(cfg.SupabaseJWKSURL):
-		problems = append(problems, errors.New("SUPABASE_JWKS_URL must be an absolute http(s) URL"))
+	if cfg.AuthProvider == "" {
+		problems = append(problems, errors.New("AUTH_PROVIDER is required"))
 	}
-	switch {
-	case cfg.SupabaseURL == "":
-		problems = append(problems, errors.New("SUPABASE_URL is required"))
-	case !isAbsoluteHTTPURL(cfg.SupabaseURL):
-		problems = append(problems, errors.New("SUPABASE_URL must be an absolute http(s) URL"))
-	}
-	if cfg.SupabaseServiceRoleKey == "" {
-		problems = append(problems, errors.New("SUPABASE_SERVICE_ROLE_KEY is required"))
+	problems = appendURLProblem(problems, "AUTH_JWKS_URL", cfg.AuthJWKSURL)
+	problems = appendURLProblem(problems, "AUTH_ADMIN_URL", cfg.AuthAdminURL)
+	if cfg.AuthAdminKey == "" {
+		problems = append(problems, errors.New("AUTH_ADMIN_KEY is required"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
 	return cfg, nil
+}
+
+// appendURLProblem adds a problem when the value of the variable name is empty or not an absolute http(s) URL.
+func appendURLProblem(problems []error, name, value string) []error {
+	switch {
+	case value == "":
+		return append(problems, fmt.Errorf("%s is required", name))
+	case !isAbsoluteHTTPURL(value):
+		return append(problems, fmt.Errorf("%s must be an absolute http(s) URL", name))
+	}
+	return problems
 }
 
 // LoadDatabaseURL reads only DATABASE_URL, for command line tools such as offsync that need the
