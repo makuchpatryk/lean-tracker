@@ -25,6 +25,7 @@ make check-contract  # fail if apps/mobile/openapi.yaml differs from the API's
 make test        # Go and Flutter unit tests
 make gen         # regenerate API clients and server code
 make sync-contract   # copy apps/api/openapi.yaml to apps/mobile/openapi.yaml
+make secret-scan     # gitleaks over the whole git history (a few minutes)
 ```
 
 `make check-contract` (its own CI job) fails if the mobile copy of the contract differs from the API's. After changing the contract, run `make sync-contract`, then `make gen`.
@@ -47,4 +48,6 @@ make sync-contract   # copy apps/api/openapi.yaml to apps/mobile/openapi.yaml
 
 ## Docs
 
+- [Deploy, secrets, rollback, owner setup](.ai-flow/docs/deploy.md)
+- [Privacy policy](docs/privacy-policy.md)
 - [PRD](.ai-flow/docs/prd.md)

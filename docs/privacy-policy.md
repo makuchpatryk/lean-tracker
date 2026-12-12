@@ -1,0 +1,90 @@
+# Privacy policy / Polityka prywatności
+
+Lean Tracker, a calorie and macro tracker. Version for the internal test channels (TestFlight, Google Play internal testing).
+Last updated / Ostatnia aktualizacja: **{{DATE}}**
+
+> **Owner to fill in before publishing / do uzupełnienia przez właściciela przed publikacją:** replace `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}` and `{{DATE}}`, then publish this file at a public URL (for example GitHub Pages) and give that URL to the stores.
+> Zastąp `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}` i `{{DATE}}`, opublikuj plik pod publicznym adresem (np. GitHub Pages) i podaj ten adres w sklepach.
+
+- [English](#english)
+- [Polski](#polski)
+
+---
+
+## English
+
+### Who is responsible
+
+The app is a private project of **{{CONTACT_NAME}}**, who decides why and how your data is processed (the data controller). Contact: **{{CONTACT_EMAIL}}**.
+
+### What data the app handles
+
+| Data | Why | Where it is kept |
+| --- | --- | --- |
+| Email address and password, or the Google / Apple account identifier you sign in with | To create your account and sign you in | Supabase Auth (hosted). The password is stored as a hash; the app never sees it after sign-in. |
+| Daily goals (kcal, protein, fat, carbohydrates) | To show what is left for the day | Your phone, and the server for sync |
+| Diary entries: the product name, brand, nutrition values, quantity, meal, date | To keep your food diary and the weekly summary | Your phone, and the server for sync |
+| Your own products, favorites and recently used products | To add food quickly | Your phone, and the server for sync. An own product is private unless you mark it as shared; a shared product is visible to other users of the app (name, brand, nutrition values, barcode). |
+| Meal reminder times | To show daily notifications | **Only on your phone.** They are not sent to the server. |
+| Barcode scans | To find a product | The camera image is processed on the phone and is **not stored or sent**. Only the barcode number is sent to the server to look the product up. |
+| Technical data of requests (IP address, time) | To run and protect the service | Logs of the hosting providers (Google Cloud, Supabase) for a limited time |
+
+The app has **no analytics, no advertising, no tracking and no third-party SDKs that collect data**. Product data comes from Open Food Facts (open database, ODbL); the app does not send your data to Open Food Facts, because the database is copied to our server.
+
+### Who processes the data
+
+- **Supabase** (database and sign-in), **Google Cloud Run** (the API), **Google** or **Apple** if you choose to sign in with them.
+- Data is not sold and not given to anyone else.
+
+### How long we keep it
+
+Until you delete your account. Sign-in tokens live on your phone until you sign out.
+
+### Your rights
+
+- **Delete your data:** Settings → Delete account. After you confirm your identity, all your rows on the server and your sign-in account are deleted, and the data on the phone is erased. This cannot be undone.
+- **Access, correction, a copy of your data, objection, a complaint** to your data protection authority (in Poland: the President of the Personal Data Protection Office, UODO): write to **{{CONTACT_EMAIL}}**.
+
+### Changes
+
+A change of this policy is published at this address with a new date.
+
+---
+
+## Polski
+
+### Kto odpowiada
+
+Aplikacja jest prywatnym projektem: **{{CONTACT_NAME}}** decyduje, po co i jak przetwarzane są Twoje dane (administrator danych). Kontakt: **{{CONTACT_EMAIL}}**.
+
+### Jakie dane przetwarza aplikacja
+
+| Dane | Po co | Gdzie są przechowywane |
+| --- | --- | --- |
+| Adres e-mail i hasło albo identyfikator konta Google / Apple, którym się logujesz | Założenie konta i logowanie | Supabase Auth (hosting). Hasło jest przechowywane jako skrót; aplikacja nie widzi go po zalogowaniu. |
+| Dzienne cele (kcal, białko, tłuszcz, węglowodany) | Pokazanie, ile zostało do końca dnia | Telefon oraz serwer (synchronizacja) |
+| Wpisy w dzienniku: nazwa produktu, marka, wartości odżywcze, ilość, posiłek, data | Prowadzenie dziennika i tygodniowe podsumowanie | Telefon oraz serwer (synchronizacja) |
+| Własne produkty, ulubione i ostatnio używane | Szybkie dodawanie jedzenia | Telefon oraz serwer (synchronizacja). Własny produkt jest prywatny, dopóki go nie udostępnisz; udostępniony produkt widzą inni użytkownicy aplikacji (nazwa, marka, wartości odżywcze, kod kreskowy). |
+| Godziny przypomnień o posiłkach | Codzienne powiadomienia | **Tylko na telefonie.** Nie są wysyłane na serwer. |
+| Skany kodów kreskowych | Znalezienie produktu | Obraz z kamery jest przetwarzany na telefonie i **nie jest zapisywany ani wysyłany**. Na serwer trafia tylko numer kodu, aby wyszukać produkt. |
+| Dane techniczne żądań (adres IP, czas) | Działanie i ochrona usługi | Logi dostawców hostingu (Google Cloud, Supabase) przez ograniczony czas |
+
+Aplikacja **nie ma analityki, reklam, śledzenia ani zewnętrznych SDK zbierających dane**. Dane o produktach pochodzą z Open Food Facts (otwarta baza, licencja ODbL); aplikacja nie wysyła Twoich danych do Open Food Facts, bo baza jest skopiowana na nasz serwer.
+
+### Kto przetwarza dane
+
+- **Supabase** (baza danych i logowanie), **Google Cloud Run** (API), a po wybraniu logowania także **Google** lub **Apple**.
+- Dane nie są sprzedawane ani przekazywane nikomu innemu.
+
+### Jak długo je przechowujemy
+
+Do usunięcia konta. Token logowania jest na telefonie do wylogowania.
+
+### Twoje prawa
+
+- **Usunięcie danych:** Ustawienia → Usuń konto. Po potwierdzeniu tożsamości usuwane są wszystkie Twoje dane na serwerze i konto logowania, a dane na telefonie są kasowane. Tego nie da się cofnąć.
+- **Dostęp, poprawienie, kopia danych, sprzeciw, skarga** do organu ochrony danych (w Polsce: Prezes Urzędu Ochrony Danych Osobowych, UODO): napisz na **{{CONTACT_EMAIL}}**.
+
+### Zmiany
+
+Zmiana polityki jest publikowana pod tym adresem z nową datą.

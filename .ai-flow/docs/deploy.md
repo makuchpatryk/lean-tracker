@@ -1,0 +1,193 @@
+# Deploy
+
+**Based on:** [PRD](prd.md) §18.2 | **Architecture:** [architecture.md](architecture.md)
+
+How the project is built, released and rolled back, and what the owner must set up by hand. There is exactly one environment, `test`: one Supabase project and one Cloud Run service. No production environment exists in the MVP.
+
+Claude (and any script in the repo) never deploys, never uploads to a store and never creates accounts or secrets. Every step in "Owner setup" and "Release" is a user action.
+
+## Environments
+
+| Environment | API | Database and auth | Mobile |
+| --- | --- | --- | --- |
+| local | `make run-api` (Docker, port 8080) | `make up` / `make db-migrate` (`supabase/postgres`, local GoTrue) | `--dart-define-from-file=env/local.json` |
+| `test` | Cloud Run service `CLOUD_RUN_SERVICE` | one hosted Supabase project (Free plan) | TestFlight and Google Play internal testing |
+
+## Pipelines
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test) |
+| `deploy-api.yml` | manual (`workflow_dispatch`), on `main` | `test` -> `migrate` -> `build-push` -> `deploy` (each job `needs` the previous one; one deploy at a time) |
+| `build-mobile.yml` | manual, on `main` | job `android` (app bundle -> Google Play internal) and job `ios` (ipa -> TestFlight); the build number is the run number |
+
+Make the CI jobs block merging: GitHub -> Settings -> Branches -> rule for `main` -> require status checks `contract`, `secrets`, `lint`, `test`, `test-db`. This is a repository setting, not code.
+
+### Secret scan
+
+`make secret-scan` runs `gitleaks` (image `GITLEAKS_IMAGE` in the `Makefile`) over the whole git history, config `.gitleaks.toml`. It takes a few minutes locally (the history holds a 4 MB design bundle). CI checks out with `fetch-depth: 0`, otherwise only the last commit would be scanned.
+
+- A false positive goes into `.gitleaks.toml` with a comment that says why it is not a secret. The anon key of Supabase is public by design.
+- A real secret is never allowlisted: the owner rotates it first (new key at the provider, new value in GitHub Secrets), then the finding may be allowlisted by its fingerprint.
+- First full scan of the history (49 commits, 2026-12-12): no findings, no exceptions.
+
+## Secrets and variables
+
+Set them in GitHub -> Settings -> Secrets and variables -> Actions. Values never go into the repository, the workflow files or the logs.
+
+### Secrets
+
+| Name | Used by | What it is |
+| --- | --- | --- |
+| `DATABASE_URL` | `deploy-api` (migrations and the Cloud Run env) | Supabase **pooler** URL in **session mode** (port 5432): `postgres://postgres.<ref>:<db password>@<pooler host>:5432/postgres`. GitHub runners have only IPv4, the direct host is IPv6 only. |
+| `SUPABASE_URL` | `deploy-api`, `build-mobile` | `https://<ref>.supabase.co` |
+| `SUPABASE_JWKS_URL` | `deploy-api` | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `deploy-api` (Cloud Run env) | Supabase service-role key; lets the API delete users (FR-016). |
+| `SUPABASE_ANON_KEY` | `build-mobile` | Supabase anon (publishable) key; public by design but kept here with the rest. |
+| `GCP_SA_KEY` | `deploy-api` | JSON key of the deploy service account (roles below). |
+| `ANDROID_KEYSTORE_BASE64` | `build-mobile` | upload keystore, `base64 -w0 upload.jks` |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-mobile` | keystore passwords and key alias |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | `build-mobile` | JSON key of the Play service account |
+| `IOS_CERT_P12_BASE64` | `build-mobile` | Apple Distribution certificate with its private key, `base64 -i cert.p12` |
+| `IOS_CERT_PASSWORD` | `build-mobile` | password of that `.p12` |
+| `IOS_PROFILE_BASE64` | `build-mobile` | App Store provisioning profile for the bundle id, `base64 -i profile.mobileprovision` |
+| `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID`, `APP_STORE_API_KEY_P8` | `build-mobile` | App Store Connect API key (role App Manager) used for the TestFlight upload |
+
+### Variables (not secret)
+
+| Name | Example | Used by |
+| --- | --- | --- |
+| `GCP_PROJECT_ID` | `lean-tracker-test` | `deploy-api` |
+| `GCP_REGION` | `europe-central2` | `deploy-api` (Artifact Registry and Cloud Run) |
+| `GCP_AR_REPOSITORY` | `lean-tracker` | `deploy-api` (Artifact Registry repository name) |
+| `CLOUD_RUN_SERVICE` | `lean-tracker-api` | `deploy-api` |
+| `API_BASE_URL` | `https://lean-tracker-api-xxxx.a.run.app` | `build-mobile` (the URL the app calls; known after the first API deploy) |
+
+## Owner setup (once, in this order)
+
+Nothing here is automated. The task is not closed until the workflows have run on these accounts.
+
+### 1. App identifier (before anything else)
+
+The repo still carries the placeholder `io.github.example.leantracker`. A store fixes the id at the first upload, so choose it now (reverse domain you control, for example `io.github.<your-login>.leantracker`) and tell Claude to replace it, or replace it yourself in:
+
+- `apps/mobile/android/app/build.gradle.kts` (`namespace`, `applicationId`) and the package directory and `package` line of `android/app/src/main/kotlin/.../MainActivity.kt`
+- `apps/mobile/android/app/src/main/AndroidManifest.xml` (deep link scheme)
+- `apps/mobile/ios/Runner.xcodeproj/project.pbxproj` (6 places, including `RunnerTests`) and `apps/mobile/ios/Runner/Info.plist` (URL name and scheme)
+- `compose.yaml` (`GOTRUE_SITE_URL`, `GOTRUE_URI_ALLOW_LIST`)
+
+Both mobile jobs run `scripts/app-id.sh` first and stop while the id still contains `example`.
+
+### 2. Supabase (hosted project)
+
+1. Create a project (Free plan). Note the project ref, the database password, the URL, the anon and service-role keys.
+2. Authentication -> Providers: enable Email (confirmation required), Google and Apple.
+   - Google: an OAuth client in Google Cloud Console (type Web for Supabase, plus the Android and iOS clients for the app ids); the redirect is Supabase's callback URL shown on the provider page.
+   - Apple: a Services ID and a key from the Apple Developer account (step 5), entered on the provider page.
+3. Authentication -> URL configuration: Site URL and Redirect URLs `<application id>://auth-callback`.
+4. Email: the built-in sender is rate limited (a few mails per hour). For friends, set up custom SMTP if sign-up mails get stuck.
+5. Database connection string: Project settings -> Database -> Connection string -> **Session pooler** -> `DATABASE_URL`.
+6. The Free plan pauses a project after 7 days without traffic. Resume it in the dashboard; the first request after that fails until it is up.
+
+Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQL by hand.
+
+### 3. Google Cloud
+
+1. Create a project, enable the APIs Cloud Run Admin and Artifact Registry.
+2. Create a Docker repository in Artifact Registry in `GCP_REGION` (name = `GCP_AR_REPOSITORY`).
+3. Create a service account for the workflow with only: `Cloud Run Admin`, `Artifact Registry Writer` and `Service Account User` (on the Cloud Run runtime account). Create a JSON key and store it as `GCP_SA_KEY`.
+4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the Supabase JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
+5. Set the variables from the table above. The service is created by the first run of `deploy-api`.
+
+### 4. Branch protection
+
+See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `main`.
+
+### 5. Apple (TestFlight)
+
+1. Apple Developer Program membership.
+2. Register the App ID (bundle id from step 1) and create the app in App Store Connect.
+3. Create an Apple Distribution certificate; export it with its private key as `.p12` -> `IOS_CERT_P12_BASE64`, `IOS_CERT_PASSWORD`.
+4. Create an App Store provisioning profile for the bundle id -> `IOS_PROFILE_BASE64`.
+5. App Store Connect -> Users and Access -> Integrations -> create an API key (App Manager) -> `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID`, `APP_STORE_API_KEY_P8`.
+6. Privacy policy: publish `docs/privacy-policy.md` (fill `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}`, `{{DATE}}` first) at a public URL, for example GitHub Pages, and enter the URL in App Store Connect.
+7. External testers (friends outside your team): add a TestFlight group; the first build of a version goes through Apple's beta review, which can take a day or more.
+
+### 6. Google Play (internal testing)
+
+1. Play Console developer account; create the app with the package name from step 1.
+2. Generate the upload key: `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`; keep the file and passwords safe (a password manager), never in the repo. Store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Use Play App Signing.
+3. Create a service account in Google Cloud, give it access in Play Console (Users and permissions) to release to testing tracks, store its JSON as `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+4. Fill the store listing basics and the privacy policy URL, create an internal testing track and add the testers' emails. If the workflow's first upload is rejected because the app has no release yet, upload the first bundle by hand in the Console once.
+5. A local signed build needs `apps/mobile/android/key.properties` (git-ignored) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Without it the release build is unsigned; it is never signed with the debug key.
+
+## Release
+
+### API
+
+1. Merge to `main`, wait for CI to be green.
+2. Actions -> **Deploy API** -> Run workflow on `main`, leave `image_tag` empty.
+3. The workflow runs the tests, applies the migrations with `scripts/migrate-remote.sh`, builds and pushes the image tagged with the commit SHA and deploys it to Cloud Run, then checks `/v1/health`.
+4. If a job fails, the next ones do not run. A migration that passed stays applied: the previous API keeps working because migrations must be backward compatible.
+
+### Migrations
+
+- Forward-only files `apps/api/db/migrations/NNNN_name.sql`, applied in name order, one transaction per file, recorded in `public.schema_migrations(name, applied_at)`. An applied file is skipped on the next run; the runner stores the name, not a checksum, so **never edit an applied file**, add a new one.
+- Write each migration so that the previous API version still works on the new schema (add columns as nullable or with a default, drop things one release later).
+- There is no automatic rollback of the database. A broken migration is fixed by a new migration, by hand in the Supabase SQL editor if needed.
+- Locally: `make db-migrate` (empty Postgres). Against a hosted database: `DATABASE_URL=... make db-migrate-remote`. The runner has its own test: `make test-migrate-remote` (empty database, repeat run, new file, failing file).
+
+### Mobile
+
+1. Make sure the API is deployed and `API_BASE_URL` is set.
+2. Actions -> **Build mobile** -> Run workflow on `main`.
+3. Android lands in Google Play internal testing, iOS in TestFlight (processing in App Store Connect takes some minutes). Invite testers in each store.
+
+### Rollback
+
+- **API:** run **Deploy API** with `image_tag` = a previous commit SHA that is in Artifact Registry (`gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repository>`). Tests, migrations and the build are skipped; only that image is deployed. The database stays on the newer schema (hence backward-compatible migrations).
+- **Mobile:** upload a newer build; stores do not roll back. Remove a bad build from the testing track in the store console.
+
+## Open Food Facts import
+
+The hosted database starts without products: scan and search find nothing until the owner imports. The import is a manual step, not part of the pipelines.
+
+1. Download the dump: `https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz` (several GB).
+2. **Measure before importing to the hosted project** (Free plan limit: 500 MB). On a local Postgres (`make db-reset`), run the import twice into separate databases or one after another with `make db-reset` between them:
+   - full: `cd apps/api && DATABASE_URL=postgres://postgres:postgres@localhost:54322/postgres?sslmode=disable go run ./cmd/offsync <dump.jsonl.gz>`
+   - Poland only: the same with `--country poland`
+   - size: `select pg_size_pretty(pg_total_relation_size('public.products'));` (table with its indexes, including the trigram index)
+3. Decide against the 500 MB limit: full, a country (`--country`), or a paid plan. Note the decision in the table below.
+4. Import into the hosted database with `DATABASE_URL` = the session pooler URL. A long import can be interrupted and repeated: the upsert is idempotent.
+5. `--country` takes an Open Food Facts country name (`poland`, `united-states`) and keeps only products that list it in `countries_tags`. **Products without any country are dropped** with the flag; without the flag the import is unchanged. Re-importing with a different country hides the stored OFF products that are not in the new set.
+
+| Measure | Date | Result | Decision |
+| --- | --- | --- | --- |
+| Full import size |  |  |  |
+| `--country poland` size |  |  |  |
+
+## NFR verification
+
+Run against the hosted `test` environment and write the result here. A threshold that is not met blocks closing M8 until it is fixed or the owner accepts it in the PRD.
+
+| NFR | Threshold | How | Date | Result | Accepted / fixed |
+| --- | --- | --- | --- | --- | --- |
+| NFR-001 barcode lookup (API part) | p95 <= 4 s | `API_BASE_URL=... API_TOKEN=... make load-barcode` | | | |
+| NFR-001 scan to saved entry (on a device) | <= 4 s p95, UF flow | stopwatch on a real phone, 20 scans | | | |
+| NFR-002 local save (code) | p95 <= 300 ms | `make test-dart T=test/diary/infrastructure/entry_save_time_test.dart` | | | |
+| NFR-002 local save (device) | p95 <= 300 ms, Android 10 / iOS 16 | on a real phone | | | |
+| NFR-003 cold start | <= 3 s | `API_BASE_URL=... IDLE_WAIT_SECONDS=900 make cold-start` (wait for scale to zero first) | | | |
+
+`API_TOKEN` is an access token of a test user (it lasts one hour; do not commit or paste it anywhere):
+
+```sh
+curl -s "$SUPABASE_URL/auth/v1/token?grant_type=password" -H "apikey: $SUPABASE_ANON_KEY" \
+  -H 'Content-Type: application/json' -d '{"email":"<test user>","password":"<password>"}'
+```
+
+Take `access_token` from the answer.
+
+## What Claude may run
+
+- Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `secret-scan`), and the scripts above against local services.
+- Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and `offsync` against a hosted database.
