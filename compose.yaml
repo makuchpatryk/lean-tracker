@@ -74,6 +74,12 @@ services:
             proxy_set_header Host $$host;
             proxy_set_header X-Forwarded-Proto $$scheme;
           }
+          # GoTrue builds the confirmation and reset links without /auth/v1 (the mail link is /verify).
+          location /verify {
+            proxy_pass http://auth:9999;
+            proxy_set_header Host $$host;
+            proxy_set_header X-Forwarded-Proto $$scheme;
+          }
           location / {
             return 404;
           }
