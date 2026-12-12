@@ -1,0 +1,155 @@
+name: Build mobile
+
+# Manual build and upload of the mobile app (PRD 18.2): Android app bundle -> Google Play internal testing,
+# iOS archive -> TestFlight. The build number is the run number, so every upload is newer than the last.
+# Both jobs stop first while the application id is still the placeholder (scripts/app-id.sh).
+# Names of the secrets and variables: .ai-flow/docs/deploy.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mobile
+  cancel-in-progress: false
+
+env:
+  # --dart-define values the app reads (lib/app/config.dart). The anon key is public, but it lives in Secrets like the rest.
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  API_BASE_URL: ${{ vars.API_BASE_URL }}
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Application id
+        id: app
+        run: echo "id=$(scripts/app-id.sh android)" >> "$GITHUB_OUTPUT"
+      - name: Flutter version from the Makefile
+        id: flutter
+        run: echo "version=$(sed -n 's/^FLUTTER_IMAGE .*flutter:\(.*\)$/\1/p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          cache: true
+      - name: Release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > apps/mobile/android/key.properties
+      - name: Build app bundle
+        working-directory: apps/mobile
+        run: |
+          flutter build appbundle --release \
+            --build-number="${{ github.run_number }}" \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+            --dart-define="API_BASE_URL=$API_BASE_URL"
+      - name: Upload to Google Play internal testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ steps.app.outputs.id }}
+          releaseFiles: apps/mobile/build/app/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+      - name: Remove signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" apps/mobile/android/key.properties
+
+  ios:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Application id
+        id: app
+        run: echo "id=$(scripts/app-id.sh ios)" >> "$GITHUB_OUTPUT"
+      - name: Flutter version from the Makefile
+        id: flutter
+        run: echo "version=$(sed -n 's/^FLUTTER_IMAGE .*flutter:\(.*\)$/\1/p' Makefile)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          cache: true
+      - name: Install certificate and provisioning profile
+        env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          BUNDLE_ID: ${{ steps.app.outputs.id }}
+        run: |
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          keychain_password=$(openssl rand -hex 16)
+          echo "::add-mask::$keychain_password"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          echo "$IOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+          echo "$IOS_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          profile_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+          profile_name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+          team_id=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
+
+          # Manual signing with the distribution profile: Release.xcconfig includes this file when it exists.
+          {
+            echo "CODE_SIGN_STYLE = Manual"
+            echo "DEVELOPMENT_TEAM = $team_id"
+            echo "PROVISIONING_PROFILE_SPECIFIER = $profile_name"
+            echo "CODE_SIGN_IDENTITY = Apple Distribution"
+          } > apps/mobile/ios/Flutter/Signing.xcconfig
+          sed -e "s/TEAM_ID/$team_id/" -e "s/BUNDLE_ID/$BUNDLE_ID/" -e "s/PROFILE_NAME/$profile_name/" \
+            apps/mobile/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+      - name: Build ipa
+        working-directory: apps/mobile
+        run: |
+          flutter build ipa --release \
+            --build-number="${{ github.run_number }}" \
+            --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+            --dart-define="API_BASE_URL=$API_BASE_URL"
+      - name: Upload to TestFlight
+        env:
+          APP_STORE_API_KEY_ID: ${{ secrets.APP_STORE_API_KEY_ID }}
+          APP_STORE_API_ISSUER_ID: ${{ secrets.APP_STORE_API_ISSUER_ID }}
+          APP_STORE_API_KEY_P8: ${{ secrets.APP_STORE_API_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.private_keys"
+          echo "$APP_STORE_API_KEY_P8" > "$HOME/.private_keys/AuthKey_$APP_STORE_API_KEY_ID.p8"
+          xcrun altool --upload-app --type ios \
+            --file apps/mobile/build/ios/ipa/*.ipa \
+            --apiKey "$APP_STORE_API_KEY_ID" --apiIssuer "$APP_STORE_API_ISSUER_ID"
+      - name: Remove signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+          rm -rf "$HOME/.private_keys" "$HOME/Library/MobileDevice/Provisioning Profiles" "$RUNNER_TEMP/cert.p12" \
+            "$RUNNER_TEMP/profile.mobileprovision" apps/mobile/ios/Flutter/Signing.xcconfig
