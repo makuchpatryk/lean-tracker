@@ -1,0 +1,308 @@
+# How the app works: services, flow and offline behavior
+
+This document explains what runs where, what the user goes through step by step, when the app talks to the server,
+and what happens without a network. It is written from the code (mobile `apps/mobile/lib`, API `apps/api`) and the
+[architecture](architecture.md). Product rules (BR-, FR-) are in the [PRD](prd.md). How to run the app locally is in
+[local-android-testing.md](local-android-testing.md).
+
+The diagrams use Mermaid: they render on GitHub and in Markdown previews.
+
+## 1. Services and who talks to whom
+
+The app is **local first**: the phone keeps its own database and works without a network. The server is used for
+sign-in, for product data (Open Food Facts and shared products) and to keep several devices in step.
+
+```mermaid
+flowchart LR
+  subgraph Phone["PHONE (Flutter app)"]
+    direction TB
+    UI["Screens<br/>Diary, Summary, Settings"]
+    UC["Use cases<br/>(per module)"]
+    Drift[("Drift / SQLite<br/>diary, goals, own products,<br/>favorites, recents, reminders,<br/>sync state")]
+    Secure[("Secure storage<br/>session tokens")]
+    Sync["Sync engine"]
+    Notif["Local notifications<br/>(reminders)"]
+    UI --> UC --> Drift
+    UC --> Sync
+    Sync --> Drift
+  end
+
+  subgraph Backend["BACKEND"]
+    direction TB
+    GW["Supabase gateway<br/>/auth/v1/..."]
+    Auth["Supabase Auth<br/>(GoTrue)"]
+    API["Go API<br/>/v1/..."]
+    PG[("Postgres<br/>users, diary, goals,<br/>products incl. Open Food Facts")]
+    Mail["Email sender<br/>(Mailpit locally)"]
+    GW --> Auth
+    Auth --> PG
+    Auth --> Mail
+    API --> PG
+    API -.->|"JWKS: verify tokens"| GW
+  end
+
+  UC -->|"sign in, sign up, reset"| GW
+  UC <-->|"search, barcode"| API
+  Sync <-->|"push / pull"| API
+  UC -->|"delete account"| API
+  API -->|"delete user (service-role key)"| Auth
+  UC --> Notif
+  UC --> Secure
+```
+
+| Part | What it does | When it is used |
+| --- | --- | --- |
+| Drift (SQLite) on the phone | Source of truth for the user's data on the device | Every read and write of the app |
+| Secure storage | Keeps the Supabase session (PKCE flow) | App start, sign-in, sign-out |
+| Sync engine | Sends local changes, fetches server changes | Start, change, resume, "Sync now" |
+| Supabase Auth | Accounts, passwords, confirmation and reset emails, JWTs | Sign-up, sign-in, reset, session refresh |
+| Go API | Product search and barcode, sync push/pull, account deletion | Whenever the app is online and needs it |
+| Postgres | Server copy of the data and the product catalogue | Behind Auth and the API |
+| Local notifications | Up to three daily reminders, no server involved | At the set times, rescheduled on changes |
+| Open Food Facts dump | Product catalogue imported by hand into `products` | Never at runtime: the API does not call OFF |
+
+On the hosted environment the backend is Supabase (database, Auth) and Cloud Run (API). Locally it is Docker
+(`make up`, `make run-api`).
+
+## 2. App start and where the user lands
+
+```mermaid
+flowchart TD
+  A(["Open the app"]) --> B{"Build config present?<br/>SUPABASE_URL, key, API_BASE_URL"}
+  B -->|"no"| E["Config error screen<br/>(developer only)"]
+  B -->|"yes"| C["Supabase.initialize<br/>restore session from secure storage"]
+  C --> D["Router guard decides the screen"]
+
+  D --> S1{"Auth status"}
+  S1 -->|"loading"| Start["Start screen (spinner)"]
+  S1 -->|"signed out"| Login["Login / Sign up / Forgot password"]
+  S1 -->|"awaiting confirmation"| Check["Check your email"]
+  S1 -->|"recovering password"| NewPw["Set new password"]
+  S1 -->|"signed in"| G{"Goals"}
+
+  G -->|"unknown or unavailable"| Start
+  G -->|"missing"| Goals["Set the four daily goals<br/>(Diary is locked until saved)"]
+  G -->|"saved"| Diary["Diary: today"]
+```
+
+- The guard runs again whenever the auth status or the goals status changes, so the right screen follows the state
+  by itself (sign-in, sign-out, email link, goals saved).
+- Links in confirmation and reset emails open the app through the deep link `io.github.example.leantracker://auth-callback`.
+  `supabase_flutter` exchanges the code and the guard picks the screen.
+- If the goals cannot be loaded (for example a fresh install with no network), the Start screen shows
+  "no connection" and a Retry button. Retry runs a sync, because the first pull brings the goals.
+
+## 3. The user's path through the app
+
+```mermaid
+flowchart TD
+  Open(["Open the app"]) --> Session{"Session?"}
+  Session -->|"none"| SignUp["Sign up<br/>or sign in"]
+  SignUp -->|"new account"| Mail["Confirmation email<br/>(click the link)"]
+  Mail --> In
+  SignUp -->|"existing account"| In["Signed in"]
+  Session -->|"valid"| In
+
+  In --> Goals{"Goals saved?"}
+  Goals -->|"no"| Set["Set daily goals<br/>kcal, protein, fat, carbs"]
+  Set --> Diary
+  Goals -->|"yes"| Diary["Diary (bottom tabs:<br/>Diary, Summary, Settings)"]
+
+  Diary --> Add["Add to a meal"]
+  Diary --> Meal["Open a meal<br/>edit, delete, copy"]
+  Diary --> Day["Change the day<br/>(older days may need a fetch)"]
+  Add --> Entry["Entry saved on the device"]
+  Entry --> Diary
+
+  Diary --> Summary["Summary: last 7 days<br/>against the goals"]
+  Diary --> Settings["Settings"]
+  Settings --> EditGoals["Edit goals"]
+  Settings --> Rem["Reminders<br/>(up to 3 per day)"]
+  Settings --> SyncNow["Sync now / sync status"]
+  Settings --> SignOut["Sign out"]
+  Settings --> Del["Delete account"]
+```
+
+## 4. Adding a product to the diary
+
+Search and barcode look at the device first, then at the API. Everything the user logs is copied into the entry as a
+snapshot of the product (name, values per 100, unit), so an entry does not change when the product changes later.
+
+```mermaid
+flowchart TD
+  A["Diary: add to a meal"] --> B{"How?"}
+  B -->|"Search by name"| S["Search<br/>(at least 2 characters)"]
+  B -->|"Scan a barcode"| Sc["Camera reads the code"]
+  B -->|"Own product or manual entry"| F["Form"]
+
+  S --> L1["On the device first:<br/>favorites, recents, own products"]
+  L1 --> R1{"API reachable?"}
+  R1 -->|"yes"| R2["Add own, shared and Open Food Facts<br/>results that are not already local"]
+  R1 -->|"no"| R3["Only local results<br/>notice: online results are missing"]
+  R2 --> Found
+  R3 --> Found
+
+  Sc --> L2{"Barcode on the device?"}
+  L2 -->|"yes"| Found
+  L2 -->|"no"| A2{"API answer"}
+  A2 -->|"found"| Found["Pick a product<br/>(own, shared, Open Food Facts)"]
+  A2 -->|"not found"| NF["Own-product form<br/>with the barcode filled in"]
+  A2 -->|"offline or failed"| OFF["Lookup unavailable offline<br/>search local products or add your own"]
+
+  Found --> Q["Quantity and unit"]
+  Q --> Save
+  NF --> Save
+  F --> Save
+  Save["Save the entry in Drift<br/>new id, snapshot, timestamp, pending = true"] --> Rec["Add to recents<br/>(unless typed by hand)"]
+  Save --> Eng["Sync engine notices a pending change<br/>and pushes about 1 s later"]
+```
+
+Order of results (PRD FR-005): own, shared, Open Food Facts. When several products share a barcode, the user picks.
+
+## 5. Synchronization
+
+### What gets synced
+
+Collections moved by sync: diary entries, own products, favorites, recents and goals. Each module that owns such rows
+plugs a `SyncSource` into the generic `sync` module. Products from Open Food Facts are **not** synced: they stay on
+the server and the app reads them through search and barcode requests.
+
+### When the engine runs
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Syncing: app start, resume, Sync now
+  Idle --> Syncing: pending changes (about 1 s after the count changes)
+  Syncing --> Idle: ok
+  Syncing --> WaitingRetry: offline or failed
+  WaitingRetry --> Syncing: backoff 2, 4, 8, 16, then 20 s
+  WaitingRetry --> Idle: app goes to background
+  Syncing --> Stopped: session over (401) or account deleted
+  Stopped --> [*]
+```
+
+- One cycle runs at a time. A request made meanwhile joins the running cycle.
+- Retries run **only while the app is in the foreground**. Going to the background cancels the retry timer; coming back
+  runs a full cycle.
+- After a 401 the engine stops: nothing helps until the user signs in again. After "account deleted" the local data is
+  removed and nothing is retried.
+- There is no background sync while the app is closed. Changes made offline go out the next time the app is open and
+  online.
+
+### One cycle: push, then pull
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Eng as Sync engine
+  participant DB as Drift (device)
+  participant API as API
+  participant PG as Postgres
+
+  Eng->>DB: pending changes (up to 500 per batch)
+  Eng->>API: POST /v1/sync/push (batch)
+  API->>PG: one transaction per user (advisory lock)
+  Note over API,PG: each record: validate, clamp timestamps to server time,<br/>last writer wins by updated_at, refused record rolls back alone
+  API-->>Eng: rejected records and server versions
+  Eng->>DB: accepted: mark synced<br/>refused: drop, or replace with the server version
+  Note over Eng: a failed push stops the cycle, the pull would fail the same way
+  Eng->>API: GET /v1/sync/pull (pages)
+  API->>PG: changes since the last pull
+  API-->>Eng: changed rows
+  Eng->>DB: apply remote rows, save lastSyncAt
+```
+
+### Conflicts
+
+Last writer wins on the **whole record**: the later `updated_at` wins, deletions included. A later edit brings back a
+record deleted earlier. When the server keeps its own version (it lost the comparison, or it clamped a timestamp that
+was in the future), it sends that version back and the phone replaces its row.
+
+### First sync on a new device
+
+```mermaid
+flowchart TD
+  A["Signed in on a device with no data"] --> B["First pull:<br/>last 7 days of entries + all other data"]
+  B --> C["Goals arrive, Start screen leaves"]
+  C --> D["Backfill while the app is open:<br/>30 days at a time, newest batch first"]
+  D --> E{"Older entries on the server?"}
+  E -->|"yes"| D
+  E -->|"no"| F["History complete"]
+```
+
+- A device updated from the version before sync asks for everything with no date window, after its own history was pushed.
+- The backfill continues from where it stopped the next time the app is open.
+- Opening an old day that is not on the device fetches it on demand (see offline rules below).
+
+## 6. Offline behavior
+
+| Feature | Without a network |
+| --- | --- |
+| Add, edit, delete, copy entries | Works. Saved in Drift and marked pending. Sent on the next successful cycle. |
+| Diary for recent days | Works from the device. |
+| Diary for an old day not on the device | Shows a message instead of rows and sums. A partial total would be wrong. |
+| Summary (last 7 days) | Works if all 7 days are on the device. Otherwise a message replaces the chart. |
+| Search by name | Local results only (favorites, recents, own products) with a notice that online results are missing. |
+| Barcode scan | Works if the product is on the device. Otherwise "lookup unavailable": search local products or add your own. |
+| Own products, favorites, recents | Work. They are synced later. |
+| Goals | Read from the local cache. A fresh install with no goals and no network shows "no connection" and Retry. |
+| Reminders | Work. They are local notifications. |
+| Sign-in, sign-up, password reset | Need the network (Supabase Auth). A stored session restores at start. |
+| Delete account | Needs the network. On any failure the local data stays, so the user can try again. |
+| Sync status | Badge shows the pending count. After a failure the engine retries with backoff while the app is open. |
+
+## 7. Sign-out and account deletion
+
+```mermaid
+flowchart TD
+  subgraph SO["Manual sign-out"]
+    direction TB
+    S1["Tap Sign out"] --> S2["Try to sync now"]
+    S2 --> S3{"Unsent changes left?"}
+    S3 -->|"yes"| S4["Warning dialog<br/>about unsent changes"]
+    S3 -->|"no"| S5
+    S4 -->|"confirm"| S5["Wipe all local rows of the user<br/>and the sync state (one transaction)"]
+    S5 --> S6["Signed out<br/>signing in again works like a new device"]
+  end
+
+  subgraph DA["Delete account"]
+    direction TB
+    D1["Tap Delete account"] --> D2["Re-authenticate<br/>(password or the provider used)"]
+    D2 -->|"failed or cancelled"| D3["Stay signed in, nothing deleted"]
+    D2 -->|"ok"| D4["DELETE /v1/account"]
+    D4 -->|"offline or failed"| D3
+    D4 -->|"deleted"| D5["Server deleted the data and the Auth user"]
+    D5 --> D6["Only now: wipe local data and sign out"]
+  end
+```
+
+## 8. What happens when
+
+| Moment | What runs |
+| --- | --- |
+| App start | Config check, session restore, router guard, sync engine starts and runs a full cycle, reminders are rescheduled |
+| Change on the device | Drift write, pending count changes, push about 1 s later |
+| App returns to the foreground | Full sync cycle, reminders rescheduled (also picks up a permission or time zone change) |
+| App goes to the background | Retry timer cancelled, no sync until it comes back |
+| Failed cycle (offline, server error) | Retry after 2, 4, 8, 16, then 20 s, only in the foreground |
+| 401 from the API | Engine stops, user must sign in again |
+| "Sync now" in Settings | Full cycle, joins a running one |
+| Reminder time | Local notification from the system, no app or server code runs |
+| Sign-up | Auth sends the confirmation email, the app waits on the check-email screen |
+| Search or barcode request | Device first, then `GET /v1/products/search` or `GET /v1/products/barcode/{code}` |
+
+## 9. Where to look in the code
+
+| Topic | Place |
+| --- | --- |
+| Start and config | `apps/mobile/lib/app/bootstrap.dart`, `config.dart` |
+| Screen rules after auth and goals | `apps/mobile/lib/app/route_guard.dart`, `router.dart` |
+| Sync engine, cycle, backoff | `apps/mobile/lib/sync/application/` (`sync_engine.dart`, `run_sync_cycle.dart`), `sync/domain/backoff.dart` |
+| First pull and backfill | `apps/mobile/lib/sync/application/initial_pull.dart`, `backfill_history.dart`, `sync/domain/history.dart` |
+| Barcode and search | `apps/mobile/lib/products/application/lookup_barcode.dart`, `search_products.dart` |
+| Add an entry | `apps/mobile/lib/diary/application/add_entry.dart` |
+| Reminders | `apps/mobile/lib/reminders/application/reschedule_reminders.dart` |
+| Sign-out and account deletion | `apps/mobile/lib/sync/application/sign_out.dart`, `account/application/delete_account.dart` |
+| Server sync rules | `apps/api/internal/sync/internal/application/push.go`, `domain/lww.go` |
+| API wiring | `apps/api/cmd/api/main.go` |

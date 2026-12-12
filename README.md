@@ -49,5 +49,5 @@ make secret-scan     # gitleaks over the whole git history (a few minutes)
 ## Docs
 
 - [Deploy, secrets, rollback, owner setup](.ai-flow/docs/deploy.md)
-- [Privacy policy](docs/privacy-policy.md)
+- [Privacy policy](.ai-flow/docs/privacy-policy.md)
 - [PRD](.ai-flow/docs/prd.md)

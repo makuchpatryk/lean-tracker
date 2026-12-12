@@ -110,7 +110,7 @@ See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `ma
 3. Create an Apple Distribution certificate; export it with its private key as `.p12` -> `IOS_CERT_P12_BASE64`, `IOS_CERT_PASSWORD`.
 4. Create an App Store provisioning profile for the bundle id -> `IOS_PROFILE_BASE64`.
 5. App Store Connect -> Users and Access -> Integrations -> create an API key (App Manager) -> `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID`, `APP_STORE_API_KEY_P8`.
-6. Privacy policy: publish `docs/privacy-policy.md` (fill `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}`, `{{DATE}}` first) at a public URL, for example GitHub Pages, and enter the URL in App Store Connect.
+6. Privacy policy: publish `.ai-flow/docs/privacy-policy.md` (fill `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}`, `{{DATE}}` first) at a public URL, for example GitHub Pages, and enter the URL in App Store Connect.
 7. External testers (friends outside your team): add a TestFlight group; the first build of a version goes through Apple's beta review, which can take a day or more.
 
 ### 6. Google Play (internal testing)

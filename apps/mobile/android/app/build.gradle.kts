@@ -16,7 +16,7 @@ plugins {
 
 android {
     namespace = "io.github.example.leantracker"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
