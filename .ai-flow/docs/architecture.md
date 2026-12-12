@@ -114,7 +114,7 @@ apps/api/                         Go application
   internal/kernel/                framework-free primitives (`requestuser`: user id in `context`; `clock`; `limits`)
   internal/gen/openapi/           generated server interface and models (never edited; `make gen-go`)
 scripts/                          operations scripts run by `make` and the workflows: hosted migration runner (and its test), application id guard, load and cold-start measurements (outside application code)
-docs/privacy-policy.md            privacy policy (PL and EN) that the owner publishes for the store listings
+.ai-flow/docs/privacy-policy.md   privacy policy (PL and EN) that the owner publishes for the store listings
 .github/workflows/                ci.yml, deploy-api.yml, build-mobile.yml
 Makefile                          Docker-run toolchain: gen, lint, test, local database
 compose.yaml                      local Postgres (`supabase/postgres`), local Supabase Auth with an nginx gateway that serves GoTrue under `/auth/v1` like a hosted project (profile `auth`), and the API image (profile `app`)
