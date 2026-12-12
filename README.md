@@ -32,18 +32,18 @@ make secret-scan     # gitleaks over the whole git history (a few minutes)
 
 ## Configuration
 
-- API: copy `.env.example` (root) to `.env` and fill `SUPABASE_JWKS_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Running the API on the host also needs `PORT` and `DATABASE_URL` from the same file. Leaving `SUPABASE_JWKS_URL` empty starts the API, which then rejects every token. `SUPABASE_SERVICE_ROLE_KEY` is a secret: it lets the API delete users in Supabase Auth (account deletion). Locally `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless it is exported; hosted, it is a secret of the API deployment.
-- Mobile: copy `apps/mobile/env/example.json` to `apps/mobile/env/local.json` (git-ignored) and fill `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `API_BASE_URL`; run with `flutter run --dart-define-from-file=env/local.json`. Nothing secret goes in the repo.
+- API: copy `.env.example` (root) to `.env`. The auth provider is configuration (`AUTH_PROVIDER`, today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY` and the optional `AUTH_AUDIENCE` and `AUTH_ISSUER`; compose fills the local stack's values when they are empty. Running the API on the host also needs `PORT` and `DATABASE_URL` from the same file. An unreachable `AUTH_JWKS_URL` starts the API, which then rejects every token. `AUTH_ADMIN_KEY` is a secret: it lets the API delete users at the auth provider (account deletion). Locally `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless it is exported; hosted, it is a secret of the API deployment.
+- Mobile: copy `apps/mobile/env/example.json` to `apps/mobile/env/local.json` (git-ignored) and fill `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_PUBLIC_KEY` and `API_BASE_URL`; run with `flutter run --dart-define-from-file=env/local.json`. Nothing secret goes in the repo.
 
 ## Local sign-in stack
 
 `make up` starts Postgres, Supabase Auth (GoTrue), an nginx gateway on `http://127.0.0.1:54321/auth/v1` and Mailpit.
 
 - Confirmation and reset emails land in Mailpit: <http://127.0.0.1:8025>.
-- On the Android emulator the host is `10.0.2.2`: `SUPABASE_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`. On the iOS simulator use `127.0.0.1`.
-- The Supabase anon key for the local stack is any non-empty value; the local Auth does not check it.
-- Run the API against it on the host with `SUPABASE_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`; in compose the default already points at the gateway.
-- Keep the local Auth paired with the local database: a user from another Auth instance has no row in the local `auth.users`, so saving goals fails.
+- On the Android emulator the host is `10.0.2.2`: `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`. On the iOS simulator use `127.0.0.1`.
+- `AUTH_PUBLIC_KEY` (the Supabase anon key) for the local stack is any non-empty value; the local Auth does not check it.
+- Run the API against it on the host with `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` and `AUTH_ADMIN_URL=http://127.0.0.1:54321`; in compose the defaults already point at the gateway.
+- The API keeps its own `public.users` table: a user's row is created on the first authenticated request, so any valid token of the configured provider works. A deleted account stays as a tombstone and gets `401 ACCOUNT_DELETED`. After pulling the migrations of task 06, rebuild the local database with `make db-reset`.
 - Google and Apple sign-in work only against the hosted Supabase project.
 
 ## Docs

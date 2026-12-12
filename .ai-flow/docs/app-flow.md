@@ -29,8 +29,8 @@ flowchart LR
 
   subgraph Backend["BACKEND"]
     direction TB
-    GW["Supabase gateway<br/>/auth/v1/..."]
-    Auth["Supabase Auth<br/>(GoTrue)"]
+    GW["Auth gateway<br/>/auth/v1/...<br/>(today Supabase)"]
+    Auth["Auth provider<br/>(Supabase Auth, GoTrue)"]
     API["Go API<br/>/v1/..."]
     PG[("Postgres<br/>users, diary, goals,<br/>products incl. Open Food Facts")]
     Mail["Email sender<br/>(Mailpit locally)"]
@@ -45,7 +45,7 @@ flowchart LR
   UC <-->|"search, barcode"| API
   Sync <-->|"push / pull"| API
   UC -->|"delete account"| API
-  API -->|"delete user (service-role key)"| Auth
+  API -->|"delete user (admin key)"| Auth
   UC --> Notif
   UC --> Secure
 ```
@@ -53,24 +53,25 @@ flowchart LR
 | Part | What it does | When it is used |
 | --- | --- | --- |
 | Drift (SQLite) on the phone | Source of truth for the user's data on the device | Every read and write of the app |
-| Secure storage | Keeps the Supabase session (PKCE flow) | App start, sign-in, sign-out |
+| Secure storage | Keeps the auth session (PKCE flow) | App start, sign-in, sign-out |
 | Sync engine | Sends local changes, fetches server changes | Start, change, resume, "Sync now" |
-| Supabase Auth | Accounts, passwords, confirmation and reset emails, JWTs | Sign-up, sign-in, reset, session refresh |
+| Auth provider (Supabase Auth, chosen by `AUTH_PROVIDER`) | Accounts, passwords, confirmation and reset emails, JWTs | Sign-up, sign-in, reset, session refresh |
 | Go API | Product search and barcode, sync push/pull, account deletion | Whenever the app is online and needs it |
-| Postgres | Server copy of the data and the product catalogue | Behind Auth and the API |
+| Postgres | Server copy of the data and the product catalogue; the API's own `users` table (deleted accounts stay as tombstones) | Behind Auth and the API |
 | Local notifications | Up to three daily reminders, no server involved | At the set times, rescheduled on changes |
 | Open Food Facts dump | Product catalogue imported by hand into `products` | Never at runtime: the API does not call OFF |
 
 On the hosted environment the backend is Supabase (database, Auth) and Cloud Run (API). Locally it is Docker
-(`make up`, `make run-api`).
+(`make up`, `make run-api`). Neither side depends on Supabase in code: the schema runs on any Postgres and the auth
+provider is an adapter picked by `AUTH_PROVIDER` (architecture AD19).
 
 ## 2. App start and where the user lands
 
 ```mermaid
 flowchart TD
-  A(["Open the app"]) --> B{"Build config present?<br/>SUPABASE_URL, key, API_BASE_URL"}
+  A(["Open the app"]) --> B{"Build config present?<br/>AUTH_PROVIDER, AUTH_URL,<br/>AUTH_PUBLIC_KEY, API_BASE_URL"}
   B -->|"no"| E["Config error screen<br/>(developer only)"]
-  B -->|"yes"| C["Supabase.initialize<br/>restore session from secure storage"]
+  B -->|"yes"| C["initAuth: the provider's SDK<br/>restores the session from secure storage"]
   C --> D["Router guard decides the screen"]
 
   D --> S1{"Auth status"}
@@ -88,7 +89,7 @@ flowchart TD
 - The guard runs again whenever the auth status or the goals status changes, so the right screen follows the state
   by itself (sign-in, sign-out, email link, goals saved).
 - Links in confirmation and reset emails open the app through the deep link `io.github.example.leantracker://auth-callback`.
-  `supabase_flutter` exchanges the code and the guard picks the screen.
+  The auth SDK exchanges the code and the guard picks the screen.
 - If the goals cannot be loaded (for example a fresh install with no network), the Start screen shows
   "no connection" and a Retry button. Retry runs a sync, because the first pull brings the goals.
 
@@ -272,7 +273,7 @@ flowchart TD
     D2 -->|"failed or cancelled"| D3["Stay signed in, nothing deleted"]
     D2 -->|"ok"| D4["DELETE /v1/account"]
     D4 -->|"offline or failed"| D3
-    D4 -->|"deleted"| D5["Server deleted the data and the Auth user"]
+    D4 -->|"deleted"| D5["Server deleted the data, marked the account deleted<br/>and deleted the user at the auth provider"]
     D5 --> D6["Only now: wipe local data and sign out"]
   end
 ```
@@ -287,6 +288,7 @@ flowchart TD
 | App goes to the background | Retry timer cancelled, no sync until it comes back |
 | Failed cycle (offline, server error) | Retry after 2, 4, 8, 16, then 20 s, only in the foreground |
 | 401 from the API | Engine stops, user must sign in again |
+| 401 `ACCOUNT_DELETED` from any API call | The account was deleted on another device: the API's user middleware refuses every route but `DELETE /v1/account`; the phone wipes its local data, cancels the reminders and signs out, without a dialog (FR-016) |
 | "Sync now" in Settings | Full cycle, joins a running one |
 | Reminder time | Local notification from the system, no app or server code runs |
 | Sign-up | Auth sends the confirmation email, the app waits on the check-email screen |
@@ -305,4 +307,6 @@ flowchart TD
 | Reminders | `apps/mobile/lib/reminders/application/reschedule_reminders.dart` |
 | Sign-out and account deletion | `apps/mobile/lib/sync/application/sign_out.dart`, `account/application/delete_account.dart` |
 | Server sync rules | `apps/api/internal/sync/internal/application/push.go`, `domain/lww.go` |
-| API wiring | `apps/api/cmd/api/main.go` |
+| API wiring | `apps/api/cmd/api/main.go`, `apps/api/internal/platform/httpapi/router.go` |
+| Users and deleted accounts (API) | `apps/api/internal/platform/userregistry/`, `apps/api/db/migrations/0000_users.sql` |
+| Auth provider adapters | `apps/mobile/lib/auth/infrastructure/auth_factory.dart`, `apps/api/internal/account/internal/infrastructure/auth_admin.go` |

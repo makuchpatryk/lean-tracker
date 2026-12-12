@@ -1,0 +1,14 @@
+| Id | Date and time | Stage | Event or decision | Result |
+| --- | --- | --- | --- | --- |
+| E1 | 2026-12-12 16:49 | tech-analysis | task folder created | .ai-flow/tasks/06-decouple-supabase/ |
+| E2 | 2026-12-12 16:49 | tech-analysis | task description | Uniezależnić aplikację od Supabase, żeby bazę i auth dało się łatwo wymienić. (1) Migracje: zastąpić `references auth.users(id)` własną tabelą `users` (lub brakiem FK), tak by schemat działał na zwykłym Postgresie; usunąć potrzebę atrapy db/local/00_auth_stub.sql. (2) Auth w API: JWT przez generyczny JWKS, usuwanie konta przez port zamiast bezpośredniego wywołania GoTrue (account/internal/infrastructure/auth_admin.go). (3) Mobile: auth tylko za portem AuthGateway, supabase_flutter wyłącznie w infrastructure. Baza na hostowanym Supabase jest jeszcze pusta, więc można zmieniać migracje 0001-0005 bez migracji danych. |
+| E3 | 2026-12-12 16:49 | tech-analysis | depth: light | |
+| E4 | 2026-12-12 16:49 | tech-analysis | repo scan done, summary confirmed | |
+| E5 | 2026-12-12 16:50 | tech-analysis | Q1: Czym zastąpić auth.users, żeby baza działała na zwykłym Postgresie? | Własna public.users z tombstone (id, created_at, deleted_at; wiersz tworzony przy pierwszym zapisie; usunięcie konta kasuje dane i ustawia deleted_at; FK cascade zostaje, wskazuje na public.users). Clarification: user dodał, że całość ma być bardziej elastyczna, nie nastawiona na Supabase (patrz Q2) |
+| E6 | 2026-12-12 16:51 | tech-analysis | Q2: Jak elastycznie odseparować auth od Supabase? | Neutralna konfiguracja + wybór adaptera (AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ISSUER opcjonalnie, AUTH_PROVIDER wybiera adapter usuwania konta; migracje bez ról anon/authenticated; mobile AUTH_* dart-defines i fabryka AuthGateway po providerze; supabase_flutter w jednym pliku adaptera; drugi dostawca później jako nowy adapter) |
+| E7 | 2026-12-12 16:51 | tech-analysis | Q3: Kto tworzy wiersz w public.users? | Middleware po weryfikacji JWT (upsert + odczyt deleted_at; deleted_at ustawione = 401 ACCOUNT_DELETED na każdym endpoincie; opcjonalny krótki cache w pamięci) |
+| E8 | 2026-12-12 16:51 | tech-analysis | Q4: Jak zmienić migracje? | Edytuj 0001-0005 w miejscu: nowa 0000_users.sql (public.users: id, created_at, deleted_at), FK na public.users, revoke z anon/authenticated owinięte w blok tylko gdy role istnieją, atrapa 00_auth_stub.sql znika |
+| E9 | 2026-12-12 16:52 | tech-analysis | Q5: Jak udowodnić przenośność schematu na zwykłym Postgresie? | Zostaw lokalny stack (supabase/postgres + GoTrue), dodaj w CI migracje i testy Go DB na oficjalnym postgres:17 (z pg_trgm), bez atrapy |
+| E10 | 2026-12-12 16:53 | tech-analysis | close gate: write the plan | Write the plan |
+| E11 | 2026-12-12 16:53 | tech-analysis | second model run: skipped | |
+| E12 | 2026-12-12 16:53 | tech-analysis | plan saved | .ai-flow/tasks/06-decouple-supabase/tech-analysis/plan.md |

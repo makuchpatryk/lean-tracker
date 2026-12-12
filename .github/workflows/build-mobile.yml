@@ -16,9 +16,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # --dart-define values the app reads (lib/app/config.dart). The anon key is public, but it lives in Secrets like the rest.
-  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  # --dart-define values the app reads (lib/app/config.dart). The public key (Supabase: the anon key) is public,
+  # but it lives in Secrets like the rest.
+  AUTH_PROVIDER: ${{ secrets.AUTH_PROVIDER }}
+  AUTH_URL: ${{ secrets.AUTH_URL }}
+  AUTH_PUBLIC_KEY: ${{ secrets.AUTH_PUBLIC_KEY }}
   API_BASE_URL: ${{ vars.API_BASE_URL }}
 
 jobs:
@@ -61,8 +63,9 @@ jobs:
         run: |
           flutter build appbundle --release \
             --build-number="${{ github.run_number }}" \
-            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+            --dart-define="AUTH_PROVIDER=$AUTH_PROVIDER" \
+            --dart-define="AUTH_URL=$AUTH_URL" \
+            --dart-define="AUTH_PUBLIC_KEY=$AUTH_PUBLIC_KEY" \
             --dart-define="API_BASE_URL=$API_BASE_URL"
       - name: Upload to Google Play internal testing
         uses: r0adkll/upload-google-play@v1
@@ -133,8 +136,9 @@ jobs:
           flutter build ipa --release \
             --build-number="${{ github.run_number }}" \
             --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" \
-            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+            --dart-define="AUTH_PROVIDER=$AUTH_PROVIDER" \
+            --dart-define="AUTH_URL=$AUTH_URL" \
+            --dart-define="AUTH_PUBLIC_KEY=$AUTH_PUBLIC_KEY" \
             --dart-define="API_BASE_URL=$API_BASE_URL"
       - name: Upload to TestFlight
         env:

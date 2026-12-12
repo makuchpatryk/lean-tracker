@@ -20,7 +20,6 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 count() { psql "$DATABASE_URL" -X -tA -c "select count(*) from public.schema_migrations"; }
 
 psql "$TEST_ADMIN_URL" -X -q -c "drop database if exists $db with (force)" -c "create database $db"
-psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f apps/api/db/local/00_auth_stub.sql
 
 total=$(ls apps/api/db/migrations/*.sql | wc -l)
 

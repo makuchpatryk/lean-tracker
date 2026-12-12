@@ -62,12 +62,12 @@ The code is organised in rings. The inner rings hold what the app *is* (business
 | Mobile app (`apps/mobile`) | Flutter, Dart | UI and the offline-first client |
 | Mobile state and routing | Riverpod, `go_router` | Providers declared in `app/`; routing in `app/` (AD9) |
 | Device storage | Drift (SQLite) | Local database; each module owns its tables (AD12) |
-| Mobile auth client | `supabase_flutter` | Talks to Supabase Auth; used only in `infrastructure` |
+| Mobile auth client | `supabase_flutter` (the `supabase` adapter) | Talks to the auth provider chosen by `AUTH_PROVIDER`; used only in `auth/infrastructure`, reached through `initAuth` and `createAuthGateway` (AD19) |
 | Mobile reminders | `flutter_local_notifications`, `timezone`, `flutter_timezone` | Daily local notifications and the device time zone; used only in `reminders/infrastructure` behind the `ReminderScheduler` port (AD17) |
 | Barcode scan | `mobile_scanner`, `app_settings` | Camera scan and the link to system settings; used only in `infrastructure`, screens get them through builder providers set in `app/` |
 | API (`apps/api`) | Go, `net/http` | HTTP server; module `transport` implements the generated server interface |
 | API data access | pgx, SQL migrations | Postgres access from `infrastructure` repositories; `pg_trgm` trigram index for name search; migrations are forward-only |
-| Database and auth (server) | Postgres (`supabase/postgres`), Supabase Auth (GoTrue) | Server data and users; local copies run from `compose.yaml`; the Auth admin API (service-role key, env only) deletes a user in `account` (AD17) |
+| Database and auth (server) | Postgres (any: `supabase/postgres` locally and hosted, plain `postgres:17` in CI), Supabase Auth (GoTrue) as the auth provider | Server data; users anchored in the API's own `public.users`; the provider is configured by `AUTH_*` and reached through adapters: the JWKS verifies tokens, the admin API (admin key, env only) deletes a user in `account` (AD17, AD19); local copies run from `compose.yaml` |
 | Contract | OpenAPI (`apps/api/openapi.yaml`) | Wire contract; Go server stubs and the Dart client are generated from it |
 | Tooling | Makefile, Docker-run toolchain, `golangci-lint` | `make gen`, `make lint`, `make test`, local database and API |
 | CI/CD | GitHub Actions (`.github/workflows`) | `ci.yml` on every push and pull request (contract, secret scan, lint, tests); manual `deploy-api.yml` and `build-mobile.yml`; steps, secrets and rollback in [deploy.md](deploy.md) (AD18) |
@@ -100,7 +100,6 @@ apps/mobile/                      Flutter application
 apps/api/                         Go application
   openapi.yaml                    the contract between applications (owned here; contract first)
   db/migrations/                  SQL migrations (forward-only)
-  db/local/                       local-only auth stand-in, not a migration, never applied to a hosted project
   cmd/api/main.go                 composition root
   cmd/devjwk/                     dev tool: writes the local Auth signing key (`make auth-keys`)
   cmd/offsync/                    dev/ops tool and second entry point of the API application: imports the Open Food Facts dump, writes the gaps report, fixes a field (AD13); a composition root like `cmd/api`
@@ -145,7 +144,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 
 - `kernel` — small framework-free primitives (`Result`, `Clock`, `Uuid`, `LocalDate`, rule values). No business rule of any module.
 - `ui/` (mobile) — theme, shared widgets, localization. Used by `presentation` and `app/` only.
-- `platform/` (API) — technical services (config, database pool, JWT verifier, HTTP server). Built in `cmd/api` and passed into modules; modules never import it.
+- `platform/` (API) — technical services (config, database pool, JWT verifier, user registry, HTTP server). Built in `cmd/api` and passed into modules; modules never import it.
 
 ## Dependency rules
 
@@ -196,9 +195,11 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 
 16. **AD16** — Sync (M6) is generic and the phone is local-first. Each module that owns syncable rows implements a `SyncSource` on the phone (`lib/sync/sync.dart`: `pending`, `markSynced`, `applyRemote`, `discard`, `clear`, contract JSON) and a `sync.Store` on the API (public package `internal/sync`: `Decode`, `Stored`, `Put`, `Changes`; the Go `Querier` carries the open transaction); `app/` and `cmd/api` register them, `sync` imports no feature module. The contract is `POST /v1/sync/push`, `GET /v1/sync/pull` and `GET /v1/sync/entries`. A write bumps `server_seq` from the global sequence `sync_seq`, which is the pull cursor; a push runs in one transaction under `pg_advisory_xact_lock` of the user, one SAVEPOINT per record, and a pull reads one snapshot, so the cursor never skips a record. Conflicts are decided on the server by `updated_at` of the whole record (`sync/internal/domain`: `Clamp`, `Resolve`, `Classify`). The phone marks unsent rows with `pending`.
 
-17. **AD17** — Reminders and account deletion (M7). `reminders` is the mobile-only module: up to three daily local notifications (`flutter_local_notifications` with an inexact daily schedule, so no exact-alarm permission); the times live in the Drift table `reminders` (schema v4) and are not synced. The plugin is used only in `reminders/infrastructure` behind the `ReminderScheduler` port, and `app/` reschedules on resume, on a new user and on sign-out. `account` (mobile and API) deletes the account: re-authentication goes through new `AuthGateway` methods (password, or the provider again), and `DELETE /v1/account` deletes the user's rows in one transaction and then the Auth user through the GoTrue admin API with the service-role key, which comes only from the environment. A repeated call finishes a half-done deletion. `account` declares its own ports and imports neither `auth` nor `sync` (AD3); `app/` adapts them. Sync answers `401 ACCOUNT_DELETED` for a valid token of a user that no longer exists, and the phone wipes its local data without a dialog.
+17. **AD17** — Reminders and account deletion (M7). `reminders` is the mobile-only module: up to three daily local notifications (`flutter_local_notifications` with an inexact daily schedule, so no exact-alarm permission); the times live in the Drift table `reminders` (schema v4) and are not synced. The plugin is used only in `reminders/infrastructure` behind the `ReminderScheduler` port, and `app/` reschedules on resume, on a new user and on sign-out. `account` (mobile and API) deletes the account: re-authentication goes through new `AuthGateway` methods (password, or the provider again), and `DELETE /v1/account` deletes the user's rows and marks the account deleted in one transaction, then deletes the user at the auth provider through its admin adapter with the admin key, which comes only from the environment (AD19). A repeated call finishes a half-done deletion. `account` declares its own ports and imports neither `auth` nor `sync` (AD3); `app/` adapts them. Every authenticated route but `DELETE /v1/account` answers `401 ACCOUNT_DELETED` for a valid token of a deleted account (AD19), and the phone wipes its local data without a dialog, whichever call got the answer.
 
 18. **AD18** — Distribution (M8). CI, deploy and measurement tooling lives outside the application code: `.github/workflows`, `Makefile` and `scripts/`; the modules do not know about it. API deploy is one manual workflow in a fixed order (tests, migrations, image build and push, Cloud Run); migrations run before the new API and must be backward compatible, the database is never rolled back, and the API is rolled back by redeploying an earlier image tag. Hosted migrations use a psql runner with a `schema_migrations` table, not the Supabase CLI (the `NNNN_*.sql` names do not fit its format). Mobile builds are plain `flutter build` plus the stores' upload actions, signed from GitHub Secrets (no Fastlane); the build number is the workflow run number and a guard stops a build while the application id is still the placeholder. The only application-code change for distribution is the optional `--country` filter of `offsync` (products module, AD13).
+
+19. **AD19** — The database and auth do not depend on Supabase (task 06). The schema runs on any Postgres with `pg_trgm`: the user's rows reference the API's own table `public.users(id, created_at, deleted_at)`, not `auth.users`, and the migrations revoke the Supabase data API roles (`anon`, `authenticated`) only where they exist, so on hosted Supabase the tables stay closed to the anon key and on plain Postgres nothing is needed (CI runs every migration and the Go DB tests on `postgres:17`, `make test-portable-schema`). The middleware `platform/userregistry`, right behind the JWT gate, upserts the user's row on every authenticated request and answers `401 ACCOUNT_DELETED` when `deleted_at` is set; only `DELETE /v1/account` stays open to a deleted account, to finish a half-done deletion. Deleting an account removes the rows and sets `deleted_at` in one transaction under the user's sync advisory lock (the row stays as a tombstone, so a still-valid token cannot bring the account back), then calls the provider. The provider is configuration: the API reads `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE` (default `authenticated`), optional `AUTH_ISSUER`, `AUTH_ADMIN_URL` and `AUTH_ADMIN_KEY`, and `account` builds the admin adapter of the provider (`supabase` today; an unknown one stops the start). The app reads `AUTH_PROVIDER`, `AUTH_URL` and `AUTH_PUBLIC_KEY`; `auth/infrastructure` picks the SDK and the `AuthGateway` adapter in `initAuth` and `createAuthGateway`, and only that folder imports `supabase_flutter`. A new provider is a new adapter on each side plus a new `AUTH_PROVIDER` value; see deploy.md, "Changing the auth provider or the database".
 
 ## Diagrams
 
@@ -222,12 +223,12 @@ flowchart TD
 
 ### System context
 
-The system is the Lean Tracker mobile app and its API; the user, Supabase Auth and Postgres are outside it.
+The system is the Lean Tracker mobile app and its API; the user, the auth provider (today Supabase Auth) and Postgres are outside it.
 
 ```mermaid
 flowchart LR
     user(["User"]) -->|logs meals, reads totals| mobile["Lean Tracker mobile app (Flutter, Drift)"]
-    mobile -->|sign in, tokens| auth["Supabase Auth (GoTrue)"]
+    mobile -->|sign in, tokens| auth["Auth provider (Supabase Auth, GoTrue)"]
     mobile -->|HTTP, OpenAPI contract| api["Lean Tracker API (Go)"]
     api -->|SQL via pgx| db[("Postgres")]
     api -->|verifies JWT| auth

@@ -17,7 +17,7 @@ Claude (and any script in the repo) never deploys, never uploads to a store and 
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test) |
+| `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test, and the same migrations and Go DB tests on plain `postgres:17`: `make test-portable-schema`) |
 | `deploy-api.yml` | manual (`workflow_dispatch`), on `main` | `test` -> `migrate` -> `build-push` -> `deploy` (each job `needs` the previous one; one deploy at a time) |
 | `build-mobile.yml` | manual, on `main` | job `android` (app bundle -> Google Play internal) and job `ios` (ipa -> TestFlight); the build number is the run number |
 
@@ -37,13 +37,17 @@ Set them in GitHub -> Settings -> Secrets and variables -> Actions. Values never
 
 ### Secrets
 
+The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those of Supabase. Before task 06 they were called `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY`: if those exist in GitHub, create the `AUTH_*` ones before the next run of **Deploy API** or **Build mobile**, then delete the old ones. The API also reads two optional variables that the workflow does not set: `AUTH_AUDIENCE` (default `authenticated`) and `AUTH_ISSUER` (empty: `iss` not checked).
+
 | Name | Used by | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | `deploy-api` (migrations and the Cloud Run env) | Supabase **pooler** URL in **session mode** (port 5432): `postgres://postgres.<ref>:<db password>@<pooler host>:5432/postgres`. GitHub runners have only IPv4, the direct host is IPv6 only. |
-| `SUPABASE_URL` | `deploy-api`, `build-mobile` | `https://<ref>.supabase.co` |
-| `SUPABASE_JWKS_URL` | `deploy-api` | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
-| `SUPABASE_SERVICE_ROLE_KEY` | `deploy-api` (Cloud Run env) | Supabase service-role key; lets the API delete users (FR-016). |
-| `SUPABASE_ANON_KEY` | `build-mobile` | Supabase anon (publishable) key; public by design but kept here with the rest. |
+| `AUTH_PROVIDER` | `deploy-api`, `build-mobile` | `supabase` (the only provider with adapters today; not secret, kept with the rest). |
+| `AUTH_JWKS_URL` | `deploy-api` (Cloud Run env) | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
+| `AUTH_ADMIN_URL` | `deploy-api` (Cloud Run env) | supabase: the project URL `https://<ref>.supabase.co` (the adapter calls `/auth/v1/admin/users/<id>`). |
+| `AUTH_ADMIN_KEY` | `deploy-api` (Cloud Run env) | supabase: the service-role key; lets the API delete users (FR-016). |
+| `AUTH_URL` | `build-mobile` | supabase: the project URL `https://<ref>.supabase.co` |
+| `AUTH_PUBLIC_KEY` | `build-mobile` | supabase: the anon (publishable) key; public by design but kept here with the rest. |
 | `GCP_SA_KEY` | `deploy-api` | JSON key of the deploy service account (roles below). |
 | `ANDROID_KEYSTORE_BASE64` | `build-mobile` | upload keystore, `base64 -w0 upload.jks` |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-mobile` | keystore passwords and key alias |
@@ -80,7 +84,7 @@ Both mobile jobs run `scripts/app-id.sh` first and stop while the id still conta
 
 ### 2. Supabase (hosted project)
 
-1. Create a project (Free plan). Note the project ref, the database password, the URL, the anon and service-role keys.
+1. Create a project (Free plan). Note the project ref, the database password, the URL (`AUTH_URL`, `AUTH_ADMIN_URL`), the anon key (`AUTH_PUBLIC_KEY`) and the service-role key (`AUTH_ADMIN_KEY`).
 2. Authentication -> Providers: enable Email (confirmation required), Google and Apple.
    - Google: an OAuth client in Google Cloud Console (type Web for Supabase, plus the Android and iOS clients for the app ids); the redirect is Supabase's callback URL shown on the provider page.
    - Apple: a Services ID and a key from the Apple Developer account (step 5), entered on the provider page.
@@ -96,7 +100,7 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 1. Create a project, enable the APIs Cloud Run Admin and Artifact Registry.
 2. Create a Docker repository in Artifact Registry in `GCP_REGION` (name = `GCP_AR_REPOSITORY`).
 3. Create a service account for the workflow with only: `Cloud Run Admin`, `Artifact Registry Writer` and `Service Account User` (on the Cloud Run runtime account). Create a JSON key and store it as `GCP_SA_KEY`.
-4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the Supabase JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
+4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
 5. Set the variables from the table above. The service is created by the first run of `deploy-api`.
 
 ### 4. Branch protection
@@ -134,6 +138,7 @@ See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `ma
 
 - Forward-only files `apps/api/db/migrations/NNNN_name.sql`, applied in name order, one transaction per file, recorded in `public.schema_migrations(name, applied_at)`. An applied file is skipped on the next run; the runner stores the name, not a checksum, so **never edit an applied file**, add a new one.
 - Write each migration so that the previous API version still works on the new schema (add columns as nullable or with a default, drop things one release later).
+- `0000_users.sql` creates `public.users`, which the user tables reference (AD19). `0001`-`0005` were edited in place in task 06, while the hosted database was still empty: a local database built from the old files needs `make db-reset`.
 - There is no automatic rollback of the database. A broken migration is fixed by a new migration, by hand in the Supabase SQL editor if needed.
 - Locally: `make db-migrate` (empty Postgres). Against a hosted database: `DATABASE_URL=... make db-migrate-remote`. The runner has its own test: `make test-migrate-remote` (empty database, repeat run, new file, failing file).
 
@@ -181,13 +186,23 @@ Run against the hosted `test` environment and write the result here. A threshold
 `API_TOKEN` is an access token of a test user (it lasts one hour; do not commit or paste it anywhere):
 
 ```sh
-curl -s "$SUPABASE_URL/auth/v1/token?grant_type=password" -H "apikey: $SUPABASE_ANON_KEY" \
+curl -s "$AUTH_URL/auth/v1/token?grant_type=password" -H "apikey: $AUTH_PUBLIC_KEY" \
   -H 'Content-Type: application/json' -d '{"email":"<test user>","password":"<password>"}'
 ```
 
 Take `access_token` from the answer.
 
+## Changing the auth provider or the database
+
+Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one adapter on each side.
+
+- **Database.** Any Postgres 13+ with the `pg_trgm` extension (the migrations create it; the role needs the right to). Point `DATABASE_URL` at it and run the migrations (`make db-migrate-remote`). The guarded `revoke` blocks skip the Supabase roles where they do not exist. `make test-portable-schema` proves the schema on plain Postgres.
+- **Auth provider.** The provider must issue JWTs signed with ES256 or RS256, published as a JWKS, with a UUID `sub`. Then:
+  1. API: a new adapter of `application.AuthAdmin` in `apps/api/internal/account/internal/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`.
+  2. Mobile: a new `AuthAdapter` and a new `AuthProvider` value with its cases in `initAuth` and `createAuthGateway` (`apps/mobile/lib/auth/infrastructure/auth_factory.dart`); set `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_PUBLIC_KEY` in the build.
+  3. Users: the user ids are the provider's `sub`; existing rows in `public.users` keep working only if the new provider keeps the same ids. Otherwise the users start empty.
+
 ## What Claude may run
 
-- Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `secret-scan`), and the scripts above against local services.
+- Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `test-portable-schema`, `secret-scan`), and the scripts above against local services.
 - Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and `offsync` against a hosted database.

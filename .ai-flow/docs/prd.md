@@ -393,12 +393,19 @@
 # Part III — Technical
 
 ## 13. Data Model
-All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. All `id` values are client-generated UUID v4 unless noted.
+All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tables or roles, AD19). All timestamps are `timestamptz` in UTC. All `id` values are client-generated UUID v4 unless noted.
+
+### users
+| Field | Type | Required | Constraints | Notes |
+|-------|------|----------|-------------|-------|
+| id | uuid | yes | PK | the auth provider's `sub`; created by the API on the user's first authenticated request |
+| created_at | timestamptz | yes | default now() | |
+| deleted_at | timestamptz | no | | set when the account is deleted (FR-016); the row stays as a tombstone, so a still-valid token is refused with `ACCOUNT_DELETED` |
 
 ### user_settings
 | Field | Type | Required | Constraints | Notes |
 |-------|------|----------|-------------|-------|
-| user_id | uuid | yes | PK, FK auth.users | |
+| user_id | uuid | yes | PK, FK users | |
 | goal_kcal | int | yes | 500–10000 | |
 | goal_protein_g | int | yes | 0–1000 | |
 | goal_fat_g | int | yes | 0–1000 | |
@@ -412,7 +419,7 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 | Field | Type | Required | Constraints | Notes |
 |-------|------|----------|-------------|-------|
 | id | uuid | yes | PK | |
-| owner_id | uuid | no | FK auth.users | set for own products, null for Open Food Facts rows (`source = off`) |
+| owner_id | uuid | no | FK users | set for own products, null for Open Food Facts rows (`source = off`) |
 | name | text | yes | 1–120 chars | |
 | brand | text | no | ≤ 80 chars | |
 | barcode | text | no | 8–13 digits; unique per owner | |
@@ -436,7 +443,7 @@ All tables are in Supabase Postgres. All timestamps are `timestamptz` in UTC. Al
 | Field | Type | Required | Constraints | Notes |
 |-------|------|----------|-------------|-------|
 | id | uuid | yes | PK | |
-| user_id | uuid | yes | FK auth.users | |
+| user_id | uuid | yes | FK users | |
 | entry_date | date | yes | | local date |
 | meal | text | yes | breakfast, lunch, dinner, snack | |
 | product_name | text | yes | | snapshot |
@@ -563,7 +570,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 - **Pipeline on every push and pull request (GitHub Actions):** lint (`make lint`), Go unit tests, Flutter unit tests (`make test`), repository secret scan (`gitleaks` over the whole history, `make secret-scan`, job `secrets`). A failure must block merging into `main`.
 - **API deployment:** a manually triggered GitHub Actions workflow (`workflow_dispatch`) run on `main`. It must execute in this order: (1) run tests, (2) apply SQL migrations from `/apps/api/db/migrations` to the `test` Supabase project, (3) build the Go container image, (4) push the image to a container registry, (5) deploy it to Cloud Run. If any step fails, the workflow must stop and must not execute later steps.
 - **Migrations:** forward-only SQL files, numbered in ascending order, applied by the pipeline with a psql runner (`scripts/migrate-remote.sh`) that records applied files in `public.schema_migrations` and skips them on the next run. A migration must not be edited after it has been applied. The Supabase CLI is not used: the `NNNN_*.sql` file names do not match its timestamp format and it cannot be repeated safely on them (M8 deviation, tech plan Q2).
-- **Secrets:** stored in GitHub Secrets and injected into Cloud Run as environment variables at deploy time. Required secrets: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `DATABASE_URL`, `SUPABASE_JWKS_URL`. Secrets must not appear in the repository or in workflow logs.
+- **Secrets:** stored in GitHub Secrets and injected into Cloud Run as environment variables at deploy time. Required secrets: `DATABASE_URL`, `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY` (provider-neutral names, AD19; deploy.md lists them). Secrets must not appear in the repository or in workflow logs.
 - **Google Cloud access:** the workflow authenticates with a service account JSON key stored in GitHub Secrets. The service account must have only the roles required to deploy to Cloud Run and push images.
 - **Mobile builds:** a manually triggered GitHub Actions workflow that builds the Android app bundle and the iOS archive and uploads them to Google Play internal testing and TestFlight. Signing keys, keystore, passwords and store credentials must be stored in GitHub Secrets.
 - **Rollback:** the API must be rolled back by redeploying a previous container image through the same workflow with an image tag input.
