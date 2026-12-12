@@ -18,7 +18,13 @@ psql_run -c "create table if not exists public.schema_migrations (
   applied_at timestamptz not null default now()
 );
 alter table public.schema_migrations enable row level security;
-revoke all on public.schema_migrations from anon, authenticated;"
+do \$\$
+declare r text;
+begin
+  for r in select rolname from pg_roles where rolname in ('anon', 'authenticated') loop
+    execute format('revoke all on public.schema_migrations from %I', r);
+  end loop;
+end \$\$;"
 
 applied=0
 for file in "$dir"/*.sql; do

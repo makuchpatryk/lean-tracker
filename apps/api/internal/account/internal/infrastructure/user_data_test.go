@@ -17,10 +17,16 @@ import (
 
 const dbDir = "../../../../db"
 
-// freshDatabase returns a pool on an empty database of the server named by TEST_DATABASE_URL with the
-// local auth stub and every migration applied; the database is dropped when the test ends, so nothing
-// touches the local development data. The test is skipped when the variable is unset (testdb.URL).
+// freshDatabase returns a pool on an empty database of the server named by TEST_DATABASE_URL with every
+// migration applied; the database is dropped when the test ends, so nothing touches the local
+// development data. The test is skipped when the variable is unset (testdb.URL).
 func freshDatabase(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	return migratedDatabase(t, "")
+}
+
+// migratedDatabase is freshDatabase with prelude (when not empty) run before the migrations.
+func migratedDatabase(t *testing.T, prelude string) *pgxpool.Pool {
 	t.Helper()
 	url := testdb.URL(t)
 	ctx := context.Background()
@@ -46,13 +52,15 @@ func freshDatabase(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 
-	files := []string{filepath.Join(dbDir, "local", "00_auth_stub.sql")}
+	if prelude != "" {
+		exec(t, pool, prelude)
+	}
 	migrations, err := filepath.Glob(filepath.Join(dbDir, "migrations", "*.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	sort.Strings(migrations)
-	for _, f := range append(files, migrations...) {
+	for _, f := range migrations {
 		sql, err := os.ReadFile(f) //nolint:gosec // G304: f comes from the repo's own db directory
 		if err != nil {
 			t.Fatalf("read %s: %v", f, err)
@@ -74,7 +82,7 @@ func exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
 func newUser(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	var id string
-	if err := pool.QueryRow(context.Background(), `insert into auth.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
+	if err := pool.QueryRow(context.Background(), `insert into public.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -153,5 +161,63 @@ func TestDeleteAllWithNoRowsIsASuccess(t *testing.T) {
 
 	if err := infrastructure.NewUserData(pool).DeleteAll(context.Background(), user); err != nil {
 		t.Fatalf("DeleteAll() on an empty account = %v, want nil", err)
+	}
+}
+
+func deletedAt(t *testing.T, pool *pgxpool.Pool, user string) *time.Time {
+	t.Helper()
+	var at *time.Time
+	if err := pool.QueryRow(context.Background(), `select deleted_at from public.users where id = $1::uuid`, user).Scan(&at); err != nil {
+		t.Fatalf("read user row: %v", err)
+	}
+	return at
+}
+
+func TestDeleteAllKeepsTheUserRowAsATombstone(t *testing.T) { // AD19
+	pool := freshDatabase(t)
+	user := newUser(t, pool)
+	seed(t, pool, user)
+
+	if err := infrastructure.NewUserData(pool).DeleteAll(context.Background(), user); err != nil {
+		t.Fatalf("DeleteAll() = %v", err)
+	}
+
+	if deletedAt(t, pool, user) == nil {
+		t.Fatal("deleted_at is null, want the account marked deleted")
+	}
+}
+
+func TestDeleteAllRepeatedKeepsTheFirstDeletionTime(t *testing.T) {
+	pool := freshDatabase(t)
+	user := newUser(t, pool)
+	data := infrastructure.NewUserData(pool)
+	if err := data.DeleteAll(context.Background(), user); err != nil {
+		t.Fatal(err)
+	}
+	first := deletedAt(t, pool, user)
+
+	err := data.DeleteAll(context.Background(), user)
+
+	if err != nil {
+		t.Fatalf("repeated DeleteAll() = %v, want nil", err)
+	}
+	if again := deletedAt(t, pool, user); again == nil || !again.Equal(*first) {
+		t.Errorf("deleted_at = %v, want the first time %v", again, first)
+	}
+}
+
+func TestDeleteAllOfAUserWithoutARowMarksTheAccountDeleted(t *testing.T) {
+	pool := freshDatabase(t)
+	var user string
+	if err := pool.QueryRow(context.Background(), `select gen_random_uuid()::text`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := infrastructure.NewUserData(pool).DeleteAll(context.Background(), user); err != nil {
+		t.Fatalf("DeleteAll() = %v", err)
+	}
+
+	if deletedAt(t, pool, user) == nil {
+		t.Fatal("deleted_at is null, want the account marked deleted")
 	}
 }

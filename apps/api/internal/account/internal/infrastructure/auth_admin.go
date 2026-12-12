@@ -17,29 +17,44 @@ import (
 
 const authAdminTimeout = 10 * time.Second
 
-// AuthAdmin implements application.AuthAdmin with the GoTrue admin API of Supabase Auth:
-// DELETE {SUPABASE_URL}/auth/v1/admin/users/{id}, authorised by the service-role key (FR-016).
+// ProviderSupabase is the AUTH_PROVIDER value of Supabase Auth (GoTrue).
+const ProviderSupabase = "supabase"
+
+// NewAuthAdmin returns the admin adapter of the auth provider named by AUTH_PROVIDER, for the admin API
+// at adminURL with adminKey. An unknown provider is an error, so the API does not start with it. A new
+// provider is a new adapter and a new case here (AD19).
+func NewAuthAdmin(provider, adminURL, adminKey string) (application.AuthAdmin, error) {
+	switch provider {
+	case ProviderSupabase:
+		return NewSupabaseAuthAdmin(adminURL, adminKey), nil
+	default:
+		return nil, fmt.Errorf("account: AUTH_PROVIDER is not supported (supported: %s)", ProviderSupabase)
+	}
+}
+
+// SupabaseAuthAdmin implements application.AuthAdmin with the GoTrue admin API of Supabase Auth:
+// DELETE {AUTH_ADMIN_URL}/auth/v1/admin/users/{id}, authorised by the service-role key (FR-016).
 // The key is a secret: it is sent in headers only and appears in no error and no log line.
-type AuthAdmin struct {
+type SupabaseAuthAdmin struct {
 	baseURL string
 	key     string
 	client  *http.Client
 }
 
-// NewAuthAdmin returns a client for the project at baseURL (no path) using the service-role key.
-func NewAuthAdmin(baseURL, serviceRoleKey string) *AuthAdmin {
-	return &AuthAdmin{
+// NewSupabaseAuthAdmin returns a client for the project at baseURL (no path) using the service-role key.
+func NewSupabaseAuthAdmin(baseURL, serviceRoleKey string) *SupabaseAuthAdmin {
+	return &SupabaseAuthAdmin{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		key:     serviceRoleKey,
 		client:  &http.Client{Timeout: authAdminTimeout},
 	}
 }
 
-var _ application.AuthAdmin = (*AuthAdmin)(nil)
+var _ application.AuthAdmin = (*SupabaseAuthAdmin)(nil)
 
 // DeleteUser implements application.AuthAdmin. 200/204 and 404 (the user is already gone, for example
 // after an earlier attempt) are success; anything else is an error that names the status only.
-func (a *AuthAdmin) DeleteUser(ctx context.Context, userID string) error {
+func (a *SupabaseAuthAdmin) DeleteUser(ctx context.Context, userID string) error {
 	id, err := uuid.Parse(userID) // the id goes into a URL path: only a UUID may
 	if err != nil {
 		return errors.New("auth admin: user id is not a UUID")

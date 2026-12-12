@@ -1,4 +1,5 @@
-// Package jwtauth verifies Supabase access tokens and guards HTTP routes with them (PRD §14, NFR-004).
+// Package jwtauth verifies access tokens of the auth provider (JWT signed with a key from its JWKS) and
+// guards HTTP routes with them (PRD §14, NFR-004).
 package jwtauth
 
 import (
@@ -12,9 +13,6 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
 )
-
-// audience is the `aud` of Supabase access tokens (PRD §14).
-const audience = "authenticated"
 
 // jwksTimeout bounds the one fetch NewVerifier makes, so a hanging Auth host cannot stall startup.
 const jwksTimeout = 5 * time.Second
@@ -30,11 +28,18 @@ type Verifier struct {
 	parser *jwt.Parser
 }
 
+// Settings describe the tokens of the auth provider.
+type Settings struct {
+	JWKSURL  string // where the signing keys are published
+	Audience string // the required `aud` (PRD §14)
+	Issuer   string // the required `iss`; empty means not checked
+}
+
 // NewVerifier never fails because the JWKS is unreachable: a failed first fetch is logged, the key set is
 // retried when a token with an unknown `kid` arrives and refreshed in the background. Local runs have no
 // Auth server; every token is then rejected and /v1/health still works.
-func NewVerifier(ctx context.Context, jwksURL string) (*Verifier, error) {
-	keys, err := keyfunc.NewDefaultOverrideCtx(ctx, []string{jwksURL}, keyfunc.Override{
+func NewVerifier(ctx context.Context, settings Settings) (*Verifier, error) {
+	keys, err := keyfunc.NewDefaultOverrideCtx(ctx, []string{settings.JWKSURL}, keyfunc.Override{
 		HTTPTimeout: jwksTimeout,
 		RefreshErrorHandlerFunc: func(string) func(context.Context, error) {
 			return func(ctx context.Context, err error) {
@@ -45,17 +50,19 @@ func NewVerifier(ctx context.Context, jwksURL string) (*Verifier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("jwtauth: create key set: %w", err)
 	}
-	return &Verifier{
-		keys: keys,
-		parser: jwt.NewParser(
-			jwt.WithValidMethods([]string{"ES256", "RS256"}),
-			jwt.WithAudience(audience),
-			jwt.WithExpirationRequired(),
-		),
-	}, nil
+	options := []jwt.ParserOption{
+		jwt.WithValidMethods([]string{"ES256", "RS256"}),
+		jwt.WithAudience(settings.Audience),
+		jwt.WithExpirationRequired(),
+	}
+	if settings.Issuer != "" {
+		options = append(options, jwt.WithIssuer(settings.Issuer))
+	}
+	return &Verifier{keys: keys, parser: jwt.NewParser(options...)}, nil
 }
 
-// Verify checks signature (ES256 or RS256 only), exp (required), aud, and that sub is a UUID. It returns sub.
+// Verify checks signature (ES256 or RS256 only), exp (required), aud, iss (when set), and that sub is a
+// UUID. It returns sub.
 func (v *Verifier) Verify(token string) (string, error) {
 	claims := &jwt.RegisteredClaims{}
 	if _, err := v.parser.ParseWithClaims(token, claims, v.keys.Keyfunc); err != nil {

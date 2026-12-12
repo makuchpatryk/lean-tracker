@@ -14,7 +14,7 @@ import (
 
 const userID = "0b6a1d3c-6c6e-4f0e-9d5e-6f6c5d8f3a11"
 
-// claims returns valid Supabase access-token claims; mutate returns them changed for one rejection case.
+// claims returns valid access-token claims; mutate returns them changed for one rejection case.
 func claims(mutate func(jwt.MapClaims)) jwt.MapClaims {
 	c := jwt.MapClaims{
 		"sub": userID,
@@ -29,9 +29,14 @@ func claims(mutate func(jwt.MapClaims)) jwt.MapClaims {
 
 func newVerifier(t *testing.T, jwksURL string) *jwtauth.Verifier {
 	t.Helper()
+	return newVerifierWith(t, jwtauth.Settings{JWKSURL: jwksURL, Audience: "authenticated"})
+}
+
+func newVerifierWith(t *testing.T, settings jwtauth.Settings) *jwtauth.Verifier {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	v, err := jwtauth.NewVerifier(ctx, jwksURL)
+	v, err := jwtauth.NewVerifier(ctx, settings)
 	if err != nil {
 		t.Fatalf("NewVerifier() error = %v", err)
 	}
@@ -106,5 +111,49 @@ func TestNewVerifierStartsWithUnreachableJWKS(t *testing.T) { // local runs have
 
 	if _, err := v.Verify(sign(claims(nil))); !errors.Is(err, jwtauth.ErrInvalidToken) {
 		t.Fatalf("Verify() error = %v; want ErrInvalidToken when no key can be fetched", err)
+	}
+}
+
+func TestVerifyChecksTheConfiguredAudience(t *testing.T) {
+	jwksURL, sign := jwttest.NewIssuer(t)
+	v := newVerifierWith(t, jwtauth.Settings{JWKSURL: jwksURL, Audience: "lean-tracker"})
+
+	if _, err := v.Verify(sign(claims(func(c jwt.MapClaims) { c["aud"] = "lean-tracker" }))); err != nil {
+		t.Errorf("token for the configured audience: %v, want accepted", err)
+	}
+	if _, err := v.Verify(sign(claims(nil))); !errors.Is(err, jwtauth.ErrInvalidToken) {
+		t.Errorf("token for another audience: %v, want ErrInvalidToken", err)
+	}
+}
+
+func TestVerifyChecksTheIssuerOnlyWhenSet(t *testing.T) {
+	const issuer = "https://example.supabase.co/auth/v1"
+	jwksURL, sign := jwttest.NewIssuer(t)
+	withIssuer := func(iss string) func(jwt.MapClaims) { return func(c jwt.MapClaims) { c["iss"] = iss } }
+	checked := newVerifierWith(t, jwtauth.Settings{JWKSURL: jwksURL, Audience: "authenticated", Issuer: issuer})
+	unchecked := newVerifier(t, jwksURL)
+
+	tests := []struct {
+		name    string
+		v       *jwtauth.Verifier
+		token   string
+		wantErr bool
+	}{
+		{"set, matching iss", checked, sign(claims(withIssuer(issuer))), false},
+		{"set, other iss", checked, sign(claims(withIssuer("https://evil.example.com"))), true},
+		{"set, missing iss", checked, sign(claims(nil)), true},
+		{"unset, any iss", unchecked, sign(claims(withIssuer("https://anything.example.com"))), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := tt.v.Verify(tt.token)
+
+			if tt.wantErr && !errors.Is(err, jwtauth.ErrInvalidToken) {
+				t.Fatalf("Verify() error = %v, want ErrInvalidToken", err)
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("Verify() error = %v, want nil", err)
+			}
+		})
 	}
 }

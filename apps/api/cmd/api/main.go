@@ -20,6 +20,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/database"
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
+	"example.com/lean-tracker/apps/api/internal/platform/userregistry"
 	"example.com/lean-tracker/apps/api/internal/products"
 	"example.com/lean-tracker/apps/api/internal/settings"
 	"example.com/lean-tracker/apps/api/internal/sync"
@@ -48,7 +49,11 @@ func run(getenv func(string) string) error {
 		return err
 	}
 	defer pool.Close()
-	verifier, err := jwtauth.NewVerifier(ctx, cfg.SupabaseJWKSURL)
+	authAdmin, err := account.NewAuthAdmin(cfg.AuthProvider, cfg.AuthAdminURL, cfg.AuthAdminKey)
+	if err != nil {
+		return err
+	}
+	verifier, err := jwtauth.NewVerifier(ctx, jwtauth.Settings{JWKSURL: cfg.AuthJWKSURL, Audience: cfg.AuthAudience, Issuer: cfg.AuthIssuer})
 	if err != nil {
 		return err
 	}
@@ -62,11 +67,11 @@ func run(getenv func(string) string) error {
 		HealthServer:   httpapi.NewHealthServer(pool),
 		ProductHandler: products.New(pool),
 		Handler:        sync.New(pool, clock.System{}, entries, stores...),
-		AccountHandler: account.New(pool, account.NewAuthAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)),
+		AccountHandler: account.New(pool, authAdmin),
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewHandler(verifier, api),
+		Handler:           httpapi.NewHandler(verifier, userregistry.New(pool), api),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

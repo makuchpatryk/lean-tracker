@@ -8,13 +8,16 @@ import (
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
+	"example.com/lean-tracker/apps/api/internal/platform/userregistry"
 )
 
 // NewHandler returns the API handler. The JWT gate wraps the whole mux, so every request except
 // GET /v1/health needs a valid token (NFR-004): unknown paths answer 401 without one and 404 with one.
+// Right behind it the user registry records the user and refuses a deleted account with 401
+// ACCOUNT_DELETED on every route but DELETE /v1/account, which finishes a half-done deletion (FR-016).
 // A body the generated server cannot decode and a handler error answer with the contract's JSON error,
 // never the default text/plain.
-func NewHandler(v jwtauth.TokenVerifier, api openapi.StrictServerInterface) http.Handler {
+func NewHandler(v jwtauth.TokenVerifier, users userregistry.Users, api openapi.StrictServerInterface) http.Handler {
 	mux := http.NewServeMux()
 	strict := openapi.NewStrictHandlerWithOptions(api, nil, openapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
@@ -22,7 +25,8 @@ func NewHandler(v jwtauth.TokenVerifier, api openapi.StrictServerInterface) http
 	})
 	openapi.HandlerWithOptions(strict, openapi.StdHTTPServerOptions{BaseRouter: mux})
 	isPublic := func(r *http.Request) bool { return r.Method == http.MethodGet && r.URL.Path == "/v1/health" }
-	return jwtauth.Middleware(v, isPublic, limitPushBody(mux))
+	isAccountDeletion := func(r *http.Request) bool { return r.Method == http.MethodDelete && r.URL.Path == "/v1/account" }
+	return jwtauth.Middleware(v, isPublic, userregistry.Middleware(users, isAccountDeletion, limitPushBody(mux)))
 }
 
 // limitPushBody caps the body of POST /v1/sync/push at 1 MB. A body over the cap fails the generated

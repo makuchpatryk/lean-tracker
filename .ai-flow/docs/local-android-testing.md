@@ -76,7 +76,7 @@ table (imported with `offsync`).
 sequenceDiagram
   autonumber
   actor U as User
-  participant App as App<br/>(supabase_flutter)
+  participant App as App<br/>(auth adapter: supabase_flutter)
   participant GW as Gateway :54321
   participant Auth as Auth (GoTrue)
   participant DB as Postgres
@@ -163,7 +163,7 @@ Locally the service-role key lives in `.cache/auth/service-role.jwt`, which is g
 
 ```mermaid
 flowchart LR
-  L["env/local.json"] -->|"flutter run<br/>--dart-define-from-file"| App["App<br/>SUPABASE_URL, API_BASE_URL"]
+  L["env/local.json"] -->|"flutter run<br/>--dart-define-from-file"| App["App<br/>AUTH_URL, API_BASE_URL"]
   App -->|"127.0.0.1:54321<br/>127.0.0.1:8080"| Dev["Port on the device"]
   Dev ==>|"adb reverse"| Lap["Same ports on the laptop"]
 ```
@@ -210,12 +210,13 @@ New one: Android Studio → *Virtual Device Manager* → *Create Device* → x86
 `apps/mobile/env/local.json` (git-ignored, no secrets):
 ```json
 {
-  "SUPABASE_URL": "http://127.0.0.1:54321",
-  "SUPABASE_ANON_KEY": "local-anon-key-any-non-empty",
+  "AUTH_PROVIDER": "supabase",
+  "AUTH_URL": "http://127.0.0.1:54321",
+  "AUTH_PUBLIC_KEY": "local-anon-key-any-non-empty",
   "API_BASE_URL": "http://127.0.0.1:8080"
 }
 ```
-The local Auth does not check the anon key, so any non-empty value works.
+The local Auth does not check the public (anon) key, so any non-empty value works. A `local.json` with the old `SUPABASE_URL` and `SUPABASE_ANON_KEY` names (before task 06) must be renamed, or the app shows the configuration screen.
 
 ### 5. Test account
 

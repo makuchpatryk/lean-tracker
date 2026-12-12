@@ -7,13 +7,14 @@ import '../domain/auth_failure.dart';
 import '../domain/auth_status.dart';
 import '../domain/email.dart';
 import '../domain/password.dart';
+import 'auth_adapter.dart';
 import 'auth_error_mapping.dart';
 
 /// [AuthGateway] over Supabase Auth. It never logs emails, passwords or tokens.
 /// How long the app waits for the browser to bring the user back after a Google or Apple re-authentication.
 const reauthTimeout = Duration(minutes: 3);
 
-class SupabaseAuthGateway implements AuthGateway {
+class SupabaseAuthGateway implements AuthAdapter {
   /// [callbackUrl] is the deep link the Auth emails and OAuth redirect to; the composition root passes
   /// it in, because a module never imports `app/`.
   SupabaseAuthGateway(this._auth, this._callbackUrl) {
@@ -39,6 +40,7 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   String? get currentUserId => _auth.currentUser?.id;
 
+  @override
   void dispose() {
     unawaited(_subscription.cancel());
     unawaited(_controller.close());

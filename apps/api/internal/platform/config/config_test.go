@@ -8,16 +8,18 @@ import (
 )
 
 const (
-	dsn     = "postgres://localhost:5432/db"
-	jwksURL = "https://example.supabase.co/auth/v1/.well-known/jwks.json"
-	baseURL = "https://example.supabase.co"
-	svcKey  = "service-role-key-value"
+	dsn      = "postgres://localhost:5432/db"
+	provider = "supabase"
+	jwksURL  = "https://example.supabase.co/auth/v1/.well-known/jwks.json"
+	adminURL = "https://example.supabase.co"
+	adminKey = "admin-key-value"
 )
 
 // base returns the minimal valid environment, with the given overrides; an empty value removes the variable.
 func base(overrides map[string]string) map[string]string {
 	vars := map[string]string{
-		"DATABASE_URL": dsn, "SUPABASE_JWKS_URL": jwksURL, "SUPABASE_URL": baseURL, "SUPABASE_SERVICE_ROLE_KEY": svcKey,
+		"DATABASE_URL": dsn, "AUTH_PROVIDER": provider, "AUTH_JWKS_URL": jwksURL,
+		"AUTH_ADMIN_URL": adminURL, "AUTH_ADMIN_KEY": adminKey,
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -43,18 +45,19 @@ func TestLoad(t *testing.T) {
 		{name: "all set", vars: base(map[string]string{"PORT": "9000"}), wantPort: "9000"},
 		{name: "port unset defaults to 8080", vars: base(nil), wantPort: "8080"},
 		{name: "missing DATABASE_URL", vars: base(map[string]string{"DATABASE_URL": ""}), wantErr: []string{"DATABASE_URL"}},
-		{name: "missing SUPABASE_JWKS_URL", vars: base(map[string]string{"SUPABASE_JWKS_URL": ""}), wantErr: []string{"SUPABASE_JWKS_URL"}},
-		{name: "JWKS URL without scheme", vars: base(map[string]string{"SUPABASE_JWKS_URL": "example.supabase.co/jwks"}), wantErr: []string{"SUPABASE_JWKS_URL"}},
-		{name: "JWKS URL with a non-http scheme", vars: base(map[string]string{"SUPABASE_JWKS_URL": "ftp://example.supabase.co/jwks"}), wantErr: []string{"SUPABASE_JWKS_URL"}},
-		{name: "missing SUPABASE_URL", vars: base(map[string]string{"SUPABASE_URL": ""}), wantErr: []string{"SUPABASE_URL"}},
-		{name: "SUPABASE_URL without scheme", vars: base(map[string]string{"SUPABASE_URL": "example.supabase.co"}), wantErr: []string{"SUPABASE_URL"}},
-		{name: "missing SUPABASE_SERVICE_ROLE_KEY", vars: base(map[string]string{"SUPABASE_SERVICE_ROLE_KEY": ""}), wantErr: []string{"SUPABASE_SERVICE_ROLE_KEY"}},
+		{name: "missing AUTH_PROVIDER", vars: base(map[string]string{"AUTH_PROVIDER": ""}), wantErr: []string{"AUTH_PROVIDER"}},
+		{name: "missing AUTH_JWKS_URL", vars: base(map[string]string{"AUTH_JWKS_URL": ""}), wantErr: []string{"AUTH_JWKS_URL"}},
+		{name: "JWKS URL without scheme", vars: base(map[string]string{"AUTH_JWKS_URL": "example.supabase.co/jwks"}), wantErr: []string{"AUTH_JWKS_URL"}},
+		{name: "JWKS URL with a non-http scheme", vars: base(map[string]string{"AUTH_JWKS_URL": "ftp://example.supabase.co/jwks"}), wantErr: []string{"AUTH_JWKS_URL"}},
+		{name: "missing AUTH_ADMIN_URL", vars: base(map[string]string{"AUTH_ADMIN_URL": ""}), wantErr: []string{"AUTH_ADMIN_URL"}},
+		{name: "AUTH_ADMIN_URL without scheme", vars: base(map[string]string{"AUTH_ADMIN_URL": "example.supabase.co"}), wantErr: []string{"AUTH_ADMIN_URL"}},
+		{name: "missing AUTH_ADMIN_KEY", vars: base(map[string]string{"AUTH_ADMIN_KEY": ""}), wantErr: []string{"AUTH_ADMIN_KEY"}},
 		{name: "port is not a number", vars: base(map[string]string{"PORT": "abc"}), wantErr: []string{"PORT"}},
 		{name: "port above 65535", vars: base(map[string]string{"PORT": "70000"}), wantErr: []string{"PORT"}},
 		{
 			name:    "every problem is reported",
 			vars:    map[string]string{"PORT": "0"},
-			wantErr: []string{"PORT", "DATABASE_URL", "SUPABASE_JWKS_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"},
+			wantErr: []string{"PORT", "DATABASE_URL", "AUTH_PROVIDER", "AUTH_JWKS_URL", "AUTH_ADMIN_URL", "AUTH_ADMIN_KEY"},
 		},
 	}
 	for _, tt := range tests {
@@ -65,9 +68,9 @@ func TestLoad(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Load() error = %v, want nil", err)
 				}
-				if cfg.Port != tt.wantPort || cfg.DatabaseURL != dsn || cfg.SupabaseJWKSURL != jwksURL ||
-					cfg.SupabaseURL != baseURL || cfg.SupabaseServiceRoleKey != svcKey {
-					t.Fatalf("Load() = %+v, want port %s and the given URLs", cfg, tt.wantPort)
+				if cfg.Port != tt.wantPort || cfg.DatabaseURL != dsn || cfg.AuthProvider != provider ||
+					cfg.AuthJWKSURL != jwksURL || cfg.AuthAdminURL != adminURL || cfg.AuthAdminKey != adminKey {
+					t.Fatalf("Load() = %+v, want port %s and the given values", cfg, tt.wantPort)
 				}
 				return
 			}
@@ -83,13 +86,30 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadAudienceDefaultsToAuthenticatedAndIssuerIsOptional(t *testing.T) {
+	cfg, err := config.Load(env(base(nil)))
+
+	if err != nil || cfg.AuthAudience != "authenticated" || cfg.AuthIssuer != "" {
+		t.Fatalf("Load() = audience %q issuer %q err %v, want authenticated, empty, nil", cfg.AuthAudience, cfg.AuthIssuer, err)
+	}
+}
+
+func TestLoadTakesAudienceAndIssuerFromTheEnvironment(t *testing.T) {
+	const issuer = "https://auth.example.com"
+	cfg, err := config.Load(env(base(map[string]string{"AUTH_AUDIENCE": "lean-tracker", "AUTH_ISSUER": issuer})))
+
+	if err != nil || cfg.AuthAudience != "lean-tracker" || cfg.AuthIssuer != issuer {
+		t.Fatalf("Load() = audience %q issuer %q err %v, want the given values", cfg.AuthAudience, cfg.AuthIssuer, err)
+	}
+}
+
 func TestLoadErrorNeverContainsValues(t *testing.T) {
 	_, err := config.Load(env(map[string]string{
-		"PORT":                      "not-a-port-secret",
-		"DATABASE_URL":              "",
-		"SUPABASE_JWKS_URL":         "s3cret-not-a-url",
-		"SUPABASE_URL":              "s3cret-also-not-a-url",
-		"SUPABASE_SERVICE_ROLE_KEY": "",
+		"PORT":           "not-a-port-secret",
+		"DATABASE_URL":   "",
+		"AUTH_JWKS_URL":  "s3cret-not-a-url",
+		"AUTH_ADMIN_URL": "s3cret-also-not-a-url",
+		"AUTH_ADMIN_KEY": "",
 	}))
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error")

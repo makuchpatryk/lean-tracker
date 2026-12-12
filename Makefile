@@ -6,6 +6,8 @@ FLUTTER_IMAGE  ?= ghcr.io/cirruslabs/flutter:3.44.0
 GITLEAKS_IMAGE ?= ghcr.io/gitleaks/gitleaks:v8.30.1
 # psql for the migration runner: the image of the local database in compose.yaml.
 PSQL_IMAGE     ?= supabase/postgres:17.12.0.005
+# Plain Postgres for the portability check (test-portable-schema): no Supabase roles, schemas or extras.
+PORTABLE_PG_IMAGE ?= postgres:17.6
 K6_IMAGE       ?= grafana/k6:1.4.0
 CURL_IMAGE     ?= curlimages/curl:8.11.1
 UID_GID        := $(shell id -u):$(shell id -g)
@@ -19,7 +21,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote load-barcode cold-start
+.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -89,14 +91,14 @@ up: auth-keys
 down:
 	docker compose --profile app --profile auth down
 
-# Start an empty Postgres and apply the auth stub and every migration in order. It fails on a database that already has them
+# Apply every migration in name order with the psql command $(1), which reads the SQL on stdin; stops at the first failure.
+apply-migrations = for f in apps/api/db/migrations/*.sql; do echo "apply $$f"; $(1) < $$f || exit 1; done
+
+# Start an empty Postgres and apply every migration in order. It fails on a database that already has them
 # (`create sequence`), so locally run `make db-reset` first or `docker compose down -v`; in CI the database is always fresh.
 db-migrate:
 	docker compose up -d --wait db
-	for f in apps/api/db/local/00_auth_stub.sql apps/api/db/migrations/*.sql; do \
-	  echo "apply $$f"; \
-	  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f - < $$f || exit 1; \
-	done
+	$(call apply-migrations,docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f -)
 
 # Hosted database (Supabase): apply apps/api/db/migrations through scripts/migrate-remote.sh. DATABASE_URL comes from the
 # environment (the pooler URL in session mode; never write it into a file). --network host lets psql reach a local server too.
@@ -128,6 +130,21 @@ db-reset:
 test-go-db:
 	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:54322/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
-# The API needs the Auth admin key: an exported SUPABASE_SERVICE_ROLE_KEY wins, otherwise the local token is used.
+# Portability check (AD19): every migration and the Go DB tests on the official Postgres image, which has none of
+# Supabase's roles, schemas or extras (pg_trgm ships with it). A throwaway container on its own port, removed at the end
+# even when a step fails. The local data is not touched. Needs Linux like test-go-db; runs in CI (job test-db).
+PORTABLE_PG_NAME := lean-tracker-portable-pg
+PORTABLE_PG_PORT ?= 54323
+
+test-portable-schema:
+	@docker rm -f $(PORTABLE_PG_NAME) >/dev/null 2>&1 || true
+	set -e; trap 'docker rm -f $(PORTABLE_PG_NAME) >/dev/null' EXIT; \
+	docker run -d --name $(PORTABLE_PG_NAME) -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:$(PORTABLE_PG_PORT):5432 $(PORTABLE_PG_IMAGE) >/dev/null; \
+	ready=0; for i in $$(seq 60); do docker exec $(PORTABLE_PG_NAME) pg_isready -q -U postgres -h localhost && { ready=1; break; }; sleep 1; done; \
+	[ $$ready = 1 ] || { echo "postgres did not start"; exit 1; }; \
+	$(call apply-migrations,docker exec -i $(PORTABLE_PG_NAME) psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -f -); \
+	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(PORTABLE_PG_PORT)/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
+
+# The API needs the auth admin key: an exported AUTH_ADMIN_KEY wins, otherwise the local service-role token is used.
 run-api: service-role-key
-	SUPABASE_SERVICE_ROLE_KEY="$${SUPABASE_SERVICE_ROLE_KEY:-$$(cat .cache/auth/service-role.jwt)}" docker compose --profile app up --build -d --wait
+	AUTH_ADMIN_KEY="$${AUTH_ADMIN_KEY:-$$(cat .cache/auth/service-role.jwt)}" docker compose --profile app up --build -d --wait

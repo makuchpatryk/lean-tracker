@@ -1,7 +1,7 @@
 -- Snapshot columns carry no range checks (PRD §13, BR-007).
 create table public.diary_entries (
   id              uuid primary key,
-  user_id         uuid not null references auth.users(id) on delete cascade,
+  user_id         uuid not null references public.users(id) on delete cascade,
   entry_date      date not null,
   meal            text not null check (meal in ('breakfast', 'lunch', 'dinner', 'snack')),
   product_name    text not null,
@@ -22,4 +22,11 @@ create table public.diary_entries (
 );
 create index diary_entries_user_date_idx on public.diary_entries (user_id, entry_date);
 alter table public.diary_entries enable row level security;
-revoke all on public.diary_entries from anon, authenticated;
+-- Revoke the Supabase data API roles only where they exist (see 0000_users.sql).
+do $$
+declare r text;
+begin
+  for r in select rolname from pg_roles where rolname in ('anon', 'authenticated') loop
+    execute format('revoke all on public.diary_entries from %I', r);
+  end loop;
+end $$;

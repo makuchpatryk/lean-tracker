@@ -3,8 +3,16 @@ import 'package:dio/dio.dart';
 import '../auth/auth.dart';
 
 /// Dio for the generated API client: 10 s timeouts and the user's access token as a Bearer header
-/// (NFR-004). `supabase_flutter` keeps the token fresh. Requests and bodies are not logged.
-Dio createApiDio(AuthGateway gateway, {required String baseUrl}) {
+/// (NFR-004). The auth SDK keeps the token fresh. Requests and bodies are not logged.
+///
+/// The API answers 401 ACCOUNT_DELETED on any route once the account was deleted elsewhere (FR-016).
+/// [onAccountDeleted] runs for each such answer, whichever module made the call, and the error still
+/// reaches the caller. Nothing retries or refreshes the token on a 401, so it cannot loop.
+Dio createApiDio(
+  AuthGateway gateway, {
+  required String baseUrl,
+  required void Function() onAccountDeleted,
+}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
@@ -19,7 +27,20 @@ Dio createApiDio(AuthGateway gateway, {required String baseUrl}) {
         if (token != null) options.headers['Authorization'] = 'Bearer $token';
         handler.next(options);
       },
+      onError: (error, handler) {
+        if (isAccountDeleted(error.response)) onAccountDeleted();
+        handler.next(error);
+      },
     ),
   );
   return dio;
+}
+
+/// Whether [response] is the contract's 401 ACCOUNT_DELETED. Only the status and the error code are
+/// read, never the message (AD5).
+bool isAccountDeleted(Response<Object?>? response) {
+  final body = response?.data;
+  return response?.statusCode == 401 &&
+      body is Map &&
+      body['code'] == 'ACCOUNT_DELETED';
 }

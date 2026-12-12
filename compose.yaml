@@ -16,13 +16,16 @@ services:
     ports: ["8080:8080"]
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/postgres?sslmode=disable
-      # Local GoTrue behind the gateway (profile `auth`). With profile `app` alone this host does not
-      # resolve: the API still starts and rejects every token.
-      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-http://auth-gateway/auth/v1/.well-known/jwks.json}
-      # Account deletion calls the Auth admin API at <SUPABASE_URL>/auth/v1/admin (FR-016). The key is a secret on a
-      # hosted project. `make run-api` fills it with the local key from .cache/auth/ unless it is already exported.
-      SUPABASE_URL: ${SUPABASE_URL:-http://auth-gateway}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      # The local auth provider is Supabase Auth (GoTrue) behind the gateway (profile `auth`). With profile `app`
+      # alone this host does not resolve: the API still starts and rejects every token.
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-supabase}
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://auth-gateway/auth/v1/.well-known/jwks.json}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-} # empty: authenticated
+      AUTH_ISSUER: ${AUTH_ISSUER:-} # empty: not checked
+      # Account deletion calls the GoTrue admin API at <AUTH_ADMIN_URL>/auth/v1/admin (FR-016). The key is a secret on
+      # a hosted project. `make run-api` fills it with the local key from .cache/auth/ unless it is already exported.
+      AUTH_ADMIN_URL: ${AUTH_ADMIN_URL:-http://auth-gateway}
+      AUTH_ADMIN_KEY: ${AUTH_ADMIN_KEY:-}
   # Local Supabase Auth (PRD D-71): GoTrue on our database, behind an nginx gateway that serves the
   # same /auth/v1 paths as a hosted project, with Mailpit catching the confirmation and reset mails.
   # Start with `make up`. Every password and key below is local only, not a secret.
@@ -59,8 +62,8 @@ services:
     profiles: ["auth"]
     image: nginx:1.30.8-alpine
     depends_on: { auth: { condition: service_healthy } }
-    # Stand-in for the hosted Supabase gateway: supabase_flutter calls <SUPABASE_URL>/auth/v1/... and the API
-    # reads <SUPABASE_URL>/auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
+    # Stand-in for the hosted Supabase gateway: supabase_flutter calls <AUTH_URL>/auth/v1/... and the API
+    # reads <AUTH_JWKS_URL> = .../auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
     # The config is written at start (no file to keep); `$$` keeps compose from reading nginx variables.
     command:
       - sh

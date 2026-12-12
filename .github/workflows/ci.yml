@@ -63,4 +63,9 @@ jobs:
           path: .cache
           key: tools-test-${{ hashFiles('apps/api/go.sum', 'apps/mobile/pubspec.lock') }}
           restore-keys: tools-test-
+      # 54321-54323 lie in the ephemeral port range: an outgoing connection (the image pulls) can take one and the
+      # database container then fails with "address already in use". Reserve them before anything connects.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54321-54323
       - run: make db-migrate test-go-db test-migrate-remote
+      # The same migrations and DB tests on plain Postgres, without anything from Supabase (AD19).
+      - run: make test-portable-schema

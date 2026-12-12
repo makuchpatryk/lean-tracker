@@ -21,7 +21,7 @@ import (
 const dbDir = "../../../../db"
 
 // freshDatabase returns a pool on an empty database of the server named by TEST_DATABASE_URL, with the
-// local auth stub and the migrations before stopBefore (all when empty) applied. Applying them takes
+// migrations before stopBefore (all when empty) applied. Applying them takes
 // about a second, so each stopBefore is applied once to a template database and every test gets a copy
 // of it (create database ... template). The test is skipped when the variable is unset, so a plain
 // `make test` stays database-free. The copy is dropped when the test ends and the templates when the
@@ -49,7 +49,7 @@ var templates struct {
 	all   []string          // every template created, to drop at the end
 }
 
-// migratedTemplate builds, once per stopBefore, a database with the auth stub and the migrations before
+// migratedTemplate builds, once per stopBefore, a database with the migrations before
 // stopBefore applied, and returns its name.
 func migratedTemplate(t *testing.T, url, stopBefore string) string {
 	t.Helper()
@@ -74,7 +74,7 @@ func migratedTemplate(t *testing.T, url, stopBefore string) string {
 	templates.all = append(templates.all, name)
 
 	pool := openPool(t, url, name)
-	files := []string{filepath.Join(dbDir, "local", "00_auth_stub.sql")}
+	var files []string
 	migrations, err := filepath.Glob(filepath.Join(dbDir, "migrations", "*.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -132,8 +132,8 @@ func TestMain(m *testing.M) {
 func newUser(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	var id string
-	if err := pool.QueryRow(context.Background(), `insert into auth.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
-		t.Fatalf("insert auth user: %v", err)
+	if err := pool.QueryRow(context.Background(), `insert into public.users (id) values (gen_random_uuid()) returning id::text`).Scan(&id); err != nil {
+		t.Fatalf("insert user: %v", err)
 	}
 	return id
 }

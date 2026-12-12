@@ -16,6 +16,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth/jwttest"
+	"example.com/lean-tracker/apps/api/internal/platform/userregistry"
 )
 
 // testAPI is the whole generated server interface for router tests: real health, a stub sync push.
@@ -40,12 +41,26 @@ func (testAPI) SyncPull(context.Context, openapi.SyncPullRequestObject) (openapi
 	return openapi.SyncPull200JSONResponse{}, nil
 }
 
+func (testAPI) DeleteAccount(context.Context, openapi.DeleteAccountRequestObject) (openapi.DeleteAccountResponseObject, error) {
+	return openapi.DeleteAccount204Response{}, nil
+}
+
+// fakeUsers is the user registry with a fixed answer: every user is active, or every account deleted.
+type fakeUsers struct{ active bool }
+
+func (f fakeUsers) Ensure(context.Context, string) (bool, error) { return f.active, nil }
+
 func newRouter(t *testing.T) (handler http.Handler, validToken string) {
+	t.Helper()
+	return newRouterFor(t, fakeUsers{active: true})
+}
+
+func newRouterFor(t *testing.T, users userregistry.Users) (handler http.Handler, validToken string) {
 	t.Helper()
 	jwksURL, sign := jwttest.NewIssuer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	verifier, err := jwtauth.NewVerifier(ctx, jwksURL)
+	verifier, err := jwtauth.NewVerifier(ctx, jwtauth.Settings{JWKSURL: jwksURL, Audience: "authenticated"})
 	if err != nil {
 		t.Fatalf("NewVerifier() error = %v", err)
 	}
@@ -54,18 +69,18 @@ func newRouter(t *testing.T) (handler http.Handler, validToken string) {
 		"aud": "authenticated",
 		"exp": time.Now().Add(time.Hour).Unix(),
 	})
-	return httpapi.NewHandler(verifier, newTestAPI(fakePinger{})), valid
+	return httpapi.NewHandler(verifier, users, newTestAPI(fakePinger{})), valid
 }
 
 func TestRouterRequiresJWTOnEverythingExceptHealth(t *testing.T) { // NFR-004, M1 definition of done
 	jwksURL, sign := jwttest.NewIssuer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	verifier, err := jwtauth.NewVerifier(ctx, jwksURL)
+	verifier, err := jwtauth.NewVerifier(ctx, jwtauth.Settings{JWKSURL: jwksURL, Audience: "authenticated"})
 	if err != nil {
 		t.Fatalf("NewVerifier() error = %v", err)
 	}
-	handler := httpapi.NewHandler(verifier, newTestAPI(fakePinger{}))
+	handler := httpapi.NewHandler(verifier, fakeUsers{active: true}, newTestAPI(fakePinger{}))
 
 	valid := sign(jwt.MapClaims{
 		"sub": "0b6a1d3c-6c6e-4f0e-9d5e-6f6c5d8f3a11",
@@ -168,5 +183,34 @@ func TestRouterRefusesAPushBodyOverOneMegabyte(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRouterRefusesADeletedAccountEverywhereButItsDeletion(t *testing.T) { // FR-016
+	handler, token := newRouterFor(t, fakeUsers{active: false})
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/v1/sync/pull?cursor=0", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/products/search?q=oats", http.StatusUnauthorized},
+		{http.MethodDelete, "/v1/account", http.StatusNoContent},
+		{http.MethodGet, "/v1/health", http.StatusOK},
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+
+		handler.ServeHTTP(rec, req)
+
+		if rec.Code != tc.want {
+			t.Fatalf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
+		}
+		if tc.want == http.StatusUnauthorized {
+			var body openapi.Error
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != openapi.ErrorCodeACCOUNTDELETED {
+				t.Errorf("%s %s body %q, want ACCOUNT_DELETED", tc.method, tc.path, rec.Body.String())
+			}
+		}
 	}
 }
