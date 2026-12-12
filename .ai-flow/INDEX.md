@@ -10,6 +10,9 @@ This folder holds the AI Flow data of the project: its documents and its tasks. 
 - [docs/code-quality.md](docs/code-quality.md) - principles, style, tests, review checklist
 - [docs/deploy.md](docs/deploy.md) - environments, release steps, secret names, rollback
 - [docs/git-rules.md](docs/git-rules.md) - commits, pull requests, worktrees and branches
+- [docs/privacy-policy.md](docs/privacy-policy.md) - privacy policy (PL and EN) for the store listings
+- [docs/app-flow.md](docs/app-flow.md) - how the app works: services, user flow, sync, offline behavior, what happens when
+- [docs/local-android-testing.md](docs/local-android-testing.md) - local backend, emulator and USB phone testing (diagrams, setup, common problems)
 - [docs/prd.md](docs/prd.md) - product requirements (FR-, BR-, NFR- ids)
 - [docs/design.html](docs/design.html) - UI design boards (4 MB bundle, do not read it whole)
 
