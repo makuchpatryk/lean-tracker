@@ -9,7 +9,8 @@ import '../application/sign_out.dart';
 import '../application/sign_up.dart';
 
 /// The identity service. The module does not know which adapter runs: `app/` overrides this provider
-/// with the Supabase gateway (composition root), and tests override it with a fake.
+/// with the provider's gateway from `createAuthGateway` (composition root), and tests override it
+/// with a fake.
 final authGatewayProvider = Provider<AuthGateway>(
   (ref) => throw UnimplementedError(
     'Override authGatewayProvider in the ProviderScope.',

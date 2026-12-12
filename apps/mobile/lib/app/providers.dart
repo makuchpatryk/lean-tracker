@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../account/account.dart';
 import '../auth/auth.dart';
@@ -16,6 +17,7 @@ import '../settings/settings.dart';
 import '../summary/summary.dart';
 import '../sync/sync.dart';
 import 'account_adapters.dart';
+import 'account_gone.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
@@ -31,10 +33,7 @@ import 'sync_adapters.dart';
 /// The real adapters, for the root `ProviderScope`. Tests build their own list with fakes.
 List<Override> appOverrides() => [
   authGatewayProvider.overrideWith((ref) {
-    final gateway = SupabaseAuthGateway(
-      Supabase.instance.client.auth,
-      AppConfig.authCallbackUrl,
-    );
+    final gateway = createAuthGateway(AppConfig.authSettings);
     ref.onDispose(gateway.dispose);
     return gateway;
   }),
@@ -373,6 +372,8 @@ final dioProvider = Provider<Dio>(
   (ref) => createApiDio(
     ref.watch(authGatewayProvider),
     baseUrl: AppConfig.apiBaseUrl,
+    // A deleted account found by any call gets the same reaction as one found by sync (FR-016).
+    onAccountDeleted: () => unawaited(ref.read(accountGoneProvider).handle()),
   ),
 );
 

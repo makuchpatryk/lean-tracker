@@ -26,7 +26,7 @@ final class AuthError extends AuthResult {
 enum ReauthMethod { password, google, apple }
 
 /// What the app needs from the identity service. Declared here, implemented in `infrastructure`
-/// (Supabase Auth), so use cases and screens never see the SDK.
+/// (one adapter per provider, picked by `AUTH_PROVIDER`), so use cases and screens never see the SDK.
 abstract interface class AuthGateway {
   /// Every change of [AuthStatus], after the first restored session.
   Stream<AuthStatus> get status;
