@@ -3,6 +3,11 @@
 GO_IMAGE       ?= golang:1.27.4-bookworm
 GOLANGCI_IMAGE ?= golangci/golangci-lint:v2.15.0
 FLUTTER_IMAGE  ?= ghcr.io/cirruslabs/flutter:3.44.0
+GITLEAKS_IMAGE ?= ghcr.io/gitleaks/gitleaks:v8.30.1
+# psql for the migration runner: the image of the local database in compose.yaml.
+PSQL_IMAGE     ?= supabase/postgres:17.12.0.005
+K6_IMAGE       ?= grafana/k6:1.4.0
+CURL_IMAGE     ?= curlimages/curl:8.11.1
 UID_GID        := $(shell id -u):$(shell id -g)
 
 # Go tools run as the host user; caches live in the gitignored .cache/.
@@ -14,7 +19,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract
+.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -37,6 +42,11 @@ sync-contract:
 
 check-contract:
 	@cmp -s apps/api/openapi.yaml apps/mobile/openapi.yaml || { echo "apps/mobile/openapi.yaml differs from apps/api/openapi.yaml: run make sync-contract"; exit 1; }
+
+# Secret scan of the whole git history (config: .gitleaks.toml). Findings are redacted in the output.
+# The repo is mounted read-only; in CI the checkout needs `fetch-depth: 0`, or only the last commit is scanned.
+secret-scan:
+	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(GITLEAKS_IMAGE) git --config .gitleaks.toml --redact --no-banner .
 
 gen-go:
 	$(GO_RUN) $(GO_IMAGE) go generate ./internal/gen/...
@@ -87,6 +97,24 @@ db-migrate:
 	  echo "apply $$f"; \
 	  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f - < $$f || exit 1; \
 	done
+
+# Hosted database (Supabase): apply apps/api/db/migrations through scripts/migrate-remote.sh. DATABASE_URL comes from the
+# environment (the pooler URL in session mode; never write it into a file). --network host lets psql reach a local server too.
+PSQL_RUN = docker run --rm --network host -e DATABASE_URL -e MIGRATIONS_DIR -e TEST_ADMIN_URL -v $(CURDIR):/work:ro -w /work --entrypoint sh $(PSQL_IMAGE)
+
+db-migrate-remote:
+	$(PSQL_RUN) scripts/migrate-remote.sh
+
+# Test of the runner on the local Postgres (`make up` or `make db-migrate` first); needs Linux like test-go-db.
+test-migrate-remote:
+	TEST_ADMIN_URL=postgres://postgres:postgres@localhost:54322/postgres $(PSQL_RUN) scripts/test-migrate-remote.sh
+
+# NFR measurements on the hosted API (API_BASE_URL and, for load-barcode, API_TOKEN come from the environment; see deploy.md).
+load-barcode:
+	K6_IMAGE=$(K6_IMAGE) scripts/load-barcode.sh
+
+cold-start:
+	docker run --rm -e API_BASE_URL -e IDLE_WAIT_SECONDS -v $(CURDIR)/scripts:/scripts:ro --entrypoint sh $(CURL_IMAGE) /scripts/cold-start.sh
 
 # Local data is disposable: drop the volumes, migrate an empty Postgres, then start the auth stack (it runs after our migrations).
 db-reset:
