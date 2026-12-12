@@ -31,6 +31,7 @@ type offLine struct {
 	Brands          string    `json:"brands"`
 	QuantityUnit    string    `json:"product_quantity_unit"`
 	ServingQuantity flexFloat `json:"serving_quantity"`
+	Countries       []string  `json:"countries_tags"`
 	Nutriments      struct {
 		Kcal    flexFloat `json:"energy-kcal_100g"`
 		Protein flexFloat `json:"proteins_100g"`
@@ -43,7 +44,7 @@ func (l offLine) record() domain.OFFRecord {
 	return domain.OFFRecord{
 		Code: l.Code, Name: l.Name, Brands: l.Brands, QuantityUnit: l.QuantityUnit,
 		Kcal: l.Nutriments.Kcal.v, Protein: l.Nutriments.Protein.v, Fat: l.Nutriments.Fat.v,
-		Carbs: l.Nutriments.Carbs.v, ServingQuantity: l.ServingQuantity.v,
+		Carbs: l.Nutriments.Carbs.v, ServingQuantity: l.ServingQuantity.v, Countries: l.Countries,
 	}
 }
 

@@ -21,6 +21,28 @@ type OFFRecord struct {
 	Fat             *float64
 	Carbs           *float64
 	ServingQuantity *float64
+	Countries       []string // countries_tags, e.g. "en:poland"
+}
+
+// CountryTag turns a country name as the operator types it ("Poland", "united states", "en:poland") into the
+// tag Open Food Facts uses in countries_tags ("en:poland", "en:united-states"). It returns "" for a blank name.
+func CountryTag(name string) string {
+	name = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(name)), "en:")
+	name = strings.Join(strings.Fields(name), "-")
+	if name == "" {
+		return ""
+	}
+	return "en:" + name
+}
+
+// InCountry reports whether the record lists the country tag (see CountryTag) in its countries.
+func (r OFFRecord) InCountry(tag string) bool {
+	for _, c := range r.Countries {
+		if c == tag {
+			return true
+		}
+	}
+	return false
 }
 
 // MapOFF maps an OFF record to product fields (FR-007). ok is false when the record has no usable

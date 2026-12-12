@@ -18,6 +18,10 @@ func TestParseArgs(t *testing.T) {
 		wantErr string // part of the message; empty means success
 	}{
 		{"sync", []string{"dump.jsonl.gz"}, command{mode: modeSync, dumpPath: "dump.jsonl.gz"}, ""},
+		{"sync with country", []string{"--country", "Poland", "dump.jsonl.gz"}, command{mode: modeSync, dumpPath: "dump.jsonl.gz", country: "Poland"}, ""},
+		{"country blank", []string{"--country", " ", "dump.jsonl.gz"}, command{}, "needs a country name"},
+		{"country with report", []string{"--report", "--country", "poland"}, command{}, "only goes with a dump import"},
+		{"country with fix", []string{"--fix", "5901234123457", "--name", "a", "--country", "poland"}, command{}, "only goes with a dump import"},
 		{"report default file", []string{"--report"}, command{mode: modeReport, reportPath: "offsync-gaps.csv"}, ""},
 		{"report with file", []string{"--report", "--out", "x.csv"}, command{mode: modeReport, reportPath: "x.csv"}, ""},
 		{"fix kcal", []string{"--fix", "5901234123457", "--kcal_per_100", "52"},
@@ -124,7 +128,7 @@ func TestGapsCSVDefusesSpreadsheetFormulas(t *testing.T) {
 // fakeTools is a tools whose every call returns err.
 type fakeTools struct{ err error }
 
-func (f fakeTools) Sync(context.Context, string) (products.SyncReport, error) {
+func (f fakeTools) Sync(context.Context, string, string) (products.SyncReport, error) {
 	return products.SyncReport{Records: 3, Incomplete: 1}, f.err
 }
 func (f fakeTools) Report(context.Context, func(products.Gap) error) error { return f.err }

@@ -200,3 +200,58 @@ func TestSyncOFFReleasesTheLock(t *testing.T) {
 		t.Errorf("unlock called %d times, want 1", locker.unlocked)
 	}
 }
+
+func inCountry(r domain.OFFRecord, tags ...string) domain.OFFRecord {
+	r.Countries = tags
+	return r
+}
+
+func TestSyncOFFWithCountryImportsOnlyProductsListingIt(t *testing.T) {
+	// M8 / Q8: --country limits the import; a product with no countries is outside every country.
+	store := newFakeStore()
+	locker := &fakeLocker{}
+	sync := application.NewSyncOFF(fakeSource{[]domain.OFFRecord{
+		inCountry(offRecord("11111111", "Skyr", ptr(63)), "en:france", "en:poland"),
+		inCountry(offRecord("22222222", "Brie", ptr(330)), "en:france"),
+		offRecord("33333333", "No country", ptr(10)),
+	}}, store, locker, fixedClock{t1})
+	sync.Country = "Poland"
+	report, err := sync.Execute(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if report.Records != 1 {
+		t.Errorf("records = %d, want 1", report.Records)
+	}
+	if _, ok := liveOFF(store, "11111111"); !ok {
+		t.Error("product listing poland must be imported")
+	}
+	for _, code := range []string{"22222222", "33333333"} {
+		if _, ok := store.products[domain.OFFID(code)]; ok {
+			t.Errorf("product %s is outside the country and must not be imported", code)
+		}
+	}
+}
+
+func TestSyncOFFWithoutCountryImportsEverything(t *testing.T) {
+	store := newFakeStore()
+	report, err := runSync(t, store, &fakeLocker{}, t1,
+		inCountry(offRecord("11111111", "A", ptr(1)), "en:poland"),
+		offRecord("22222222", "B", ptr(1)),
+	)
+	if err != nil || report.Records != 2 {
+		t.Fatalf("report = %+v, err = %v; want both records", report, err)
+	}
+}
+
+func TestSyncOFFWithCountryNobodyListsIsAnEmptyDump(t *testing.T) {
+	// A mistyped country must fail loudly and hide nothing.
+	store := newFakeStore()
+	sync := application.NewSyncOFF(fakeSource{[]domain.OFFRecord{
+		inCountry(offRecord("11111111", "A", ptr(1)), "en:poland"),
+	}}, store, &fakeLocker{}, fixedClock{t1})
+	sync.Country = "polland"
+	if _, err := sync.Execute(context.Background()); !errors.Is(err, application.ErrEmptyDump) {
+		t.Fatalf("want ErrEmptyDump, got %v", err)
+	}
+}

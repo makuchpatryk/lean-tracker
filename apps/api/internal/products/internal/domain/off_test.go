@@ -160,3 +160,27 @@ func TestOFFIDIsStableUUID(t *testing.T) {
 		t.Errorf("id %q is not a UUID", id)
 	}
 }
+
+func TestCountryTag(t *testing.T) {
+	// The operator types a country name; OFF lists tags like en:poland in countries_tags.
+	tests := map[string]string{
+		"poland": "en:poland", " Poland ": "en:poland", "en:poland": "en:poland",
+		"United States": "en:united-states", "": "", "   ": "", "en:": "",
+	}
+	for in, want := range tests {
+		if got := domain.CountryTag(in); got != want {
+			t.Errorf("CountryTag(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestOFFRecordInCountry(t *testing.T) {
+	r := record()
+	r.Countries = []string{"en:france", "en:poland"}
+	if !r.InCountry("en:poland") || r.InCountry("en:germany") {
+		t.Errorf("InCountry on %v is wrong", r.Countries)
+	}
+	if record().InCountry("en:poland") {
+		t.Error("a record without countries is in no country")
+	}
+}

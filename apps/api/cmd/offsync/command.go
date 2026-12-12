@@ -12,7 +12,8 @@ import (
 )
 
 const usage = `usage:
-  offsync <dump.jsonl[.gz]>                     import an Open Food Facts dump
+  offsync [--country <name>] <dump.jsonl[.gz]>  import an Open Food Facts dump; --country keeps only products listing
+                                                that OFF country (e.g. poland); products without a country are dropped
   offsync --report [--out gaps.csv]             write products without name or kcal as CSV
   offsync --fix <barcode> --<field> <value>     set one field (one of: %s)
 `
@@ -31,6 +32,7 @@ const (
 type command struct {
 	mode       mode
 	dumpPath   string // modeSync
+	country    string // modeSync: OFF country name, empty = every country
 	reportPath string // modeReport
 	barcode    string // modeFix
 	field      string // modeFix: one of products.FixableFields
@@ -44,6 +46,7 @@ func parseArgs(args []string) (command, error) {
 	fs.SetOutput(io.Discard)
 	report := fs.Bool("report", false, "write the gaps CSV")
 	out := fs.String("out", defaultReportPath, "CSV file for --report")
+	country := fs.String("country", "", "import only products of this OFF country")
 	barcode := fs.String("fix", "", "barcode to fix")
 	fieldFlags := map[string]*string{}
 	for _, name := range products.FixableFields() {
@@ -65,6 +68,10 @@ func parseArgs(args []string) (command, error) {
 	switch {
 	case *report && (fixing || fs.NArg() > 0):
 		return command{}, errors.New("--report cannot be combined with --fix or a dump path")
+	case set["country"] && (*report || fixing):
+		return command{}, errors.New("--country only goes with a dump import")
+	case set["country"] && strings.TrimSpace(*country) == "":
+		return command{}, errors.New("--country needs a country name")
 	case *report && len(chosen) > 0:
 		return command{}, errors.New("a field flag only goes with --fix")
 	case *report:
@@ -85,7 +92,7 @@ func parseArgs(args []string) (command, error) {
 	case set["out"]:
 		return command{}, errors.New("--out only goes with --report")
 	case fs.NArg() == 1:
-		return command{mode: modeSync, dumpPath: fs.Arg(0)}, nil
+		return command{mode: modeSync, dumpPath: fs.Arg(0), country: strings.TrimSpace(*country)}, nil
 	case fs.NArg() > 1:
 		return command{}, fmt.Errorf("unexpected argument %q", fs.Arg(1))
 	default:
