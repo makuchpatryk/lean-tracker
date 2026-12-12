@@ -28,6 +28,7 @@ Future<AppLocalizations> pumpSection(
       child: MaterialApp(
         locale: const Locale('en'),
         theme: lightTheme(),
+        darkTheme: darkTheme(),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,

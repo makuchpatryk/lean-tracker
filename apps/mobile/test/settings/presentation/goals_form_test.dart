@@ -20,6 +20,7 @@ Future<FakeGoalsRepository> pumpForm(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: lightTheme(),
+      darkTheme: darkTheme(),
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

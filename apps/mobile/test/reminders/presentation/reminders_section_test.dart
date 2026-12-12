@@ -21,6 +21,7 @@ Widget app(RemindersHarness h) => ProviderScope(
   ],
   child: MaterialApp(
     theme: lightTheme(),
+    darkTheme: darkTheme(),
     locale: const Locale('en'),
     localizationsDelegates: const [
       AppLocalizations.delegate,

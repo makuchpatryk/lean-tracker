@@ -63,25 +63,32 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    Widget row(String label, String value, {Widget? trailing}) =>
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: nunito(15, AppWeights.regular, color: palette.ink),
-                ),
-              ),
-              Text(
-                value,
-                style: nunito(15, AppWeights.regular, color: palette.muted),
-              ),
-              trailing ?? const SizedBox(width: AppSpacing.touchTarget),
-            ],
+    Widget row(
+      String label,
+      String value, {
+      Widget? trailing,
+    }) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: nunito(15, AppWeights.regular, color: palette.ink),
+            ),
           ),
-        );
+          // Flexible, not a bare Text: at 200% text the value wraps instead of overflowing the row.
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: nunito(15, AppWeights.regular, color: palette.muted),
+            ),
+          ),
+          trailing ?? const SizedBox(width: AppSpacing.touchTarget),
+        ],
+      ),
+    );
 
     final energy = goals == null ? '' : '${goals.kcal} ${l10n.unitKcal}';
     final macros = goals == null
