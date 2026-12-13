@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="apps/mobile/assets/icon/icon_foreground.png" alt="" width="110" align="middle" />
+  <img src="apps/mobile/assets/icon/icon_foreground.png" alt="" width="64" align="middle" />
   Lean Tracker
 </h1>
 
