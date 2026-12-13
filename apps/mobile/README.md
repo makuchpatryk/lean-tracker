@@ -5,7 +5,7 @@ Lean Tracker mobile app (Android and iOS).
 ## Run
 
 ```sh
-cp env/example.json env/local.json   # git-ignored; fill AUTH_PROVIDER, AUTH_URL, AUTH_PUBLIC_KEY, API_BASE_URL
+make -C .. mobile-env                 # writes env/local.json (git-ignored) from the root .env; or copy env/example.json and fill it by hand
 flutter run --dart-define-from-file=env/local.json
 ```
 

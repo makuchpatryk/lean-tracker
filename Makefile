@@ -12,6 +12,12 @@ K6_IMAGE       ?= grafana/k6:1.4.0
 CURL_IMAGE     ?= curlimages/curl:8.11.1
 UID_GID        := $(shell id -u):$(shell id -g)
 
+# Host ports: the environment or `make VAR=...` first, then .env (git-ignored, see .env.example; compose reads the same file),
+# then the default (CI has no .env). Only the named keys are read, the rest of .env stays out of make.
+env-file-value = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1)
+DB_HOST_PORT     := $(or $(DB_HOST_PORT),$(call env-file-value,DB_HOST_PORT),54322)
+PORTABLE_PG_PORT := $(or $(PORTABLE_PG_PORT),$(call env-file-value,PORTABLE_PG_PORT),54323)
+
 # Go tools run as the host user; caches live in the gitignored .cache/.
 GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
   -e GOCACHE=/work/.cache/go-build -e GOMODCACHE=/work/.cache/go-mod -e GOLANGCI_LINT_CACHE=/work/.cache/golangci \
@@ -21,7 +27,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
+.PHONY: mobile-env gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -76,6 +82,10 @@ test-dart:
 test-fast:
 	$(FLUTTER_RUN) 'flutter test --no-pub --exclude-tags widget $(FLUTTER_FIX)'
 
+# Write apps/mobile/env/local.json from the root .env (ports, MOBILE_HOST, MOBILE_AUTH_PUBLIC_KEY); see scripts/mobile-env.sh.
+mobile-env:
+	sh scripts/mobile-env.sh
+
 # The local GoTrue signing key (PRD D-71): created once in the git-ignored .cache/, never overwritten.
 auth-keys:
 	@test -f .cache/auth/jwt-keys.json || $(GO_RUN) $(GO_IMAGE) go run ./cmd/devjwk -out /work/.cache/auth/jwt-keys.json
@@ -109,7 +119,7 @@ db-migrate-remote:
 
 # Test of the runner on the local Postgres (`make up` or `make db-migrate` first); needs Linux like test-go-db.
 test-migrate-remote:
-	TEST_ADMIN_URL=postgres://postgres:postgres@localhost:54322/postgres $(PSQL_RUN) scripts/test-migrate-remote.sh
+	TEST_ADMIN_URL=postgres://postgres:postgres@localhost:$(DB_HOST_PORT)/postgres $(PSQL_RUN) scripts/test-migrate-remote.sh
 
 # NFR measurements on the hosted API (API_BASE_URL and, for load-barcode, API_TOKEN come from the environment; see deploy.md).
 load-barcode:
@@ -128,13 +138,12 @@ db-reset:
 # database into a failure instead of a skip. --network host reaches the published port, so this needs Linux (CI and a Linux dev
 # host), not Docker Desktop. The password is the local one from compose.yaml, not a secret.
 test-go-db:
-	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:54322/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
+	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(DB_HOST_PORT)/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
 # Portability check (AD19): every migration and the Go DB tests on the official Postgres image, which has none of
 # Supabase's roles, schemas or extras (pg_trgm ships with it). A throwaway container on its own port, removed at the end
 # even when a step fails. The local data is not touched. Needs Linux like test-go-db; runs in CI (job test-db).
 PORTABLE_PG_NAME := lean-tracker-portable-pg
-PORTABLE_PG_PORT ?= 54323
 
 test-portable-schema:
 	@docker rm -f $(PORTABLE_PG_NAME) >/dev/null 2>&1 || true

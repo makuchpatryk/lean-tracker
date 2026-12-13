@@ -3,7 +3,7 @@ services:
     image: supabase/postgres:17.12.0.005
     environment:
       POSTGRES_PASSWORD: postgres # local only, not a secret
-    ports: ["54322:5432"]
+    ports: ["${DB_HOST_PORT:-54322}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
@@ -13,8 +13,9 @@ services:
     profiles: ["app"]
     build: ./apps/api
     depends_on: { db: { condition: service_healthy } }
-    ports: ["8080:8080"]
+    ports: ["${PORT:-8080}:${PORT:-8080}"]
     environment:
+      PORT: ${PORT:-8080}
       DATABASE_URL: postgres://postgres:postgres@db:5432/postgres?sslmode=disable
       # The local auth provider is Supabase Auth (GoTrue) behind the gateway (profile `auth`). With profile `app`
       # alone this host does not resolve: the API still starts and rejects every token.
@@ -39,11 +40,11 @@ services:
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
-      API_EXTERNAL_URL: http://127.0.0.1:54321/auth/v1
+      API_EXTERNAL_URL: http://127.0.0.1:${AUTH_GATEWAY_PORT:-54321}/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres?search_path=auth # local only, not a secret
-      GOTRUE_SITE_URL: io.github.example.leantracker://auth-callback
-      GOTRUE_URI_ALLOW_LIST: io.github.example.leantracker://auth-callback
+      GOTRUE_SITE_URL: ${AUTH_REDIRECT_URL:-io.github.example.leantracker://auth-callback}
+      GOTRUE_URI_ALLOW_LIST: ${AUTH_REDIRECT_URL:-io.github.example.leantracker://auth-callback}
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "8"
@@ -89,11 +90,11 @@ services:
         }
         EOF
         exec nginx -g 'daemon off;'
-    ports: ["127.0.0.1:54321:80"]
+    ports: ["127.0.0.1:${AUTH_GATEWAY_PORT:-54321}:80"]
   mailpit:
     profiles: ["auth"]
     image: axllent/mailpit:v1.34.0
-    ports: ["127.0.0.1:8025:8025"] # web UI; SMTP (1025) stays inside the compose network
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"] # web UI; SMTP (1025) stays inside the compose network
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 2s
