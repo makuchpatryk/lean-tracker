@@ -125,6 +125,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     ),
                   PrimaryButton(
                     label: l10n.createAccountButton,
+                    loading: !idle,
                     onPressed: idle
                         ? () => ref
                               .read(authControllerProvider.notifier)

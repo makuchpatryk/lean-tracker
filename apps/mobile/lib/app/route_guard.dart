@@ -42,12 +42,8 @@ String? redirectFor({
     case AuthStatus.loading:
       return goTo(Routes.start);
     case AuthStatus.signedOut:
-      const open = {
-        Routes.login,
-        Routes.signUp,
-        Routes.forgotPassword,
-        Routes.checkEmail,
-      };
+      // Not the check-email screen: "Back to sign in" there signs out and must land on the login.
+      const open = {Routes.login, Routes.signUp, Routes.forgotPassword};
       return open.contains(location) ? null : Routes.login;
     case AuthStatus.awaitingConfirmation:
       return goTo(Routes.checkEmail);

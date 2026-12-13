@@ -105,6 +105,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                   PrimaryButton(
                     label: l10n.resetSend,
+                    loading: state.busy,
                     onPressed: state.busy
                         ? null
                         : () => ref
