@@ -50,6 +50,7 @@ class CheckEmailScreen extends ConsumerWidget {
                   const SizedBox(height: 24),
                   SecondaryButton(
                     label: l10n.backToSignIn,
+                    loading: busy,
                     onPressed: busy
                         ? null
                         : () => ref

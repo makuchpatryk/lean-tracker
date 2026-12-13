@@ -16,13 +16,8 @@ void main() {
   });
 
   group('signedOut', () {
-    test('login, sign up, forgot password and check email stay allowed', () {
-      for (final path in [
-        '/login',
-        '/sign-up',
-        '/forgot-password',
-        '/check-email',
-      ]) {
+    test('login, sign up and forgot password stay allowed', () {
+      for (final path in ['/login', '/sign-up', '/forgot-password']) {
         expect(
           redirect(AuthStatus.signedOut, GoalsStatus.unknown, path),
           isNull,
@@ -36,6 +31,8 @@ void main() {
         '/goals',
         '/start',
         '/new-password',
+        // "Back to sign in" on the check-email screen signs out; the screen must then give way to the login.
+        '/check-email',
       ]) {
         expect(
           redirect(AuthStatus.signedOut, GoalsStatus.unknown, path),

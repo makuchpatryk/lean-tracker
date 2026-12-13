@@ -77,9 +77,13 @@ class FakeAuthGateway implements AuthGateway {
     return result;
   }
 
+  /// When set, [signIn] waits for it: lets a test look at the screen while sign-in is running.
+  Completer<void>? signInGate;
+
   @override
   Future<AuthResult> signIn(Email email, Password password) async {
     calls.add('signIn');
+    await signInGate?.future;
     return result;
   }
 

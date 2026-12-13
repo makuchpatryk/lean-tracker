@@ -13,11 +13,15 @@ class SocialIconButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.loading = false,
     super.key,
   });
 
   final SocialIcon icon;
   final String label;
+
+  /// Shows a spinner instead of the icon and ignores taps.
+  final bool loading;
 
   /// Null disables the button.
   final VoidCallback? onPressed;
@@ -41,17 +45,25 @@ class SocialIconButton extends StatelessWidget {
           shape: CircleBorder(side: BorderSide(color: palette.line)),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: onPressed,
+            onTap: loading ? null : onPressed,
             child: SizedBox.square(
               dimension: _size,
               child: Center(
-                child: Opacity(
-                  opacity: enabled ? 1 : 0.4,
-                  child: CustomPaint(
-                    size: const Size.square(_iconSize),
-                    painter: _SocialIconPainter(icon, palette.ink),
-                  ),
-                ),
+                child: loading
+                    ? SizedBox.square(
+                        dimension: _iconSize - 2,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: palette.primary,
+                        ),
+                      )
+                    : Opacity(
+                        opacity: enabled ? 1 : 0.4,
+                        child: CustomPaint(
+                          size: const Size.square(_iconSize),
+                          painter: _SocialIconPainter(icon, palette.ink),
+                        ),
+                      ),
               ),
             ),
           ),

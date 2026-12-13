@@ -83,6 +83,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
                     ),
                   PrimaryButton(
                     label: l10n.newPasswordSave,
+                    loading: state.busy,
                     onPressed: state.busy
                         ? null
                         : () => ref

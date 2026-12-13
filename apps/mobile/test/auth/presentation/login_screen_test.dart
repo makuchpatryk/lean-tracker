@@ -1,6 +1,8 @@
 @Tags(['widget'])
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +86,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Repeat password'), findsNothing);
     expect(find.text('Sign in'), findsOneWidget);
+  });
+
+  testWidgets('a running sign-in shows a spinner on the button', (
+    tester,
+  ) async {
+    final gateway = await pumpLogin(tester);
+    gateway.signInGate = Completer<void>();
+    await tester.enterText(find.byType(TextField).at(0), 'anna@example.com');
+    await tester.enterText(find.byType(TextField).at(1), '12345678');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
+
+    gateway.signInGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('"Back to sign in" on the check-email screen opens the login', (
+    tester,
+  ) async {
+    final gateway = await pumpLogin(tester);
+    gateway.emit(AuthStatus.awaitingConfirmation);
+    await tester.pumpAndSettle();
+    expect(find.text('Check your email'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Back to sign in'));
+    await tester.pumpAndSettle();
+    gateway.emit(
+      AuthStatus.signedOut,
+    ); // what the real gateway does after sign-out
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check your email'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
   });
 
   testWidgets('a repeated password that differs shows its error', (

@@ -29,7 +29,11 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
+/// What the user started, so only that button shows the spinner while the controller is busy.
+enum _Pending { signIn, google, apple }
+
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  _Pending? _pending;
   final _email = TextEditingController();
   final _password = TextEditingController();
 
@@ -145,8 +149,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   PrimaryButton(
                     label: l10n.signInButton,
+                    loading: !idle && _pending == _Pending.signIn,
                     onPressed: idle
-                        ? () => controller.signIn(_email.text, _password.text)
+                        ? () {
+                            _pending = _Pending.signIn;
+                            controller.signIn(_email.text, _password.text);
+                          }
                         : null,
                   ),
                   const SizedBox(height: 12),
@@ -163,15 +171,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       SocialIconButton(
                         icon: SocialIcon.google,
                         label: l10n.continueWithGoogle,
+                        loading: !idle && _pending == _Pending.google,
                         onPressed: idle
-                            ? () => controller.signInWith(SocialProvider.google)
+                            ? () {
+                                _pending = _Pending.google;
+                                controller.signInWith(SocialProvider.google);
+                              }
                             : null,
                       ),
                       SocialIconButton(
                         icon: SocialIcon.apple,
                         label: l10n.continueWithApple,
+                        loading: !idle && _pending == _Pending.apple,
                         onPressed: idle
-                            ? () => controller.signInWith(SocialProvider.apple)
+                            ? () {
+                                _pending = _Pending.apple;
+                                controller.signInWith(SocialProvider.apple);
+                              }
                             : null,
                       ),
                     ],
