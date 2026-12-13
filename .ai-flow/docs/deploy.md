@@ -37,13 +37,14 @@ Set them in GitHub -> Settings -> Secrets and variables -> Actions. Values never
 
 ### Secrets
 
-The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those of Supabase. Before task 06 they were called `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY`: if those exist in GitHub, create the `AUTH_*` ones before the next run of **Deploy API** or **Build mobile**, then delete the old ones. The API also reads two optional variables that the workflow does not set: `AUTH_AUDIENCE` (default `authenticated`) and `AUTH_ISSUER` (empty: `iss` not checked).
+The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those of Supabase. Before task 06 they were called `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY`: if those exist in GitHub, create the `AUTH_*` ones before the next run of **Deploy API** or **Build mobile**, then delete the old ones. The API also reads two optional variables: `AUTH_AUDIENCE` (default `authenticated`; `deploy-api` passes it when the secret is set) and `AUTH_ISSUER` (empty: `iss` not checked; the workflow does not set it).
 
 | Name | Used by | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | `deploy-api` (migrations and the Cloud Run env) | Supabase **pooler** URL in **session mode** (port 5432): `postgres://postgres.<ref>:<db password>@<pooler host>:5432/postgres`. GitHub runners have only IPv4, the direct host is IPv6 only. |
 | `AUTH_PROVIDER` | `deploy-api`, `build-mobile` | `supabase` (the only provider with adapters today; not secret, kept with the rest). |
 | `AUTH_JWKS_URL` | `deploy-api` (Cloud Run env) | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
+| `AUTH_AUDIENCE` | `deploy-api` (Cloud Run env) | Optional: the required `aud` of access tokens. Not set: `authenticated` (Supabase). |
 | `AUTH_ADMIN_URL` | `deploy-api` (Cloud Run env) | supabase: the project URL `https://<ref>.supabase.co` (the adapter calls `/auth/v1/admin/users/<id>`). |
 | `AUTH_ADMIN_KEY` | `deploy-api` (Cloud Run env) | supabase: the service-role key; lets the API delete users (FR-016). |
 | `AUTH_URL` | `build-mobile` | supabase: the project URL `https://<ref>.supabase.co` |

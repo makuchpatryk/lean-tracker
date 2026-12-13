@@ -207,7 +207,8 @@ New one: Android Studio → *Virtual Device Manager* → *Create Device* → x86
 
 ### 4. App configuration
 
-`apps/mobile/env/local.json` (git-ignored, no secrets):
+`make mobile-env` (repo root) writes `apps/mobile/env/local.json` (git-ignored, no secrets) from the root `.env`: the ports,
+`AUTH_PROVIDER`, `MOBILE_HOST` (default `127.0.0.1`, right for `adb reverse`) and `MOBILE_AUTH_PUBLIC_KEY`. With the defaults it is:
 ```json
 {
   "AUTH_PROVIDER": "supabase",

@@ -85,12 +85,14 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTH_PROVIDER: ${{ secrets.AUTH_PROVIDER }}
           AUTH_JWKS_URL: ${{ secrets.AUTH_JWKS_URL }}
+          AUTH_AUDIENCE: ${{ secrets.AUTH_AUDIENCE }}
           AUTH_ADMIN_URL: ${{ secrets.AUTH_ADMIN_URL }}
           AUTH_ADMIN_KEY: ${{ secrets.AUTH_ADMIN_KEY }}
         run: |
           # An env file keeps the values off the command line and handles commas in URLs. GitHub masks the secrets in the log.
           envfile="$RUNNER_TEMP/cloudrun-env.json"
-          jq -n 'env | {DATABASE_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_ADMIN_URL, AUTH_ADMIN_KEY}' > "$envfile"
+          # An empty value (AUTH_AUDIENCE not set in GitHub) is left out, so the API uses its default.
+          jq -n 'env | {DATABASE_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY} | with_entries(select(.value != ""))' > "$envfile"
           gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE }}" \
             --image "$IMAGE" \
             --region "${{ vars.GCP_REGION }}" \
