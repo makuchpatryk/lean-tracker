@@ -13,6 +13,11 @@ final class PasswordTooShort extends AuthFailure {
   const PasswordTooShort();
 }
 
+/// The repeated password differs from the password (sign-up screen).
+final class PasswordsDoNotMatch extends AuthFailure {
+  const PasswordsDoNotMatch();
+}
+
 /// Sign-up found an account with this email.
 final class EmailAlreadyRegistered extends AuthFailure {
   const EmailAlreadyRegistered();

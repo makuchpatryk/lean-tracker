@@ -16,8 +16,13 @@ void main() {
   });
 
   group('signedOut', () {
-    test('login, forgot password and check email stay allowed', () {
-      for (final path in ['/login', '/forgot-password', '/check-email']) {
+    test('login, sign up, forgot password and check email stay allowed', () {
+      for (final path in [
+        '/login',
+        '/sign-up',
+        '/forgot-password',
+        '/check-email',
+      ]) {
         expect(
           redirect(AuthStatus.signedOut, GoalsStatus.unknown, path),
           isNull,

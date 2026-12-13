@@ -23,6 +23,7 @@ dependencies:
   intl: ^0.20.2
   json_annotation: ^4.12.0
   mobile_scanner: ^7.5.0
+  path_drawing: ^1.0.1
   retrofit: ^4.10.0
   supabase_flutter: ^2.18.3
   timezone: ^0.11.2
@@ -37,6 +38,7 @@ dev_dependencies:
   retrofit_generator: ^10.3.3
   json_serializable: ^6.15.2
   yaml: ^3.1.4
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -53,3 +55,12 @@ swagger_parser:
   output_directory: lib/gen
   language: dart
   json_serializer: json_serializable
+
+# App icon from assets/icon (drawn by tool/gen_icon.py): dart run flutter_launcher_icons. Output under android/ and ios/ is committed.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#F7F1EC"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  remove_alpha_ios: true

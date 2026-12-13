@@ -14,7 +14,7 @@ class AuthState {
   final bool done;
 }
 
-/// View model of the login, forgot-password, check-email and new-password screens. Widgets send
+/// View model of the login, sign-up, forgot-password, check-email and new-password screens. Widgets send
 /// intents; the use cases validate and call the gateway. A success that changes the session needs no
 /// navigation here: the route guard follows the auth status.
 class AuthController extends Notifier<AuthState> {
@@ -24,8 +24,8 @@ class AuthController extends Notifier<AuthState> {
   Future<void> signIn(String email, String password) =>
       _run(() => ref.read(signInProvider)(email, password));
 
-  Future<void> signUp(String email, String password) =>
-      _run(() => ref.read(signUpProvider)(email, password));
+  Future<void> signUp(String email, String password, String repeat) =>
+      _run(() => ref.read(signUpProvider)(email, password, repeat));
 
   Future<void> signInWith(SocialProvider provider) =>
       _run(() => ref.read(signInWithProviderProvider)(provider));

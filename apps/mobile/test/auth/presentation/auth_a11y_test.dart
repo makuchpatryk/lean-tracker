@@ -23,7 +23,12 @@ Future<void> _pump(WidgetTester tester, A11yVariant v, Widget screen) async {
 void main() {
   a11yScreenTests(
     'Login',
-    (tester, v) => _pump(tester, v, LoginScreen(onForgotPassword: () {})),
+    (tester, v) =>
+        _pump(tester, v, LoginScreen(onForgotPassword: () {}, onSignUp: () {})),
+  );
+  a11yScreenTests(
+    'Sign up',
+    (tester, v) => _pump(tester, v, SignUpScreen(onBack: () {})),
   );
   a11yScreenTests(
     'Forgot password',

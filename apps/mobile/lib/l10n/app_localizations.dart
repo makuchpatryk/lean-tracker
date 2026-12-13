@@ -134,11 +134,41 @@ abstract class AppLocalizations {
   /// **'Sign in'**
   String get signInButton;
 
-  /// Secondary button on the login screen.
+  /// Link on the login screen that opens the sign-up screen.
   ///
   /// In en, this message translates to:
   /// **'Sign up'**
   String get signUpButton;
+
+  /// Text before the sign-up link on the login screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account?'**
+  String get noAccountPrompt;
+
+  /// Title of the sign-up screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get signUpTitle;
+
+  /// Label of the second password field on the sign-up screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat password'**
+  String get repeatPasswordLabel;
+
+  /// Primary button on the sign-up screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccountButton;
+
+  /// Shown under the repeated password when it differs from the password.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match.'**
+  String get errorPasswordsDoNotMatch;
 
   /// Divider between email sign-in and social sign-in.
   ///
@@ -409,12 +439,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit goals'**
   String get settingsEditGoals;
-
-  /// Greeting at the top of the Diary.
-  ///
-  /// In en, this message translates to:
-  /// **'Hi!'**
-  String get diaryGreeting;
 
   /// Label under the remaining kcal on the Diary summary card.
   ///

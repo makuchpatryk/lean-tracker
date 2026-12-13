@@ -42,7 +42,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.login,
         builder: (context, _) => LoginScreen(
           onForgotPassword: () => context.go(Routes.forgotPassword),
+          onSignUp: () => context.go(Routes.signUp),
         ),
+      ),
+      GoRoute(
+        path: Routes.signUp,
+        builder: (context, _) =>
+            SignUpScreen(onBack: () => context.go(Routes.login)),
       ),
       GoRoute(
         path: Routes.checkEmail,

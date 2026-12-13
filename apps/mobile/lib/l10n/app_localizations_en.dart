@@ -30,6 +30,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signUpButton => 'Sign up';
 
   @override
+  String get noAccountPrompt => 'Don\'t have an account?';
+
+  @override
+  String get signUpTitle => 'Create account';
+
+  @override
+  String get repeatPasswordLabel => 'Repeat password';
+
+  @override
+  String get createAccountButton => 'Create account';
+
+  @override
+  String get errorPasswordsDoNotMatch => 'Passwords do not match.';
+
+  @override
   String get orDivider => 'or';
 
   @override
@@ -168,9 +183,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsEditGoals => 'Edit goals';
-
-  @override
-  String get diaryGreeting => 'Hi!';
 
   @override
   String get diaryKcalLeft => 'kcal left';

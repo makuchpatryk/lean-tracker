@@ -7,6 +7,7 @@ String authFailureText(AppLocalizations l10n, AuthFailure failure) =>
     switch (failure) {
       InvalidEmail() => l10n.errorInvalidEmail,
       PasswordTooShort() => l10n.errorPasswordTooShort,
+      PasswordsDoNotMatch() => l10n.errorPasswordsDoNotMatch,
       EmailAlreadyRegistered() => l10n.errorEmailTaken,
       WrongCredentials() => l10n.errorWrongCredentials,
       EmailNotConfirmed() => l10n.errorEmailNotConfirmed,

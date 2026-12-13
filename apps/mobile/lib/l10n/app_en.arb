@@ -26,7 +26,27 @@
   },
   "signUpButton": "Sign up",
   "@signUpButton": {
-    "description": "Secondary button on the login screen."
+    "description": "Link on the login screen that opens the sign-up screen."
+  },
+  "noAccountPrompt": "Don't have an account?",
+  "@noAccountPrompt": {
+    "description": "Text before the sign-up link on the login screen."
+  },
+  "signUpTitle": "Create account",
+  "@signUpTitle": {
+    "description": "Title of the sign-up screen."
+  },
+  "repeatPasswordLabel": "Repeat password",
+  "@repeatPasswordLabel": {
+    "description": "Label of the second password field on the sign-up screen."
+  },
+  "createAccountButton": "Create account",
+  "@createAccountButton": {
+    "description": "Primary button on the sign-up screen."
+  },
+  "errorPasswordsDoNotMatch": "Passwords do not match.",
+  "@errorPasswordsDoNotMatch": {
+    "description": "Shown under the repeated password when it differs from the password."
   },
   "orDivider": "or",
   "@orDivider": {
@@ -207,10 +227,6 @@
   "settingsEditGoals": "Edit goals",
   "@settingsEditGoals": {
     "description": "Screen reader label of the edit button in the Goals section of Settings."
-  },
-  "diaryGreeting": "Hi!",
-  "@diaryGreeting": {
-    "description": "Greeting at the top of the Diary."
   },
   "diaryKcalLeft": "kcal left",
   "@diaryKcalLeft": {

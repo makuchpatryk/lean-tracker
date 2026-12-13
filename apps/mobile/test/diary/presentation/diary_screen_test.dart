@@ -173,7 +173,6 @@ void main() {
       locale: const Locale('pl'),
     );
 
-    expect(find.text('Cześć!'), findsOneWidget);
     expect(find.text('Środa, 25 listopada'), findsOneWidget);
     expect(find.text('kcal zostało'), findsOneWidget);
     expect(find.text('Śniadanie'), findsOneWidget);

@@ -22,3 +22,4 @@ export 'presentation/check_email_screen.dart';
 export 'presentation/forgot_password_screen.dart';
 export 'presentation/login_screen.dart';
 export 'presentation/new_password_screen.dart';
+export 'presentation/sign_up_screen.dart';

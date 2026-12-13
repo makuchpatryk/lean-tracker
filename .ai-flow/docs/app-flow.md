@@ -76,7 +76,7 @@ flowchart TD
 
   D --> S1{"Auth status"}
   S1 -->|"loading"| Start["Start screen (spinner)"]
-  S1 -->|"signed out"| Login["Login / Sign up / Forgot password"]
+  S1 -->|"signed out"| Login["Login (Google / Apple icons) → Sign up (repeat password) / Forgot password"]
   S1 -->|"awaiting confirmation"| Check["Check your email"]
   S1 -->|"recovering password"| NewPw["Set new password"]
   S1 -->|"signed in"| G{"Goals"}
