@@ -1,9 +1,6 @@
-<table align="center" border="0">
-  <tr>
-    <td valign="middle"><img src="apps/mobile/assets/icon/icon_foreground.png" alt="Lean Tracker mascot" width="110" /></td>
-    <td valign="middle"><h1>Lean Tracker</h1></td>
-  </tr>
-</table>
+<p align="center">
+  <img src=".github/assets/readme-header.svg" alt="Lean Tracker" width="420" />
+</p>
 
 <p align="center">
   Calorie and macro diary. Track kcal, protein, fat and carbs against your daily limits.
