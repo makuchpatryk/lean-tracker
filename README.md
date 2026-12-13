@@ -1,53 +1,138 @@
-# Lean Tracker
+<p align="center">
+  <img src="apps/mobile/assets/icon/icon_foreground.png" alt="Lean Tracker mascot" width="240" />
+</p>
 
-Calorie and macro diary: track kcal, protein, fat and carbs against your daily limits. Flutter mobile app, Go API, Supabase Postgres.
+<h1 align="center">Lean Tracker</h1>
 
-## Layout
+<p align="center">
+  Calorie and macro diary. Track kcal, protein, fat and carbs against your daily limits.
+</p>
 
-- `apps/mobile` — Flutter app (Android, iOS)
-- `apps/api` — Go API, owns the OpenAPI contract (`apps/api/openapi.yaml`) and the SQL migrations (`apps/api/db/`)
-- `docs/` — PRD, architecture, code quality rules
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#local-sign-in-stack">Sign-in stack</a> ·
+  <a href="#documentation">Docs</a>
+</p>
+
+---
+
+## Stack
+
+| Part | Tech | Where |
+| --- | --- | --- |
+| Mobile app | Flutter (Android, iOS) | [`apps/mobile`](apps/mobile) |
+| API | Go, owns the OpenAPI contract and SQL migrations | [`apps/api`](apps/api) |
+| Database | PostgreSQL (Docker locally, Supabase hosted) | [`apps/api/db`](apps/api/db) |
+| Auth | Supabase Auth (GoTrue) behind a configurable provider | [`apps/auth`](apps/auth) |
+
+## Repository layout
+
+```
+apps/
+├── api/        Go API: openapi.yaml (the contract), db/ (migrations), cmd/, internal/
+├── auth/       Branded email templates (PL + EN) for the auth stack
+└── mobile/     Flutter app: lib/, android/, ios/, assets/
+.ai-flow/docs/  PRD, architecture, code quality, deploy, privacy policy
+scripts/        Helper scripts called by the Makefile
+```
 
 ## Requirements
 
-- Docker (every tool runs in a pinned image through the `Makefile`)
+- Docker. Lint, tests and codegen run in pinned images through the `Makefile`.
 - `make`
+- For running on a device: Flutter and, for a USB phone, Android `adb` on the host.
+
+## Quick start
+
+```sh
+cp .env.example .env     # ports and auth settings, git-ignored
+make up                  # Postgres, Supabase Auth, the auth gateway and Mailpit
+make db-reset            # apply the auth stub and migrations
+make mobile-env          # write apps/mobile/env/local.json from .env
+make run-api             # API on http://127.0.0.1:8080
+```
+
+Then run the app against it:
+
+```sh
+cd apps/mobile
+flutter run --dart-define-from-file=env/local.json
+```
+
+On a USB phone, `make phone` starts the backend, forwards its ports over the cable and runs the app. Use `make phone SERIAL=<serial>` when several devices are connected.
 
 ## Common commands
 
+| Command | What it does |
+| --- | --- |
+| `make up` / `make down` | Start / stop the local stack |
+| `make db-reset` | Drop local data and rebuild the database. Local data is disposable |
+| `make run-api` | Build and run the API in Docker (port 8080) |
+| `make phone` | Run the app on a USB phone (see above) |
+| `make lint` | Go lint, Dart format and analyze |
+| `make test` | Go and Flutter unit tests |
+| `make test-fast` | Dart unit tests only, skipping widget tests (inner loop) |
+| `make check` | Lint and test Go and Flutter side by side |
+| `make gen` | Regenerate API clients and server code |
+| `make check-contract` | Fail if `apps/mobile/openapi.yaml` differs from the API's |
+| `make sync-contract` | Copy `apps/api/openapi.yaml` to the mobile app |
+| `make secret-scan` | gitleaks over the whole git history (a few minutes) |
+
+Quick single-package loops:
+
 ```sh
-make up          # start local Postgres, Supabase Auth, the Auth gateway and Mailpit
-make auth-keys   # create the local Auth signing key (also run by make up)
-make db-reset    # drop local data, apply auth stub and migrations, restart the Auth stack
-make run-api     # build and run the API in Docker (port 8080)
-make lint        # Go lint, Dart format and analyze
-make check-contract  # fail if apps/mobile/openapi.yaml differs from the API's
-make test        # Go and Flutter unit tests
-make gen         # regenerate API clients and server code
-make sync-contract   # copy apps/api/openapi.yaml to apps/mobile/openapi.yaml
-make secret-scan     # gitleaks over the whole git history (a few minutes)
+make test-dart T=test/diary                      # one Dart package, relative to apps/mobile
+make test-go T=./internal/settings/...           # one Go package, relative to apps/api
 ```
 
-`make check-contract` (its own CI job) fails if the mobile copy of the contract differs from the API's. After changing the contract, run `make sync-contract`, then `make gen`.
+> **Contract changes:** edit `apps/api/openapi.yaml`, run `make sync-contract`, then `make gen`. The `check-contract` CI job fails if the mobile copy drifts.
 
 ## Configuration
 
-- API: copy `.env.example` (root) to `.env`. The auth provider is configuration (`AUTH_PROVIDER`, today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY` and the optional `AUTH_AUDIENCE` and `AUTH_ISSUER`; compose fills the local stack's values when they are empty. Running the API on the host also needs `PORT` and `DATABASE_URL` from the same file. The same file sets the host ports of the local stack (`PORT`, `DB_HOST_PORT`, `AUTH_GATEWAY_PORT`, `MAILPIT_PORT`, `PORTABLE_PG_PORT`) and the auth email deep link (`AUTH_REDIRECT_URL`); compose and the Makefile read it, and `make mobile-env` copies the ports into `apps/mobile/env/local.json`. An unreachable `AUTH_JWKS_URL` starts the API, which then rejects every token. `AUTH_ADMIN_KEY` is a secret: it lets the API delete users at the auth provider (account deletion). Locally `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless it is exported; hosted, it is a secret of the API deployment.
-- Mobile: `make mobile-env` writes `apps/mobile/env/local.json` (git-ignored) from the root `.env` (ports, `AUTH_PROVIDER`, optional `MOBILE_HOST` and `MOBILE_AUTH_PUBLIC_KEY`); for another setup copy `apps/mobile/env/example.json` and fill `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_PUBLIC_KEY` and `API_BASE_URL`. Run with `flutter run --dart-define-from-file=env/local.json`. Nothing secret goes in the repo.
+### API
+
+Copy `.env.example` to `.env` at the repo root. Compose and the Makefile read it.
+
+- **Auth provider:** `AUTH_PROVIDER` (today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL` and `AUTH_ADMIN_KEY`. Optional: `AUTH_AUDIENCE`, `AUTH_ISSUER`. Compose fills the local stack's values when they are empty.
+- **Host ports:** `PORT`, `DB_HOST_PORT`, `AUTH_GATEWAY_PORT`, `MAILPIT_PORT`, `PORTABLE_PG_PORT`. Running the API on the host also needs `PORT` and `DATABASE_URL`.
+- **Email deep link:** `AUTH_REDIRECT_URL`.
+
+> **Warning:** an unreachable `AUTH_JWKS_URL` still starts the API, which then rejects every token.
+>
+> `AUTH_ADMIN_KEY` is a secret. It lets the API delete users at the auth provider (account deletion). Locally, `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless you export one. Hosted, it is a secret of the API deployment.
+
+### Mobile
+
+`make mobile-env` writes `apps/mobile/env/local.json` (git-ignored) from the root `.env`. For another setup, copy `apps/mobile/env/example.json` and fill in:
+
+| Key | Meaning |
+| --- | --- |
+| `AUTH_PROVIDER` | Auth provider the app signs in with |
+| `AUTH_URL` | Auth base URL |
+| `AUTH_PUBLIC_KEY` | Public (anon) key |
+| `API_BASE_URL` | API base URL |
+
+Nothing secret goes in the repo.
 
 ## Local sign-in stack
 
 `make up` starts Postgres, Supabase Auth (GoTrue), an nginx gateway on `http://127.0.0.1:54321/auth/v1` and Mailpit.
 
-- Confirmation and reset emails land in Mailpit: <http://127.0.0.1:8025>. Their look is `apps/auth/email-templates/*.html` (PL + EN, mascot embedded as an inline image), served by the gateway; for a hosted project paste the same HTML in the Auth dashboard templates. Gmail hides inline images: a hosted project should point the `<img>` at a public URL.
-- On the Android emulator the host is `10.0.2.2`: `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`. On the iOS simulator use `127.0.0.1`.
-- `AUTH_PUBLIC_KEY` (the Supabase anon key) for the local stack is any non-empty value; the local Auth does not check it.
-- Run the API against it on the host with `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` and `AUTH_ADMIN_URL=http://127.0.0.1:54321`; in compose the defaults already point at the gateway.
-- The API keeps its own `public.users` table: a user's row is created on the first authenticated request, so any valid token of the configured provider works. A deleted account stays as a tombstone and gets `401 ACCOUNT_DELETED`. After pulling the migrations of task 06, rebuild the local database with `make db-reset`.
-- Google and Apple sign-in work only against the hosted Supabase project.
+- **Emails:** confirmation and reset mails land in Mailpit at <http://127.0.0.1:8025>. Their templates are [`apps/auth/email-templates`](apps/auth/email-templates), served by the gateway.
+- **Hosted project:** paste the same HTML into the Auth dashboard templates. Gmail hides inline images, so point the `<img>` at a public URL.
+- **Emulator and simulator hosts:**
+  - Android emulator: `10.0.2.2`, e.g. `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`
+  - iOS simulator: `127.0.0.1`
+- **Anon key:** `AUTH_PUBLIC_KEY` can be any non-empty value locally. The local Auth does not check it.
+- **Running the API on the host** against this stack: set `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` and `AUTH_ADMIN_URL=http://127.0.0.1:54321`. Compose already points at the gateway.
+- **Users:** the API keeps its own `public.users` table. A row is created on the first authenticated request, so any valid token of the configured provider works. A deleted account stays as a tombstone and gets `401 ACCOUNT_DELETED`.
+- **Google and Apple sign-in** work only against the hosted Supabase project.
 
-## Docs
+## Documentation
 
+- [PRD](.ai-flow/docs/prd.md)
+- [Architecture](.ai-flow/docs/architecture.md)
+- [Code quality rules](.ai-flow/docs/code-quality.md)
 - [Deploy, secrets, rollback, owner setup](.ai-flow/docs/deploy.md)
 - [Privacy policy](.ai-flow/docs/privacy-policy.md)
-- [PRD](.ai-flow/docs/prd.md)
