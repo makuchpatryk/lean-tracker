@@ -55,6 +55,11 @@ services:
       GOTRUE_SMTP_HOST: mailpit
       GOTRUE_SMTP_PORT: "1025"
       GOTRUE_SMTP_ADMIN_EMAIL: noreply@localhost
+      # Branded mails (apps/auth/email-templates), fetched from the gateway when a mail is sent. Hosted: paste the same HTML in the dashboard.
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://auth-gateway/email-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-gateway/email-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Potwierdź konto Lean Tracker / Confirm your account
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Ustaw nowe hasło / Set a new password
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9999/health"]
       interval: 2s
@@ -84,12 +89,17 @@ services:
             proxy_set_header Host $$host;
             proxy_set_header X-Forwarded-Proto $$scheme;
           }
+          # The mail templates GoTrue fetches (same container network).
+          location /email-templates/ {
+            alias /usr/share/email-templates/;
+          }
           location / {
             return 404;
           }
         }
         EOF
         exec nginx -g 'daemon off;'
+    volumes: ["./apps/auth/email-templates:/usr/share/email-templates:ro"]
     ports: ["127.0.0.1:${AUTH_GATEWAY_PORT:-54321}:80"]
   mailpit:
     profiles: ["auth"]

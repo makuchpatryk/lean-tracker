@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../ui/app_buttons.dart';
+import '../../ui/mascot.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import 'auth_controller.dart';
@@ -28,6 +29,10 @@ class CheckEmailScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(
+                    child: Mascot(size: 88, semanticLabel: l10n.mascotLabel),
+                  ),
+                  const SizedBox(height: 8),
                   Semantics(
                     header: true,
                     child: Text(

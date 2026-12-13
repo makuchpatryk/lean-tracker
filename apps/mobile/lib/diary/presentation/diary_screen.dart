@@ -59,10 +59,6 @@ class DiaryScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            Text(
-              l10n.diaryGreeting,
-              style: nunito(15, AppWeights.semiBold, color: palette.muted),
-            ),
             Row(
               children: [
                 IconButton(

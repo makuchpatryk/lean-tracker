@@ -86,8 +86,8 @@ void main() {
 
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Sign up'), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Continue with Apple'), findsOneWidget);
+    expect(find.byTooltip('Continue with Google'), findsOneWidget);
+    expect(find.byTooltip('Continue with Apple'), findsOneWidget);
   });
 
   testWidgets('a Polish system language shows Polish text (FR-017)', (
@@ -144,7 +144,7 @@ void main() {
       );
 
       expect(find.text('Your daily goals'), findsOneWidget);
-      expect(find.text('Hi!'), findsNothing);
+      expect(find.text('No entries'), findsNothing);
     },
   );
 
@@ -161,7 +161,6 @@ void main() {
         ),
       );
 
-      expect(find.text('Hi!'), findsOneWidget);
       expect(find.text('No entries'), findsWidgets);
     },
   );

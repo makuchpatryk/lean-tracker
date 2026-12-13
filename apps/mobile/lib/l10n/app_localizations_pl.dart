@@ -30,6 +30,21 @@ class AppLocalizationsPl extends AppLocalizations {
   String get signUpButton => 'Załóż konto';
 
   @override
+  String get noAccountPrompt => 'Nie masz konta?';
+
+  @override
+  String get signUpTitle => 'Załóż konto';
+
+  @override
+  String get repeatPasswordLabel => 'Powtórz hasło';
+
+  @override
+  String get createAccountButton => 'Załóż konto';
+
+  @override
+  String get errorPasswordsDoNotMatch => 'Hasła nie są takie same.';
+
+  @override
   String get orDivider => 'lub';
 
   @override
@@ -168,9 +183,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsEditGoals => 'Edytuj cele';
-
-  @override
-  String get diaryGreeting => 'Cześć!';
 
   @override
   String get diaryKcalLeft => 'kcal zostało';

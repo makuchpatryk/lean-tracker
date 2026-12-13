@@ -54,17 +54,64 @@ Future<void> submit(
   await tester.pumpAndSettle();
 }
 
+/// Opens the sign-up screen from the login screen and submits it.
+Future<void> submitSignUp(
+  WidgetTester tester, {
+  required String email,
+  required String password,
+  required String repeat,
+}) async {
+  await tester.tap(find.widgetWithText(TextButton, 'Sign up'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).at(0), email);
+  await tester.enterText(find.byType(TextField).at(1), password);
+  await tester.enterText(find.byType(TextField).at(2), repeat);
+  await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('the sign-up screen opens from login and goes back', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Sign up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repeat password'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Back to sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repeat password'), findsNothing);
+    expect(find.text('Sign in'), findsOneWidget);
+  });
+
+  testWidgets('a repeated password that differs shows its error', (
+    tester,
+  ) async {
+    final gateway = await pumpLogin(tester);
+
+    await submitSignUp(
+      tester,
+      email: 'anna@example.com',
+      password: '12345678',
+      repeat: '12345679',
+    );
+
+    expect(find.text('Passwords do not match.'), findsOneWidget);
+    expect(gateway.calls, isEmpty);
+  });
+
   testWidgets(
     'a 7-character password shows the length error and calls nothing (FR-001 criterion 2)',
     (tester) async {
       final gateway = await pumpLogin(tester);
 
-      await submit(
+      await submitSignUp(
         tester,
         email: 'anna@example.com',
         password: '1234567',
-        button: 'Sign up',
+        repeat: '1234567',
       );
 
       expect(
@@ -96,11 +143,11 @@ void main() {
       result: const AuthError(EmailAlreadyRegistered()),
     );
 
-    await submit(
+    await submitSignUp(
       tester,
       email: 'anna@example.com',
       password: '12345678',
-      button: 'Sign up',
+      repeat: '12345678',
     );
 
     expect(find.text('This email is already registered.'), findsOneWidget);

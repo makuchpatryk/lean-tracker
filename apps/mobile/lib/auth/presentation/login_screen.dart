@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/app_buttons.dart';
 import '../../ui/app_text_field.dart';
 import '../../ui/mascot.dart';
+import '../../ui/social_icon_button.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import '../application/auth_gateway.dart';
@@ -13,11 +14,16 @@ import 'auth_controller.dart';
 import 'auth_providers.dart';
 import 'auth_failure_text.dart';
 
-/// Board "Logowanie": sign in, sign up, forgot password and social sign-in (UF-001).
+/// Board "Logowanie": sign in, forgot password, social sign-in and a link to the sign-up screen (UF-001).
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({required this.onForgotPassword, super.key});
+  const LoginScreen({
+    required this.onForgotPassword,
+    required this.onSignUp,
+    super.key,
+  });
 
   final VoidCallback onForgotPassword;
+  final VoidCallback onSignUp;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -42,10 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final controller = ref.read(authControllerProvider.notifier);
     final failure = state.failure;
     final failureText = failure == null ? null : authFailureText(l10n, failure);
-    final emailError =
-        failure is InvalidEmail || failure is EmailAlreadyRegistered
-        ? failureText
-        : null;
+    final emailError = failure is InvalidEmail ? failureText : null;
     final passwordError = failure is PasswordTooShort ? failureText : null;
     final generalError = emailError == null && passwordError == null
         ? failureText
@@ -58,7 +61,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding,
-              vertical: AppSpacing.gap,
+              vertical: 8,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -67,7 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Mascot(size: 120, semanticLabel: l10n.mascotLabel),
+                    child: Mascot(size: 72, semanticLabel: l10n.mascotLabel),
                   ),
                   if (ref.watch(signInNoticeProvider) case final notice?)
                     Padding(
@@ -89,7 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     l10n.appTitle,
                     textAlign: TextAlign.center,
                     style: nunito(
-                      34,
+                      30,
                       AppWeights.extraBold,
                       color: palette.primary,
                     ),
@@ -97,9 +100,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(
                     l10n.loginTagline,
                     textAlign: TextAlign.center,
-                    style: nunito(16, AppWeights.regular, color: palette.muted),
+                    style: nunito(15, AppWeights.regular, color: palette.muted),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   AppTextField(
                     label: l10n.emailLabel,
                     controller: _email,
@@ -108,7 +111,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     errorText: emailError,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   AppTextField(
                     label: l10n.passwordLabel,
                     controller: _password,
@@ -146,32 +149,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? () => controller.signIn(_email.text, _password.text)
                         : null,
                   ),
-                  const SizedBox(height: 14),
-                  SecondaryButton(
-                    label: l10n.signUpButton,
-                    onPressed: idle
-                        ? () => controller.signUp(_email.text, _password.text)
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
                     l10n.orDivider,
                     textAlign: TextAlign.center,
                     style: nunito(13, AppWeights.regular, color: palette.muted),
                   ),
-                  const SizedBox(height: 14),
-                  SecondaryButton(
-                    label: l10n.continueWithGoogle,
-                    onPressed: idle
-                        ? () => controller.signInWith(SocialProvider.google)
-                        : null,
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 16,
+                    children: [
+                      SocialIconButton(
+                        icon: SocialIcon.google,
+                        label: l10n.continueWithGoogle,
+                        onPressed: idle
+                            ? () => controller.signInWith(SocialProvider.google)
+                            : null,
+                      ),
+                      SocialIconButton(
+                        icon: SocialIcon.apple,
+                        label: l10n.continueWithApple,
+                        onPressed: idle
+                            ? () => controller.signInWith(SocialProvider.apple)
+                            : null,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  SecondaryButton(
-                    label: l10n.continueWithApple,
-                    onPressed: idle
-                        ? () => controller.signInWith(SocialProvider.apple)
-                        : null,
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        l10n.noAccountPrompt,
+                        style: nunito(
+                          14,
+                          AppWeights.regular,
+                          color: palette.muted,
+                        ),
+                      ),
+                      LinkButton(
+                        label: l10n.signUpButton,
+                        onPressed: idle ? widget.onSignUp : null,
+                      ),
+                    ],
                   ),
                 ],
               ),

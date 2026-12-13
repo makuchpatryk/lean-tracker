@@ -39,7 +39,7 @@ make secret-scan     # gitleaks over the whole git history (a few minutes)
 
 `make up` starts Postgres, Supabase Auth (GoTrue), an nginx gateway on `http://127.0.0.1:54321/auth/v1` and Mailpit.
 
-- Confirmation and reset emails land in Mailpit: <http://127.0.0.1:8025>.
+- Confirmation and reset emails land in Mailpit: <http://127.0.0.1:8025>. Their look is `apps/auth/email-templates/*.html` (PL + EN, mascot embedded as an inline image), served by the gateway; for a hosted project paste the same HTML in the Auth dashboard templates. Gmail hides inline images: a hosted project should point the `<img>` at a public URL.
 - On the Android emulator the host is `10.0.2.2`: `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`. On the iOS simulator use `127.0.0.1`.
 - `AUTH_PUBLIC_KEY` (the Supabase anon key) for the local stack is any non-empty value; the local Auth does not check it.
 - Run the API against it on the host with `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` and `AUTH_ADMIN_URL=http://127.0.0.1:54321`; in compose the defaults already point at the gateway.

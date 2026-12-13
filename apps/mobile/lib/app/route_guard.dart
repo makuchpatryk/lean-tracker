@@ -8,6 +8,7 @@ enum GoalsStatus { unknown, missing, saved, unavailable }
 abstract final class Routes {
   static const start = '/start';
   static const login = '/login';
+  static const signUp = '/sign-up';
   static const checkEmail = '/check-email';
   static const forgotPassword = '/forgot-password';
   static const newPassword = '/new-password';
@@ -41,7 +42,12 @@ String? redirectFor({
     case AuthStatus.loading:
       return goTo(Routes.start);
     case AuthStatus.signedOut:
-      const open = {Routes.login, Routes.forgotPassword, Routes.checkEmail};
+      const open = {
+        Routes.login,
+        Routes.signUp,
+        Routes.forgotPassword,
+        Routes.checkEmail,
+      };
       return open.contains(location) ? null : Routes.login;
     case AuthStatus.awaitingConfirmation:
       return goTo(Routes.checkEmail);
@@ -58,6 +64,7 @@ String? redirectFor({
           const entryScreens = {
             Routes.start,
             Routes.login,
+            Routes.signUp,
             Routes.goals,
             Routes.checkEmail,
             Routes.forgotPassword,

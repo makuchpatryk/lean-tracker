@@ -23,7 +23,11 @@ void main() {
     test(
       'a 7-character password never calls the gateway (FR-001 criterion 2)',
       () async {
-        final result = await SignUp(gateway)('anna@example.com', '1234567');
+        final result = await SignUp(gateway)(
+          'anna@example.com',
+          '1234567',
+          '1234567',
+        );
 
         expectFailure<PasswordTooShort>(result);
         expect(gateway.calls, isEmpty);
@@ -31,23 +35,42 @@ void main() {
     );
 
     test('an invalid email never calls the gateway', () async {
-      final result = await SignUp(gateway)('anna', '12345678');
+      final result = await SignUp(gateway)('anna', '12345678', '12345678');
 
       expectFailure<InvalidEmail>(result);
       expect(gateway.calls, isEmpty);
     });
 
     test('valid input reaches the gateway (FR-001 criterion 1)', () async {
-      final result = await SignUp(gateway)('anna@example.com', '12345678');
+      final result = await SignUp(gateway)(
+        'anna@example.com',
+        '12345678',
+        '12345678',
+      );
 
       expect(result, isA<AuthOk>());
       expect(gateway.calls, ['signUp']);
     });
 
+    test('a repeated password that differs never calls the gateway', () async {
+      final result = await SignUp(gateway)(
+        'anna@example.com',
+        '12345678',
+        '12345679',
+      );
+
+      expectFailure<PasswordsDoNotMatch>(result);
+      expect(gateway.calls, isEmpty);
+    });
+
     test('EmailAlreadyRegistered passes through', () async {
       gateway.result = const AuthError(EmailAlreadyRegistered());
 
-      final result = await SignUp(gateway)('anna@example.com', '12345678');
+      final result = await SignUp(gateway)(
+        'anna@example.com',
+        '12345678',
+        '12345678',
+      );
 
       expectFailure<EmailAlreadyRegistered>(result);
     });
