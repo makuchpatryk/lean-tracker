@@ -279,6 +279,14 @@ During `flutter run`: `r` hot reload, `R` hot restart, `q` quit.
    cd apps/mobile
    flutter run -d <serial> --dart-define-from-file=env/local.json
    ```
+Steps 4 and 5 in one command, from the repo root (after steps 1 to 3):
+```sh
+make phone                    # make up, make run-api, adb reverse, flutter run on the phone
+make phone SERIAL=<serial>    # pick a phone when several are connected
+REVERSE_ONLY=1 sh scripts/phone.sh   # only the adb reverse rules (cable replugged, app still running)
+```
+`scripts/phone.sh` finds adb (`PATH`, then `$ANDROID_HOME` or `~/Android/Sdk`), takes the first connected phone (not an emulator) and reads the ports from `.env`.
+
 When the emulator and the phone are connected at the same time, always pass `-d` and `adb -s`.
 
 ## Emails and links

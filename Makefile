@@ -27,7 +27,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: mobile-env gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
+.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -85,6 +85,11 @@ test-fast:
 # Write apps/mobile/env/local.json from the root .env (ports, MOBILE_HOST, MOBILE_AUTH_PUBLIC_KEY); see scripts/mobile-env.sh.
 mobile-env:
 	sh scripts/mobile-env.sh
+
+# Run the app on a USB phone: start the backend, forward its ports over the cable and `flutter run`; see scripts/phone.sh.
+# `make phone SERIAL=<serial>` picks a phone when several are connected.
+phone: up run-api
+	sh scripts/phone.sh $(SERIAL)
 
 # The local GoTrue signing key (PRD D-71): created once in the git-ignored .cache/, never overwritten.
 auth-keys:
