@@ -8,19 +8,17 @@ import '../domain/meal.dart';
 import '../domain/nutrition.dart';
 import 'diary_format.dart';
 
-/// The accent of a meal from the design tokens.
-Color mealColor(AppPalette palette, Meal meal) => switch (meal) {
-  Meal.breakfast => palette.meal1,
-  Meal.lunch => palette.meal2,
-  Meal.dinner => palette.meal3,
-  Meal.snack => palette.meal4,
-};
+/// The accent of the meal at [position] in the list: the four design accents in turn.
+Color mealColor(AppPalette palette, int position) =>
+    [palette.meal1, palette.meal2, palette.meal3, palette.meal4][position % 4];
 
 /// One meal of the day: its name, kcal and entry count, the entry names, and a plus button (UF-002).
 /// Tapping the card opens the meal's details.
 class MealCard extends StatelessWidget {
   const MealCard({
     required this.meal,
+    required this.index,
+    required this.name,
     required this.entries,
     required this.total,
     required this.onOpen,
@@ -28,7 +26,10 @@ class MealCard extends StatelessWidget {
     super.key,
   });
 
-  final Meal meal;
+  /// The meal and its place in the list, which picks its accent.
+  final UserMeal meal;
+  final int index;
+  final String name;
   final List<DiaryEntry> entries;
   final Nutrition total;
   final VoidCallback onOpen;
@@ -39,13 +40,12 @@ class MealCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final palette = context.palette;
     final format = DiaryFormat(l10n);
-    final name = format.mealName(meal);
     final summary = entries.isEmpty
         ? l10n.noEntries
         : format.mealSummary(total, entries.length);
 
     return Material(
-      color: mealColor(palette, meal),
+      color: mealColor(palette, index),
       borderRadius: BorderRadius.circular(AppRadii.card),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.card),

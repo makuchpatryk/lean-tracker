@@ -16,9 +16,10 @@ import 'product_providers.dart';
 import 'product_tile.dart';
 
 /// Pick the product to log, in three tabs: name search with favorites and recents first (BP-002, FR-006),
-/// a scan button (BP-001) and, when nothing is found, the choice to add an own product or to log without
-/// one (BR-008); the favorites; and the recents, which come back with their last quantity and unit
-/// (BP-003). Navigation is up to the caller; [title] is the header, such as "Add to: Lunch".
+/// a scan button (BP-001) and one "add product" button, always there, for the form that either saves an
+/// own product or logs values without one (BR-008); the favorites; and the recents, which come back with
+/// their last quantity and unit (BP-003). An own product has an edit button in every tab. Navigation is up
+/// to the caller; [title] is the header, such as "Add to: Lunch".
 class AddProductScreen extends ConsumerStatefulWidget {
   const AddProductScreen({
     required this.title,
@@ -26,7 +27,6 @@ class AddProductScreen extends ConsumerStatefulWidget {
     required this.onPickRecent,
     required this.onScan,
     required this.onCreateOwn,
-    required this.onEnterWithout,
     required this.onEdit,
     super.key,
   });
@@ -38,7 +38,6 @@ class AddProductScreen extends ConsumerStatefulWidget {
   final void Function(RecentProduct recent) onPickRecent;
   final VoidCallback onScan;
   final VoidCallback onCreateOwn;
-  final VoidCallback onEnterWithout;
   final void Function(Product product) onEdit;
 
   @override
@@ -111,8 +110,11 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                 child: TabBarView(
                   children: [
                     _searchTab(context),
-                    _FavoritesTab(onPick: widget.onPick),
-                    _RecentsTab(onPick: widget.onPickRecent),
+                    _FavoritesTab(onPick: widget.onPick, onEdit: widget.onEdit),
+                    _RecentsTab(
+                      onPick: widget.onPickRecent,
+                      onEdit: widget.onEdit,
+                    ),
                   ],
                 ),
               ),
@@ -141,6 +143,11 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         ),
         const SizedBox(height: 12),
         SecondaryButton(label: l10n.productsScan, onPressed: widget.onScan),
+        const SizedBox(height: 8),
+        PrimaryButton(
+          label: l10n.productsAddOwn,
+          onPressed: widget.onCreateOwn,
+        ),
         const SizedBox(height: 16),
         if (found != null && found.onlineResultsMissing)
           Padding(
@@ -155,41 +162,32 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
             ProductTile(
               product: product,
               onTap: () => widget.onPick(product),
-              onEdit: product.isMine && product.source == ProductSource.own
-                  ? () => widget.onEdit(product)
-                  : null,
+              onEdit: _editOf(product, widget.onEdit),
             ),
             const SizedBox(height: 8),
           ],
-        if (found != null && found.products.isEmpty) ...[
+        if (found != null && found.products.isEmpty)
           Text(
             l10n.productsNoResults,
             style: nunito(15, AppWeights.regular, color: palette.muted),
           ),
-          const SizedBox(height: 12),
-        ],
-        // Without a product to pick the user can always add one or log without one (BR-008).
-        if (found == null || found.products.isEmpty) ...[
-          PrimaryButton(
-            label: l10n.productsAddOwn,
-            onPressed: widget.onCreateOwn,
-          ),
-          const SizedBox(height: 8),
-          SecondaryButton(
-            label: l10n.productsEnterWithout,
-            onPressed: widget.onEnterWithout,
-          ),
-        ],
       ],
     );
   }
 }
 
+/// The edit button of a tile: only the user's own products can be edited (FR-008).
+VoidCallback? _editOf(Product product, void Function(Product) onEdit) =>
+    product.isMine && product.source == ProductSource.own
+    ? () => onEdit(product)
+    : null;
+
 /// The favorites, most recently marked first (FR-009).
 class _FavoritesTab extends ConsumerWidget {
-  const _FavoritesTab({required this.onPick});
+  const _FavoritesTab({required this.onPick, required this.onEdit});
 
   final void Function(Product product) onPick;
+  final void Function(Product product) onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -199,7 +197,11 @@ class _FavoritesTab extends ConsumerWidget {
       products: ref.watch(favoritesProvider),
       tiles: (products) => [
         for (final product in products)
-          ProductTile(product: product, onTap: () => onPick(product)),
+          ProductTile(
+            product: product,
+            onTap: () => onPick(product),
+            onEdit: _editOf(product, onEdit),
+          ),
       ],
     );
   }
@@ -207,9 +209,10 @@ class _FavoritesTab extends ConsumerWidget {
 
 /// The recents, last used first; a tap opens the form with the last quantity and unit (BP-003).
 class _RecentsTab extends ConsumerWidget {
-  const _RecentsTab({required this.onPick});
+  const _RecentsTab({required this.onPick, required this.onEdit});
 
   final void Function(RecentProduct recent) onPick;
+  final void Function(Product product) onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -219,7 +222,11 @@ class _RecentsTab extends ConsumerWidget {
       products: ref.watch(recentsProvider),
       tiles: (recents) => [
         for (final recent in recents)
-          ProductTile(product: recent.product, onTap: () => onPick(recent)),
+          ProductTile(
+            product: recent.product,
+            onTap: () => onPick(recent),
+            onEdit: _editOf(recent.product, onEdit),
+          ),
       ],
     );
   }

@@ -9,7 +9,7 @@ part of 'sync_entry.dart';
 SyncEntry _$SyncEntryFromJson(Map<String, dynamic> json) => SyncEntry(
   id: json['id'] as String,
   entryDate: json['entry_date'] as String,
-  meal: SyncEntryMeal.fromJson(json['meal'] as String),
+  meal: json['meal'] as String,
   productName: json['product_name'] as String,
   source: SyncEntrySource.fromJson(json['source'] as String),
   baseUnit: BaseUnit.fromJson(json['base_unit'] as String),
@@ -30,7 +30,7 @@ SyncEntry _$SyncEntryFromJson(Map<String, dynamic> json) => SyncEntry(
 Map<String, dynamic> _$SyncEntryToJson(SyncEntry instance) => <String, dynamic>{
   'id': instance.id,
   'entry_date': instance.entryDate,
-  'meal': _$SyncEntryMealEnumMap[instance.meal]!,
+  'meal': instance.meal,
   'product_name': instance.productName,
   'source': _$SyncEntrySourceEnumMap[instance.source]!,
   'source_ref': instance.sourceRef,
@@ -44,14 +44,6 @@ Map<String, dynamic> _$SyncEntryToJson(SyncEntry instance) => <String, dynamic>{
   'serving_size': instance.servingSize,
   'updated_at': instance.updatedAt.toIso8601String(),
   'deleted_at': instance.deletedAt?.toIso8601String(),
-};
-
-const _$SyncEntryMealEnumMap = {
-  SyncEntryMeal.breakfast: 'breakfast',
-  SyncEntryMeal.lunch: 'lunch',
-  SyncEntryMeal.dinner: 'dinner',
-  SyncEntryMeal.snack: 'snack',
-  SyncEntryMeal.$unknown: r'$unknown',
 };
 
 const _$SyncEntrySourceEnumMap = {

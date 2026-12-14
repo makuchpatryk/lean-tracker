@@ -95,10 +95,17 @@ final createOwnProvider = Provider(
   ),
 );
 
+/// Who is told when an own product changes or is deleted. `app/` plugs in the diary; without an override
+/// nobody is told.
+final ownProductListenerProvider = Provider<OwnProductListener>(
+  (ref) => const NoOwnProductListener(),
+);
+
 final editOwnProvider = Provider(
   (ref) => EditOwn(
     ref.watch(localProductsProvider),
     ref.watch(productsClockProvider),
+    ref.watch(ownProductListenerProvider),
   ),
 );
 
@@ -106,11 +113,8 @@ final deleteOwnProvider = Provider(
   (ref) => DeleteOwn(
     ref.watch(localProductsProvider),
     ref.watch(productsClockProvider),
+    ref.watch(ownProductListenerProvider),
   ),
-);
-
-final productFromEntryProvider = Provider(
-  (ref) => ProductFromEntry(ref.watch(createOwnProvider)),
 );
 
 /// An own product by id, for the edit form. Auto-disposed, so reopening reads the stored product.

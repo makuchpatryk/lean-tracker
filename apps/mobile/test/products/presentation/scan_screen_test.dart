@@ -14,7 +14,6 @@ const code = '5901234123457';
 class Calls {
   final picked = <Product>[];
   final createOwn = <String>[];
-  var enterWithout = 0;
   var searchByName = 0;
 }
 
@@ -25,7 +24,6 @@ Future<Calls> pumpScan(WidgetTester tester, ProductHarness harness) async {
     ScanScreen(
       onPick: calls.picked.add,
       onCreateOwn: calls.createOwn.add,
-      onEnterWithout: () => calls.enterWithout++,
       onSearchByName: () => calls.searchByName++,
     ),
     harness: harness,
@@ -98,11 +96,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No product has the barcode $code.'), findsOneWidget);
-      await tester.tap(find.text('Add own product'));
-      await tester.tap(find.text('Enter without a product'));
+      expect(find.text('Enter without a product'), findsNothing);
+      await tester.tap(find.text('Add product'));
       await tester.tap(find.text('Search by name'));
       expect(calls.createOwn, [code]);
-      expect(calls.enterWithout, 1);
       expect(calls.searchByName, 1);
     },
   );
@@ -124,7 +121,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Add own product'));
+      await tester.tap(find.text('Add product'));
       expect(calls.createOwn, [code]);
     },
   );

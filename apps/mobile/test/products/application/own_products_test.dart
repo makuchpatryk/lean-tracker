@@ -15,6 +15,18 @@ const draft = ProductDraft(
   carbs: '4',
 );
 
+/// Records what the products module tells the diary about.
+class _Listener implements OwnProductListener {
+  final changed = <String>[];
+  final deletedIds = <String>[];
+
+  @override
+  Future<void> valuesChanged(String productId) async => changed.add(productId);
+
+  @override
+  Future<void> deleted(String productId) async => deletedIds.add(productId);
+}
+
 void main() {
   late FakeLocalProducts local;
   late FakeClock clock;
@@ -118,6 +130,48 @@ void main() {
       expect(local.own['p1']?.name, 'Skyr');
     });
 
+    test('tells the listener when a copied value changed (BR-007)', () async {
+      local = FakeLocalProducts(
+        own: [ownProduct(id: 'p1', name: 'Old')],
+      );
+      final listener = _Listener();
+
+      await EditOwn(local, clock, listener)('p1', draft);
+
+      expect(listener.changed, ['p1']);
+    });
+
+    test('does not tell the listener when only the sharing changed', () async {
+      local = FakeLocalProducts(
+        own: [ownProduct(id: 'p1', name: 'Skyr')],
+      );
+      final listener = _Listener();
+
+      await EditOwn(local, clock, listener)(
+        'p1',
+        const ProductDraft(
+          name: 'Skyr',
+          unit: ProductUnit.g,
+          kcal: '63',
+          protein: '11',
+          fat: '0.2',
+          carbs: '4',
+          isShared: true,
+        ),
+      );
+
+      expect(listener.changed, isEmpty);
+    });
+
+    test('does not tell the listener when the edit is refused', () async {
+      local = FakeLocalProducts(own: [ownProduct(id: 'p1')], failSave: true);
+      final listener = _Listener();
+
+      await EditOwn(local, clock, listener)('p1', draft);
+
+      expect(listener.changed, isEmpty);
+    });
+
     test('unsharing is stored (BR-009)', () async {
       local = FakeLocalProducts(own: [ownProduct(isShared: true)]);
 
@@ -169,48 +223,20 @@ void main() {
       expect(await local.findOwn('p1'), isNull);
     });
 
+    test('tells the listener that the product is gone (BR-007)', () async {
+      local = FakeLocalProducts(own: [ownProduct(id: 'p1')]);
+      final listener = _Listener();
+
+      await DeleteOwn(local, clock, listener)('p1');
+
+      expect(listener.deletedIds, ['p1']);
+    });
+
     test('an unknown product is not found', () async {
       expect(
         await DeleteOwn(local, clock)('missing'),
         DeleteOwnResult.notFound,
       );
-    });
-  });
-
-  group('ProductFromEntry', () {
-    test(
-      'creates a private own product from the entry values (BR-007)',
-      () async {
-        final result = await ProductFromEntry(create())(
-          name: 'Soup',
-          unit: ProductUnit.ml,
-          kcalPer100: 45,
-          proteinPer100: 2,
-          fatPer100: 1.5,
-          carbsPer100: 6,
-          servingSize: 250,
-        );
-
-        final product = (result as OwnProductSaved).product;
-        expect(product.isShared, isFalse);
-        expect(product.unit, ProductUnit.ml);
-        expect(product.kcalPer100, 45);
-        expect(product.servingSize, 250);
-        expect(product.barcode, isNull);
-      },
-    );
-
-    test('values outside the limits come back as invalid', () async {
-      final result = await ProductFromEntry(create())(
-        name: 'Soup',
-        unit: ProductUnit.g,
-        kcalPer100: 20000,
-        proteinPer100: 0,
-        fatPer100: 0,
-        carbsPer100: 0,
-      );
-
-      expect((result as OwnProductInvalid).errors.keys, {ProductField.kcal});
     });
   });
 }

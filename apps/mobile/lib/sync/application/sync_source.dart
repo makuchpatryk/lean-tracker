@@ -17,8 +17,8 @@ final class SyncRecord {
 /// per synced collection. A record is `pending` from the moment the user changes it until the server
 /// has taken it.
 abstract interface class SyncSource {
-  /// The name of the collection in the contract: `entries`, `products`, `favorites`, `recents` or
-  /// `settings`.
+  /// The name of the collection in the contract: `entries`, `products`, `favorites`, `recents`,
+  /// `meals` or `settings`.
   String get collection;
 
   /// The number of pending rows, again whenever it changes.

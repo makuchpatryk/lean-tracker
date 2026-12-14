@@ -99,4 +99,13 @@ void main() {
       const Goals(kcal: 2200, protein: 150, fat: 60, carbs: 250),
     );
   });
+
+  test('defaultMacros splits kcal 20% protein, 30% fat, 50% carbs', () {
+    expect(defaultMacros(2000), (protein: 100, fat: 67, carbs: 250));
+    expect(defaultMacros(1800), (protein: 90, fat: 60, carbs: 225));
+  });
+
+  test('defaultMacros stays inside the macro range', () {
+    expect(defaultMacros(10000).carbs, 1000);
+  });
 }

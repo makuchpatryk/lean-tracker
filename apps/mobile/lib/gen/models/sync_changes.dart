@@ -6,6 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'sync_entry.dart';
 import 'sync_favorite.dart';
+import 'sync_meal.dart';
 import 'sync_own_product.dart';
 import 'sync_recent.dart';
 import 'sync_settings.dart';
@@ -19,6 +20,7 @@ class SyncChanges {
     required this.products,
     required this.favorites,
     required this.recents,
+    required this.meals,
     this.settings,
   });
   
@@ -28,6 +30,7 @@ class SyncChanges {
   final List<SyncOwnProduct> products;
   final List<SyncFavorite> favorites;
   final List<SyncRecent> recents;
+  final List<SyncMeal> meals;
   final SyncSettings? settings;
 
   Map<String, Object?> toJson() => _$SyncChangesToJson(this);

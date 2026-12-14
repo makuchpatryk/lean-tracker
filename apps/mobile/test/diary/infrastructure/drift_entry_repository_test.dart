@@ -5,6 +5,7 @@ import 'package:lean_tracker/app/database.dart';
 import 'package:lean_tracker/diary/infrastructure/diary_entries_table.drift.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
+import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/diary/infrastructure/drift_entry_repository.dart';
 import 'package:lean_tracker/kernel/local_date.dart';
@@ -293,7 +294,7 @@ void main() {
   test('a row with an unknown stored value is skipped, not a crash', () async {
     await repository.save(entryOf(id: 'good'));
     await db.customStatement(
-      "UPDATE diary_entries SET meal = 'brunch' WHERE id = 'good'",
+      "UPDATE diary_entries SET meal = '' WHERE id = 'good'",
     );
     await repository.save(entryOf(id: 'fine'));
 
@@ -306,5 +307,79 @@ void main() {
     await db.customStatement('DROP TABLE diary_entries');
 
     expect(await repository.save(entryOf()), isA<SaveFailed>());
+  });
+
+  test(
+    'detachProduct turns the entries of an own product into entries typed in by hand',
+    () async {
+      const own = ProductSnapshot(
+        name: 'Skyr',
+        baseUnit: BaseUnit.g,
+        kcalPer100: 63,
+        proteinPer100: 11,
+        fatPer100: 0.2,
+        carbsPer100: 4,
+        source: EntrySource.own,
+        sourceRef: 'p1',
+      );
+      const otherOwn = ProductSnapshot(
+        name: 'Other',
+        baseUnit: BaseUnit.g,
+        kcalPer100: 1,
+        proteinPer100: 1,
+        fatPer100: 1,
+        carbsPer100: 1,
+        source: EntrySource.own,
+        sourceRef: 'p2',
+      );
+      await repository.save(entryOf(id: 'a', snapshot: own));
+      await repository.save(
+        entryOf(id: 'b', snapshot: own, date: day.addDays(1)),
+      );
+      await repository.save(entryOf(id: 'c', snapshot: otherOwn));
+      await db.customStatement('UPDATE diary_entries SET pending = 0');
+      final now = DateTime.utc(2026, 12, 14, 10);
+
+      final result = await repository.detachProduct('p1', now);
+
+      expect(result, isA<Saved>());
+      final a = await repository.findById('a');
+      expect(a?.snapshot.source, EntrySource.manual);
+      expect(a?.snapshot.sourceRef, isNull);
+      expect(a?.snapshot.name, 'Skyr');
+      expect(a?.snapshot.kcalPer100, 63);
+      expect(a?.updatedAt, now);
+      expect(
+        (await repository.findById('b'))?.snapshot.source,
+        EntrySource.manual,
+      );
+      final untouched = await repository.findById('c');
+      expect(untouched?.snapshot.sourceRef, 'p2');
+      final pending = await db
+          .customSelect(
+            'SELECT id FROM diary_entries WHERE pending ORDER BY id',
+          )
+          .get();
+      expect(pending.map((r) => r.data['id']), ['a', 'b']);
+    },
+  );
+
+  test('detachProduct leaves another user\'s entries alone', () async {
+    const own = ProductSnapshot(
+      name: 'Skyr',
+      baseUnit: BaseUnit.g,
+      kcalPer100: 63,
+      proteinPer100: 11,
+      fatPer100: 0.2,
+      carbsPer100: 4,
+      source: EntrySource.own,
+      sourceRef: 'p1',
+    );
+    final other = DriftEntryRepository(db, 'user-b');
+    await other.save(entryOf(id: 'x', snapshot: own));
+
+    await repository.detachProduct('p1', DateTime.utc(2026, 12, 14));
+
+    expect((await other.findById('x'))?.snapshot.source, EntrySource.own);
   });
 }

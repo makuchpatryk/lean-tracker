@@ -24,9 +24,10 @@ class ProductCreate {
     this.barcode,
     this.servingSize,
   });
-  
-  factory ProductCreate.fromJson(Map<String, Object?> json) => _$ProductCreateFromJson(json);
-  
+
+  factory ProductCreate.fromJson(Map<String, Object?> json) =>
+      _$ProductCreateFromJson(json);
+
   final String name;
   final String? brand;
   final String? barcode;

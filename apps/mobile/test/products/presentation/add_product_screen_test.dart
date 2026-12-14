@@ -17,7 +17,6 @@ class Calls {
   final edited = <Product>[];
   var scan = 0;
   var createOwn = 0;
-  var enterWithout = 0;
 }
 
 Future<Calls> pumpAdd(WidgetTester tester, ProductHarness harness) async {
@@ -30,7 +29,6 @@ Future<Calls> pumpAdd(WidgetTester tester, ProductHarness harness) async {
       onPickRecent: calls.pickedRecent.add,
       onScan: () => calls.scan++,
       onCreateOwn: () => calls.createOwn++,
-      onEnterWithout: () => calls.enterWithout++,
       onEdit: calls.edited.add,
     ),
     harness: harness,
@@ -115,7 +113,7 @@ void main() {
     expect(harness.local.queries, isEmpty);
   });
 
-  testWidgets('one character searches nothing and offers the two ways out', (
+  testWidgets('one character searches nothing; add product is offered', (
     tester,
   ) async {
     final harness = ProductHarness();
@@ -124,26 +122,28 @@ void main() {
     await typeQuery(tester, 's');
 
     expect(harness.local.queries, isEmpty);
-    expect(find.text('Add own product'), findsOneWidget);
-    expect(find.text('Enter without a product'), findsOneWidget);
+    expect(find.text('Add product'), findsOneWidget);
+    expect(find.text('Enter without a product'), findsNothing);
   });
 
-  testWidgets(
-    'no results offers an own product and entering without one (BR-008)',
-    (tester) async {
-      final harness = ProductHarness();
-      final calls = await pumpAdd(tester, harness);
+  testWidgets('the one add-product option is there with and without results', (
+    tester,
+  ) async {
+    final harness = ProductHarness(
+      local: FakeLocalProducts(searchResult: [ownProduct(name: 'Skyr mine')]),
+    );
+    final calls = await pumpAdd(tester, harness);
 
-      await typeQuery(tester, 'nothing');
-      expect(find.text('No products found'), findsOneWidget);
+    expect(find.text('Add product'), findsOneWidget);
 
-      await tester.tap(find.text('Add own product'));
-      await tester.tap(find.text('Enter without a product'));
+    await typeQuery(tester, 'sk');
+    expect(find.text('Skyr mine'), findsOneWidget);
+    await tester.tap(find.text('Add product'));
+    expect(calls.createOwn, 1);
 
-      expect(calls.createOwn, 1);
-      expect(calls.enterWithout, 1);
-    },
-  );
+    await typeQuery(tester, 'nothing');
+    expect(find.text('Add product'), findsOneWidget);
+  });
 
   testWidgets('tapping a product picks it', (tester) async {
     final harness = ProductHarness(
@@ -201,6 +201,36 @@ void main() {
     expect(calls.edited.single.id, 'a');
     expect(find.textContaining('Your product'), findsOneWidget);
     expect(find.textContaining('Shared'), findsOneWidget);
+  });
+
+  testWidgets('own products get an edit button in favorites and recents', (
+    tester,
+  ) async {
+    final harness = ProductHarness(
+      favorites: FakeFavoritesStore(favorites: [ownProduct(name: 'Skyr fav')]),
+      recents: FakeRecentsStore(
+        recents: [
+          RecentProduct(
+            product: ownProduct(id: 'r', name: 'Skyr recent'),
+            quantity: 2,
+            unit: RecentUnit.serving,
+            usedAt: DateTime.utc(2026, 12, 9),
+          ),
+        ],
+      ),
+    );
+    final calls = await pumpAdd(tester, harness);
+
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit product'));
+    await tester.tap(find.text('Recents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit product'));
+
+    expect(calls.edited.map((p) => p.id), ['p1', 'r']);
+    expect(calls.picked, isEmpty);
+    expect(calls.pickedRecent, isEmpty);
   });
 
   testWidgets('the scan button opens the scanner', (tester) async {

@@ -132,4 +132,19 @@ void main() {
   test('password minimum is 8 characters (FR-001)', () {
     expect(Limits.passwordMinLength, 8);
   });
+
+  // AD6, BR-005: the meal limits equal the SyncMeal schema.
+  final meal = (schemas['SyncMeal'] as YamlMap)['properties'] as YamlMap;
+
+  test('meal id, name and position equal Limits (BR-005)', () {
+    final id = meal['id'] as YamlMap;
+    expect(id['minLength'], Limits.mealIdMin);
+    expect(id['maxLength'], Limits.mealIdMax);
+    final name = meal['name'] as YamlMap;
+    expect(name['minLength'], Limits.mealNameMin);
+    expect(name['maxLength'], Limits.mealNameMax);
+    final position = meal['position'] as YamlMap;
+    expect(position['minimum'], Limits.mealPositionMin);
+    expect(position['maximum'], Limits.mealPositionMax);
+  });
 }

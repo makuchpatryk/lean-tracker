@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../kernel/limits/limits.dart';
 import '../../kernel/local_date.dart';
 import '../application/entry_repository.dart';
 import '../domain/diary_entry.dart';
@@ -99,13 +100,37 @@ class DriftEntryRepository implements EntryRepository {
     }
   }
 
+  @override
+  Future<SaveResult> detachProduct(String productId, DateTime now) async {
+    try {
+      await (_db.update(_table)..where(
+            (t) =>
+                t.userId.equals(_userId) &
+                t.source.equals(EntrySource.own.name) &
+                t.sourceRef.equals(productId) &
+                t.deletedAt.isNull(),
+          ))
+          .write(
+            DiaryEntriesCompanion(
+              source: Value(EntrySource.manual.name),
+              sourceRef: const Value(null),
+              updatedAt: Value(now),
+              pending: const Value(true),
+            ),
+          );
+      return const Saved();
+    } on Exception {
+      return const SaveFailed();
+    }
+  }
+
   DiaryEntriesCompanion _toCompanion(DiaryEntry e) {
     final s = e.snapshot;
     return DiaryEntriesCompanion.insert(
       id: e.id,
       userId: _userId,
       entryDate: e.entryDate.toIso(),
-      meal: e.meal.name,
+      meal: e.meal.id,
       productName: s.name,
       source: s.source.name,
       sourceRef: Value(s.sourceRef),
@@ -128,7 +153,7 @@ class DriftEntryRepository implements EntryRepository {
   /// untrusted boundary, so a damaged row is skipped instead of crashing the Diary.
   DiaryEntry? _toEntry(DiaryEntryRow row) {
     final date = LocalDate.parseIso(row.entryDate);
-    final meal = Meal.values.asNameMap()[row.meal];
+    final meal = _isMealId(row.meal) ? Meal(row.meal) : null;
     final baseUnit = BaseUnit.values.asNameMap()[row.baseUnit];
     final source = EntrySource.values.asNameMap()[row.source];
     final unit = EntryUnit.values.asNameMap()[row.unit];
@@ -163,4 +188,9 @@ class DriftEntryRepository implements EntryRepository {
       EntryRejected() => null,
     };
   }
+
+  /// A meal id of 1 to 64 characters; the list of meals does not have to contain it (BR-005).
+  static bool _isMealId(String id) =>
+      id.runes.length >= Limits.mealIdMin &&
+      id.runes.length <= Limits.mealIdMax;
 }

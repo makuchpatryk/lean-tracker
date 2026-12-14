@@ -10,6 +10,7 @@ class AppTextField extends StatelessWidget {
     required this.controller,
     this.errorText,
     this.suffix,
+    this.trailing,
     this.keyboardType,
     this.obscureText = false,
     this.autofillHints,
@@ -25,6 +26,9 @@ class AppTextField extends StatelessWidget {
 
   /// Unit shown inside the box, such as "kcal".
   final String? suffix;
+
+  /// A widget at the end of the box, such as a button that fills the field.
+  final Widget? trailing;
   final TextInputType? keyboardType;
   final bool obscureText;
   final Iterable<String>? autofillHints;
@@ -89,6 +93,7 @@ class AppTextField extends StatelessWidget {
                   ),
                 ),
               ],
+              ?trailing,
             ],
           ),
         ),

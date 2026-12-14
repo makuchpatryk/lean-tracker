@@ -105,4 +105,40 @@ void main() {
       const Goals(kcal: 2200, protein: 150, fat: 70, carbs: 240),
     ]);
   });
+
+  testWidgets('typing kcal fills the macros with the typical split', (
+    tester,
+  ) async {
+    final repository = await pumpForm(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), '2000');
+    await tester.pump();
+
+    String text(int i) =>
+        tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text;
+    expect([text(1), text(2), text(3)], ['100', '67', '250']);
+    expect(saveEnabled(tester), isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save and go to diary'));
+    await tester.pumpAndSettle();
+    expect(repository.saved, [
+      const Goals(kcal: 2000, protein: 100, fat: 67, carbs: 250),
+    ]);
+  });
+
+  testWidgets('a macro the user typed is kept when kcal changes', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), '2000');
+    await tester.enterText(find.byType(TextField).at(1), '140');
+    await tester.enterText(find.byType(TextField).at(0), '2400');
+    await tester.pump();
+
+    String text(int i) =>
+        tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text;
+    expect(text(1), '140');
+    expect(text(2), '80');
+    expect(text(3), '300');
+  });
 }

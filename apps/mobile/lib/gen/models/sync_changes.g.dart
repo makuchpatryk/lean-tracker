@@ -19,6 +19,9 @@ SyncChanges _$SyncChangesFromJson(Map<String, dynamic> json) => SyncChanges(
   recents: (json['recents'] as List<dynamic>)
       .map((e) => SyncRecent.fromJson(e as Map<String, dynamic>))
       .toList(),
+  meals: (json['meals'] as List<dynamic>)
+      .map((e) => SyncMeal.fromJson(e as Map<String, dynamic>))
+      .toList(),
   settings: json['settings'] == null
       ? null
       : SyncSettings.fromJson(json['settings'] as Map<String, dynamic>),
@@ -30,5 +33,6 @@ Map<String, dynamic> _$SyncChangesToJson(SyncChanges instance) =>
       'products': instance.products,
       'favorites': instance.favorites,
       'recents': instance.recents,
+      'meals': instance.meals,
       'settings': instance.settings,
     };

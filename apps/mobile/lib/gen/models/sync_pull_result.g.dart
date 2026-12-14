@@ -20,6 +20,9 @@ SyncPullResult _$SyncPullResultFromJson(Map<String, dynamic> json) =>
       recents: (json['recents'] as List<dynamic>)
           .map((e) => SyncRecent.fromJson(e as Map<String, dynamic>))
           .toList(),
+      meals: (json['meals'] as List<dynamic>)
+          .map((e) => SyncMeal.fromJson(e as Map<String, dynamic>))
+          .toList(),
       nextCursor: (json['next_cursor'] as num).toInt(),
       hasMore: json['has_more'] as bool,
       settings: json['settings'] == null
@@ -33,6 +36,7 @@ Map<String, dynamic> _$SyncPullResultToJson(SyncPullResult instance) =>
       'products': instance.products,
       'favorites': instance.favorites,
       'recents': instance.recents,
+      'meals': instance.meals,
       'settings': instance.settings,
       'next_cursor': instance.nextCursor,
       'has_more': instance.hasMore,

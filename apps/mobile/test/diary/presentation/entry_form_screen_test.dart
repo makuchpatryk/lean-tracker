@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
+import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/diary/presentation/entry_form_screen.dart';
 
@@ -41,7 +42,6 @@ String get quantityText =>
     '';
 
 void main() {
-  addAsProductTests();
   recentsAndStarTests();
 
   testWidgets('an invalid quantity shows the UF-003 error and disables Save', (
@@ -72,12 +72,21 @@ void main() {
     expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
   });
 
+  testWidgets('a new entry does not ask for the meal and the date again', (
+    tester,
+  ) async {
+    await pumpCreate(tester);
+
+    expect(find.text('Meal'), findsNothing);
+    expect(find.text('Date'), findsNothing);
+  });
+
   testWidgets('a product without a serving size has no serving chip (BR-006)', (
     tester,
   ) async {
     await pumpCreate(tester);
 
-    expect(find.byType(ChoiceChip), findsNWidgets(1 + Meal.values.length));
+    expect(find.byType(ChoiceChip), findsOneWidget);
     expect(find.textContaining('serving'), findsNothing);
   });
 
@@ -166,13 +175,12 @@ void main() {
     );
 
     testWidgets(
-      'shows the stored values and saves only quantity, unit, meal and date (BR-007)',
+      'shows the stored values and saves only quantity and unit (BR-007)',
       (tester) async {
         await pumpEdit(tester);
         expect(quantityText, '2');
         expect(find.text('Served'), findsOneWidget);
 
-        await tapVisible(tester, find.text('Dinner'));
         await tester.enterText(find.byType(TextField), '3');
         await tester.pump();
         await tapVisible(tester, saveButton);
@@ -180,10 +188,166 @@ void main() {
 
         final saved = repository.stored.single;
         expect(saved.quantity, 3);
-        expect(saved.meal, Meal.dinner);
+        expect(saved.meal, Meal.breakfast);
+        expect(saved.entryDate, day);
         expect(saved.snapshot, servingProduct);
       },
     );
+
+    testWidgets('the meal and the date are shown but cannot be changed', (
+      tester,
+    ) async {
+      await pumpEdit(tester);
+
+      expect(find.text('Meal'), findsOneWidget);
+      expect(find.text('Breakfast'), findsOneWidget);
+      expect(find.text('Date'), findsOneWidget);
+      expect(find.text('November 25, 2026'), findsOneWidget);
+      // Only the unit chips are left: no meal chips and no date button.
+      expect(find.byType(ChoiceChip), findsNWidgets(2));
+      expect(find.text('Dinner'), findsNothing);
+    });
+
+    testWidgets('an entry of an own product can open that product', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e1',
+          onEditProduct: (id) async {
+            opened.add(id);
+            return null;
+          },
+        ),
+        repository: repository,
+      );
+
+      await tapVisible(tester, find.text('Edit product'));
+
+      expect(opened, ['ref-1']);
+    });
+
+    testWidgets('an entry typed in by hand can change its values', (
+      tester,
+    ) async {
+      final manual = FakeEntryRepository();
+      await manual.save(entryOf(id: 'e2'));
+      ProductSnapshot? shown;
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e2',
+          onEditValues: (current) async {
+            shown = current;
+            return const ProductSnapshot(
+              name: 'Plain',
+              baseUnit: BaseUnit.g,
+              kcalPer100: 300,
+              proteinPer100: 10,
+              fatPer100: 5,
+              carbsPer100: 30,
+              source: EntrySource.manual,
+            );
+          },
+        ),
+        repository: manual,
+      );
+
+      await tapVisible(tester, find.text('Edit values'));
+      await tester.pumpAndSettle();
+      expect(shown, plainProduct);
+      expect(find.text('300 kcal'), findsOneWidget);
+
+      await tapVisible(tester, saveButton);
+      await tester.pumpAndSettle();
+
+      expect(manual.stored.single.snapshot.kcalPer100, 300);
+    });
+
+    testWidgets('an entry of an own product has no edit values button', (
+      tester,
+    ) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e1',
+          onEditValues: (current) async => null,
+        ),
+        repository: repository,
+      );
+
+      expect(find.text('Edit values'), findsNothing);
+    });
+
+    testWidgets(
+      'there is no add-as-product button; that is a checkbox in the values form',
+      (tester) async {
+        final manual = FakeEntryRepository();
+        await manual.save(entryOf(id: 'e2'));
+        await pumpDiaryScreen(
+          tester,
+          EntryFormScreen.edit(entryId: 'e2', onEditValues: (_) async => null),
+          repository: manual,
+        );
+
+        expect(find.text('Add as product'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'an entry whose product was deleted is edited like one typed in',
+      (tester) async {
+        await pumpDiaryScreen(
+          tester,
+          EntryFormScreen.edit(
+            entryId: 'e1',
+            onEditProduct: (_) async => null,
+            onEditValues: (_) async => null,
+            productExists: (_) async => false,
+          ),
+          repository: repository,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit values'), findsOneWidget);
+        expect(find.text('Edit product'), findsNothing);
+      },
+    );
+
+    testWidgets('an entry whose product still exists keeps its link', (
+      tester,
+    ) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e1',
+          onEditProduct: (_) async => null,
+          onEditValues: (_) async => null,
+          productExists: (_) async => true,
+        ),
+        repository: repository,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit product'), findsOneWidget);
+      expect(find.text('Edit values'), findsNothing);
+    });
+
+    testWidgets('an entry typed in by hand has no edit product button', (
+      tester,
+    ) async {
+      final manual = FakeEntryRepository();
+      await manual.save(entryOf(id: 'e2'));
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(entryId: 'e2', onEditProduct: (_) async => null),
+        repository: manual,
+      );
+
+      expect(find.text('Edit product'), findsNothing);
+    });
 
     testWidgets('Cancel in the delete confirmation keeps the entry', (
       tester,
@@ -219,58 +383,6 @@ void main() {
 
       expect(find.text('Delete entry'), findsNothing);
     });
-  });
-}
-
-void addAsProductTests() {
-  testWidgets('an entry without a product can be added as a product (UF-005)', (
-    tester,
-  ) async {
-    final creator = FakeEntryProductCreator();
-    final repository = FakeEntryRepository();
-    await repository.save(entryOf(snapshot: plainProduct));
-    await pumpDiaryScreen(
-      tester,
-      const EntryFormScreen.edit(entryId: 'e1'),
-      repository: repository,
-      productCreator: creator,
-    );
-
-    await tapVisible(tester, find.text('Add as product'));
-    await tester.pumpAndSettle();
-
-    expect(creator.created.single, plainProduct);
-    expect(find.text('Added to your products.'), findsOneWidget);
-  });
-
-  testWidgets('an entry from a real product has no "Add as product"', (
-    tester,
-  ) async {
-    final repository = FakeEntryRepository();
-    await repository.save(entryOf(snapshot: servingProduct));
-    await pumpDiaryScreen(
-      tester,
-      const EntryFormScreen.edit(entryId: 'e1'),
-      repository: repository,
-    );
-
-    expect(find.text('Add as product'), findsNothing);
-  });
-
-  testWidgets('a failed save says so', (tester) async {
-    final repository = FakeEntryRepository();
-    await repository.save(entryOf(snapshot: plainProduct));
-    await pumpDiaryScreen(
-      tester,
-      const EntryFormScreen.edit(entryId: 'e1'),
-      repository: repository,
-      productCreator: FakeEntryProductCreator(saved: false),
-    );
-
-    await tapVisible(tester, find.text('Add as product'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Could not save the product.'), findsOneWidget);
   });
 }
 

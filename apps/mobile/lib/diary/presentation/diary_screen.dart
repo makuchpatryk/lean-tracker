@@ -10,6 +10,7 @@ import '../application/day_history.dart';
 import '../domain/meal.dart';
 import '../domain/nutrition.dart';
 import 'day_summary_card.dart';
+import 'diary_format.dart';
 import 'diary_providers.dart';
 import 'meal_card.dart';
 
@@ -118,14 +119,19 @@ class DiaryScreen extends ConsumerWidget {
                 ],
                 data: (data) => [
                   DaySummaryCard(day: data),
-                  for (final meal in Meal.values) ...[
+                  for (final (index, userMeal) in data.meals.indexed) ...[
                     const SizedBox(height: 12),
                     MealCard(
-                      meal: meal,
-                      entries: data.entriesByMeal[meal] ?? const [],
-                      total: data.totals.perMeal[meal] ?? Nutrition.zero,
-                      onOpen: () => onOpenMeal(meal, date),
-                      onAdd: () => onAddEntry(meal, date),
+                      meal: userMeal,
+                      index: index,
+                      name: DiaryFormat(
+                        l10n,
+                      ).mealName(userMeal.meal, data.meals),
+                      entries: data.entriesByMeal[userMeal.meal] ?? const [],
+                      total:
+                          data.totals.perMeal[userMeal.meal] ?? Nutrition.zero,
+                      onOpen: () => onOpenMeal(userMeal.meal, date),
+                      onAdd: () => onAddEntry(userMeal.meal, date),
                     ),
                   ],
                 ],

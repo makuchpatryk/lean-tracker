@@ -13,6 +13,7 @@ import 'database.drift.dart';
 @DriftDatabase(
   tables: [
     DiaryEntries,
+    Meals,
     LocalGoals,
     OwnProducts,
     FavoriteProducts,
@@ -31,9 +32,9 @@ class AppDatabase extends $AppDatabase {
 
   /// v1: diary entries and cached goals (M2, M3). v2: own products, favorites and recents (M4). v3: sync
   /// (M6): `pending` on every synced table, `updated_at` on the goals, the sync tables. v4: the daily reminder
-  /// times (M7).
+  /// times (M7). v5: the user's own list of meals (BR-005).
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,6 +49,7 @@ class AppDatabase extends $AppDatabase {
       }
       if (from < 3) await _upgradeToSync(m, hadProducts: from >= 2);
       if (from < 4) await m.createTable(reminders);
+      if (from < 5) await m.createTable(meals);
     },
   );
 

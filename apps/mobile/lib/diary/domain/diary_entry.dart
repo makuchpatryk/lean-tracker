@@ -82,23 +82,26 @@ final class DiaryEntry {
 
   Nutrition get nutrition => entryNutrition(snapshot, quantity, unit);
 
-  /// Changes only quantity, unit, meal and date; the snapshot stays (FR-004 edge case, BR-007). The
-  /// unit is checked again against the snapshot.
+  /// Changes quantity, unit, meal and date; the snapshot stays (FR-004 edge case, BR-007) unless
+  /// [snapshot] is given, which the caller does only for an entry typed in by hand. The unit is checked
+  /// again against the snapshot that results.
   EntryResult revise({
     required double quantity,
     required EntryUnit unit,
     required Meal meal,
     required LocalDate entryDate,
     required DateTime now,
+    ProductSnapshot? snapshot,
   }) {
-    final error = _unitError(snapshot, unit);
+    final next = snapshot ?? this.snapshot;
+    final error = _unitError(next, unit);
     if (error != null) return EntryRejected(error);
     return EntryOk(
       DiaryEntry._(
         id: id,
         entryDate: entryDate,
         meal: meal,
-        snapshot: snapshot,
+        snapshot: next,
         quantity: quantity,
         unit: unit,
         updatedAt: now,

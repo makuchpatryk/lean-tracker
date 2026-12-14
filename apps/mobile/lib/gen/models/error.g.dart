@@ -23,5 +23,7 @@ const _$ErrorCodeEnumMap = {
   ErrorCode.duplicateBarcode: 'DUPLICATE_BARCODE',
   ErrorCode.forbidden: 'FORBIDDEN',
   ErrorCode.internalError: 'INTERNAL_ERROR',
+  ErrorCode.accountDeleted: 'ACCOUNT_DELETED',
+  ErrorCode.accountDeleteFailed: 'ACCOUNT_DELETE_FAILED',
   ErrorCode.$unknown: r'$unknown',
 };

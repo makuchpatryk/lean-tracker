@@ -14,13 +14,11 @@ import 'product_tile.dart';
 
 /// Scan a barcode and find its product (BP-001, FR-005). One candidate is picked at once, several are
 /// listed for the user to choose from. An unknown barcode, or an offline lookup for a product that is
-/// not on the device, offers to search by name, add an own product (barcode filled in, BR-008) or log
-/// without a product. A denied camera shows a message with a link to the system settings.
+/// not on the device, offers to search by name or to add a product (barcode filled in, BR-008). A denied camera shows a message with a link to the system settings.
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({
     required this.onPick,
     required this.onCreateOwn,
-    required this.onEnterWithout,
     required this.onSearchByName,
     super.key,
   });
@@ -29,7 +27,6 @@ class ScanScreen extends ConsumerStatefulWidget {
 
   /// Called with the scanned barcode, to pre-fill the own-product form.
   final void Function(String barcode) onCreateOwn;
-  final VoidCallback onEnterWithout;
   final VoidCallback onSearchByName;
 
   @override
@@ -198,11 +195,6 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       PrimaryButton(
         label: l10n.productsAddOwn,
         onPressed: () => widget.onCreateOwn(barcode),
-      ),
-      const SizedBox(height: 8),
-      SecondaryButton(
-        label: l10n.productsEnterWithout,
-        onPressed: widget.onEnterWithout,
       ),
       const SizedBox(height: 8),
       SecondaryButton(

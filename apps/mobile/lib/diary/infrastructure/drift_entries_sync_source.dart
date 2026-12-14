@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../../gen/models/base_unit.dart' as api;
 import '../../gen/models/sync_entry.dart';
-import '../../gen/models/sync_entry_meal.dart';
 import '../../gen/models/sync_entry_source.dart';
 import '../../kernel/limits/limits.dart';
 import '../../kernel/local_date.dart';
@@ -113,7 +112,7 @@ class DriftEntriesSyncSource implements SyncSource {
   Map<String, Object?> _toJson(DiaryEntryRow row) => SyncEntry(
     id: row.id,
     entryDate: row.entryDate,
-    meal: SyncEntryMeal.fromJson(row.meal),
+    meal: row.meal,
     productName: row.productName,
     source: SyncEntrySource.fromJson(row.source),
     sourceRef: row.sourceRef,
@@ -141,7 +140,11 @@ class DriftEntriesSyncSource implements SyncSource {
       return null;
     }
     final date = LocalDate.parseIso(wire.entryDate);
-    final meal = Meal.values.asNameMap()[wire.meal.json];
+    final meal =
+        wire.meal.runes.length >= Limits.mealIdMin &&
+            wire.meal.runes.length <= Limits.mealIdMax
+        ? Meal(wire.meal)
+        : null;
     final source = EntrySource.values.asNameMap()[wire.source.json];
     final baseUnit = BaseUnit.values.asNameMap()[wire.baseUnit.json];
     final unit = EntryUnit.values.asNameMap()[wire.unit];
@@ -211,7 +214,7 @@ class _RemoteEntry {
       id: entry.id,
       userId: userId,
       entryDate: entry.entryDate.toIso(),
-      meal: entry.meal.name,
+      meal: entry.meal.id,
       productName: s.name,
       source: s.source.name,
       sourceRef: Value(s.sourceRef),

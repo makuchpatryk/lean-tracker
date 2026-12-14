@@ -21,7 +21,7 @@ void main() {
         entryOf(
           id: 'old-$i',
           date: const LocalDate(2026, 9, 1).addDays(i ~/ 5),
-          meal: Meal.values[i % Meal.values.length],
+          meal: Meal.defaults[i % Meal.defaults.length],
         ),
       );
     }

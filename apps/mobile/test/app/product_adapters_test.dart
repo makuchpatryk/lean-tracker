@@ -64,41 +64,6 @@ void main() {
     expect(snapshot.servingSize, 250);
   });
 
-  group('ProductsEntryCreator', () {
-    ProductsEntryCreator creator(FakeLocalProducts local) =>
-        ProductsEntryCreator(
-          ProductFromEntry(CreateOwn(local, FakeClock(), FakeUuid())),
-        );
-
-    const manual = ProductSnapshot(
-      name: 'Soup',
-      baseUnit: BaseUnit.ml,
-      kcalPer100: 45,
-      proteinPer100: 2,
-      fatPer100: 1.5,
-      carbsPer100: 6,
-      source: EntrySource.manual,
-    );
-
-    test('saves the entry values as a private own product (UF-005)', () async {
-      final local = FakeLocalProducts();
-
-      expect(await creator(local).create(manual), isTrue);
-
-      final saved = local.own.values.single;
-      expect(saved.name, 'Soup');
-      expect(saved.unit, ProductUnit.ml);
-      expect(saved.isShared, isFalse);
-    });
-
-    test('says false when the product cannot be saved', () async {
-      expect(
-        await creator(FakeLocalProducts(failSave: true)).create(manual),
-        isFalse,
-      );
-    });
-  });
-
   group('ProductsUsageRecorder (FR-009)', () {
     late FakeRecentsStore store;
     late ProductsUsageRecorder recorder;

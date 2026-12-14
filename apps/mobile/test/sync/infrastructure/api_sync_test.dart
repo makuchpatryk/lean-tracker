@@ -29,6 +29,13 @@ const _entry = <String, Object?>{
   'updated_at': '2026-12-10T12:00:00.000Z',
 };
 
+const _meal = <String, Object?>{
+  'id': 'second_breakfast',
+  'name': 'Brunch',
+  'position': 1,
+  'updated_at': '2026-12-10T12:00:00.000Z',
+};
+
 const _goals = <String, Object?>{
   'goal_kcal': 2000,
   'goal_protein_g': 100,
@@ -61,6 +68,7 @@ class _FakeClient implements SyncClient {
       products: [],
       favorites: [],
       recents: [],
+      meals: [],
     ),
   );
   SyncPullResult? pullResult;
@@ -121,6 +129,18 @@ void main() {
       expect(client.pushed!.products, isNull);
     });
 
+    test('sends the meals in the typed body (BR-005)', () async {
+      await api.push({
+        'meals': [_meal],
+      });
+
+      final meal = client.pushed!.meals!.single;
+      expect(meal.id, 'second_breakfast');
+      expect(meal.name, 'Brunch');
+      expect(meal.position, 1);
+      expect(meal.deletedAt, isNull);
+    });
+
     test('sends the entry date as a plain day, not a timestamp', () async {
       await api.push({
         'entries': [_entry],
@@ -146,6 +166,7 @@ void main() {
           products: const [],
           favorites: const [],
           recents: const [],
+          meals: const [],
           settings: SyncSettings.fromJson(_goals),
         ),
       );
@@ -170,6 +191,7 @@ void main() {
           'products': <Object?>[],
           'favorites': <Object?>[],
           'recents': <Object?>[],
+          'meals': <Object?>[],
           'settings': _goals,
           'next_cursor': 42,
           'has_more': true,
@@ -186,12 +208,32 @@ void main() {
       },
     );
 
+    test('maps the meals of a page back to JSON (BR-005)', () async {
+      client.pullResult = SyncPullResult.fromJson({
+        'entries': <Object?>[],
+        'products': <Object?>[],
+        'favorites': <Object?>[],
+        'recents': <Object?>[],
+        'meals': [_meal],
+        'next_cursor': 3,
+        'has_more': false,
+      });
+
+      final result = await api.pull(cursor: 0);
+
+      final meals = (result as ApiOk<PullPage>).value.changes['meals']!;
+      expect(meals.single['id'], 'second_breakfast');
+      expect(meals.single['name'], 'Brunch');
+      expect(meals.single['position'], 1);
+    });
+
     test('a page without settings has none', () async {
       client.pullResult = SyncPullResult.fromJson({
         'entries': <Object?>[],
         'products': <Object?>[],
         'favorites': <Object?>[],
         'recents': <Object?>[],
+        'meals': <Object?>[],
         'next_cursor': 0,
         'has_more': false,
       });

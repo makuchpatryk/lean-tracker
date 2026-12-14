@@ -36,7 +36,6 @@ AddProductScreen _add() => AddProductScreen(
   onPickRecent: (_) {},
   onScan: () {},
   onCreateOwn: () {},
-  onEnterWithout: () {},
   onEdit: (_) {},
 );
 
@@ -67,12 +66,7 @@ void main() {
   a11yScreenTests('Scanner', (tester, v) async {
     await pumpProductScreen(
       tester,
-      ScanScreen(
-        onPick: (_) {},
-        onCreateOwn: (_) {},
-        onEnterWithout: () {},
-        onSearchByName: () {},
-      ),
+      ScanScreen(onPick: (_) {}, onCreateOwn: (_) {}, onSearchByName: () {}),
       locale: v.locale,
       textScale: v.textScale,
     );
@@ -81,12 +75,7 @@ void main() {
   a11yScreenTests('Scanner (camera denied)', (tester, v) async {
     await pumpProductScreen(
       tester,
-      ScanScreen(
-        onPick: (_) {},
-        onCreateOwn: (_) {},
-        onEnterWithout: () {},
-        onSearchByName: () {},
-      ),
+      ScanScreen(onPick: (_) {}, onCreateOwn: (_) {}, onSearchByName: () {}),
       harness: ProductHarness(
         scanner: fakeScanner(FakeCamera(denied: true), const []),
       ),
@@ -98,7 +87,7 @@ void main() {
   a11yScreenTests('Own product', (tester, v) async {
     await pumpProductScreen(
       tester,
-      ProductFormScreen.create(onSaved: (_) {}),
+      ProductFormScreen.create(onValues: (_) {}, onSaved: (_) {}),
       locale: v.locale,
       textScale: v.textScale,
     );

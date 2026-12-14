@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -18,16 +20,17 @@ import '../domain/quantity.dart';
 import '../domain/units.dart';
 import 'diary_format.dart';
 import 'diary_providers.dart';
-import 'meal_card.dart';
 import '../../ui/screen_header.dart';
 
 /// Builds the star of the product of an entry, or null when it has none (an entry typed in by hand has
 /// no key to favorite). The diary does not know the products module (AD3), so `app/` supplies the widget.
 typedef FavoriteStarBuilder = Widget? Function(ProductSnapshot snapshot);
 
-/// The quantity form (UF-003 step 3): quantity, unit, meal and date with a live preview. One screen
-/// for a new entry ([EntryFormScreen.create]) and for changing or deleting one ([EntryFormScreen.edit]).
-/// A successful save or delete pops back. A new entry opens with [initialQuantity] and [initialUnit] when
+/// The quantity form (UF-003 step 3): quantity and unit with a live preview; changing an entry also shows
+/// its meal and date, a new one has them from the screen it came from. One screen for a new entry
+/// ([EntryFormScreen.create]) and for changing or deleting one ([EntryFormScreen.edit]).
+/// A successful save or delete pops back, except that a new entry calls [onAdded] when it is given (the
+/// app goes to the Diary). A new entry opens with [initialQuantity] and [initialUnit] when
 /// they are given, the last use of a recent product (BP-003); a unit the product does not offer falls
 /// back to its first unit (BR-006).
 class EntryFormScreen extends ConsumerWidget {
@@ -38,14 +41,22 @@ class EntryFormScreen extends ConsumerWidget {
     this.initialQuantity,
     this.initialUnit,
     this.favoriteStar,
+    this.onAdded,
     super.key,
-  }) : entryId = null;
+  }) : entryId = null,
+       onEditProduct = null,
+       onEditValues = null,
+       productExists = null;
 
   const EntryFormScreen.edit({
     required String this.entryId,
     this.favoriteStar,
+    this.onEditProduct,
+    this.onEditValues,
+    this.productExists,
     super.key,
-  }) : snapshot = null,
+  }) : onAdded = null,
+       snapshot = null,
        meal = null,
        date = null,
        initialQuantity = null,
@@ -58,6 +69,23 @@ class EntryFormScreen extends ConsumerWidget {
   final double? initialQuantity;
   final EntryUnit? initialUnit;
   final FavoriteStarBuilder? favoriteStar;
+
+  /// Called after a new entry is saved, instead of going back one screen.
+  final VoidCallback? onAdded;
+
+  /// Opens the editor of the own product with this id and returns the snapshot of the product as it was
+  /// saved, or null when the user left without saving. The entry takes those values when it is saved. The
+  /// button shows only on an entry of an own product.
+  final Future<ProductSnapshot?> Function(String productId)? onEditProduct;
+
+  /// Opens the form that changes the values of an entry typed in by hand and returns the new snapshot, or
+  /// null when the user leaves without saving. The button shows only on such an entry.
+  final Future<ProductSnapshot?> Function(ProductSnapshot current)?
+  onEditValues;
+
+  /// Whether the own product with this id still exists. An entry whose product is gone is turned into an
+  /// entry typed in by hand when it is opened, so its values can be changed (BR-007).
+  final Future<bool> Function(String productId)? productExists;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,6 +109,7 @@ class EntryFormScreen extends ConsumerWidget {
             ? '100'
             : DiaryFormat(AppLocalizations.of(context)).fieldText(quantity),
         favoriteStar: favoriteStar,
+        onAdded: onAdded,
       );
     }
 
@@ -100,6 +129,9 @@ class EntryFormScreen extends ConsumerWidget {
                   unit: entry.unit,
                   quantityText: format.fieldText(entry.quantity),
                   favoriteStar: favoriteStar,
+                  onEditProduct: onEditProduct,
+                  onEditValues: onEditValues,
+                  productExists: productExists,
                 ),
         );
   }
@@ -147,6 +179,10 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.unit,
     required this.quantityText,
     this.favoriteStar,
+    this.onAdded,
+    this.onEditProduct,
+    this.onEditValues,
+    this.productExists,
     this.entryId,
   });
 
@@ -158,6 +194,11 @@ class _EntryForm extends ConsumerStatefulWidget {
   final EntryUnit unit;
   final String quantityText;
   final FavoriteStarBuilder? favoriteStar;
+  final VoidCallback? onAdded;
+  final Future<ProductSnapshot?> Function(String productId)? onEditProduct;
+  final Future<ProductSnapshot?> Function(ProductSnapshot current)?
+  onEditValues;
+  final Future<bool> Function(String productId)? productExists;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -168,11 +209,49 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     text: widget.quantityText,
   );
   late EntryUnit _unit = widget.unit;
-  late Meal _meal = widget.meal;
-  late LocalDate _date = widget.date;
+
+  /// The values the entry is saved with: changed only by [_editValues], on an entry typed in by hand.
+  late ProductSnapshot _snapshot = widget.snapshot;
+  late final Meal _meal = widget.meal;
+  late final LocalDate _date = widget.date;
   bool _busy = false;
 
   bool get _editing => widget.entryId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_letGoOfMissingProduct());
+  }
+
+  /// An entry of an own product that was deleted (here or on another phone) is no longer tied to anything:
+  /// it becomes an entry typed in by hand, with the same name and values, and can be edited as one.
+  Future<void> _letGoOfMissingProduct() async {
+    final productId = widget.snapshot.sourceRef;
+    final exists = widget.productExists;
+    if (!_editing ||
+        widget.snapshot.source != EntrySource.own ||
+        productId == null ||
+        exists == null ||
+        await exists(productId)) {
+      return;
+    }
+    await ref.read(detachProductProvider)(productId);
+    if (!mounted) return;
+    setState(() {
+      final s = _snapshot;
+      _snapshot = ProductSnapshot(
+        name: s.name,
+        baseUnit: s.baseUnit,
+        kcalPer100: s.kcalPer100,
+        proteinPer100: s.proteinPer100,
+        fatPer100: s.fatPer100,
+        carbsPer100: s.carbsPer100,
+        servingSize: s.servingSize,
+        source: EntrySource.manual,
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -191,23 +270,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     setState(() => _quantity.text = format.fieldText(next));
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date.toDateTime(),
-      // Any past or future day may be logged (PRD D-16).
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null && mounted) setState(() => _date = LocalDate.of(picked));
-  }
-
   Future<void> _save() async {
     final id = widget.entryId;
     setState(() => _busy = true);
     final saved = id == null
         ? switch (await ref.read(addEntryProvider)(
-            snapshot: widget.snapshot,
+            snapshot: _snapshot,
             quantityText: _quantity.text,
             unit: _unit,
             meal: _meal,
@@ -222,10 +290,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             unit: _unit,
             meal: _meal,
             date: _date,
+            snapshot: _snapshot == widget.snapshot ? null : _snapshot,
           )) {
             EntryEdited() => true,
             EditQuantityRejected() ||
             EditUnitRejected() ||
+            EditSnapshotRejected() ||
             EditEntryNotFound() ||
             EditNotSaved() => false,
           };
@@ -261,22 +331,32 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _finish(deleted);
   }
 
-  /// "Add as product" on an entry without a product: its values become a private own product (UF-005).
-  Future<void> _addAsProduct() async {
-    setState(() => _busy = true);
-    final saved = await ref
-        .read(entryProductCreatorProvider)
-        .create(widget.snapshot);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          saved ? l10n.productAddedFromEntry : l10n.productNotSaved,
-        ),
-      ),
-    );
+  /// Opens the editor of the product of this entry; the entry then shows the product's new values and
+  /// keeps them when it is saved.
+  Future<void> _editProduct(String productId) async {
+    final edit = widget.onEditProduct;
+    if (edit == null) return;
+    final changed = await edit(productId);
+    if (changed == null || !mounted) return;
+    _takeSnapshot(changed);
+  }
+
+  /// Opens the values form of an entry typed in by hand; the result is kept until Save.
+  Future<void> _editValues() async {
+    final edit = widget.onEditValues;
+    if (edit == null) return;
+    final changed = await edit(_snapshot);
+    if (changed == null || !mounted) return;
+    _takeSnapshot(changed);
+  }
+
+  void _takeSnapshot(ProductSnapshot changed) {
+    setState(() {
+      _snapshot = changed;
+      // The unit may no longer fit, such as g after the values moved to ml.
+      final units = unitsFor(changed);
+      if (!units.contains(_unit)) _unit = units.first;
+    });
   }
 
   /// Pops after a success; a failure keeps the form and says so (UF-002).
@@ -284,7 +364,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (success) {
-      Navigator.of(context).pop();
+      final onAdded = widget.onAdded;
+      if (onAdded != null && !_editing) {
+        onAdded();
+      } else {
+        Navigator.of(context).pop();
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -299,7 +384,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final l10n = AppLocalizations.of(context);
     final palette = context.palette;
     final format = DiaryFormat(l10n);
-    final snapshot = widget.snapshot;
+    final snapshot = _snapshot;
     final quantity = _validQuantity;
     final nutrition = quantity == null
         ? Nutrition.zero
@@ -315,6 +400,28 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           children: [
             ScreenHeader(title: l10n.quantityTitle),
             const SizedBox(height: 12),
+            // The meal and the date come from where the entry was added: shown for information only.
+            if (_editing) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _InfoField(
+                      label: l10n.mealLabel,
+                      value: format.mealName(
+                        _meal,
+                        ref.watch(mealsProvider).value ?? const [],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _InfoField(label: l10n.dateLabel, value: dateText),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
             Row(
               children: [
                 Expanded(
@@ -378,42 +485,30 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.mealLabel,
-              style: nunito(13, AppWeights.regular, color: palette.muted),
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final meal in Meal.values)
-                  ChoiceChip(
-                    label: Text(format.mealName(meal)),
-                    selected: _meal == meal,
-                    selectedColor: mealColor(palette, meal),
-                    onSelected: (_) => setState(() => _meal = meal),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.dateLabel,
-              style: nunito(13, AppWeights.regular, color: palette.muted),
-            ),
-            const SizedBox(height: 4),
-            SecondaryButton(label: dateText, onPressed: _pickDate),
             const SizedBox(height: 24),
             PrimaryButton(
               label: l10n.save,
               onPressed: quantity == null || _busy ? null : _save,
             ),
-            if (_editing && snapshot.source == EntrySource.manual) ...[
+            if (_editing &&
+                snapshot.source == EntrySource.own &&
+                snapshot.sourceRef != null &&
+                widget.onEditProduct != null) ...[
               const SizedBox(height: 12),
               SecondaryButton(
-                label: l10n.productAddFromEntry,
-                onPressed: _busy ? null : _addAsProduct,
+                label: l10n.productsEditProduct,
+                onPressed: _busy
+                    ? null
+                    : () => _editProduct(snapshot.sourceRef!),
+              ),
+            ],
+            if (_editing &&
+                snapshot.source == EntrySource.manual &&
+                widget.onEditValues != null) ...[
+              const SizedBox(height: 12),
+              SecondaryButton(
+                label: l10n.productEditValues,
+                onPressed: _busy ? null : _editValues,
               ),
             ],
             if (_editing) ...[
@@ -425,6 +520,38 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A label above its value, for what the user cannot change here.
+class _InfoField extends StatelessWidget {
+  const _InfoField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      container: true,
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: nunito(13, AppWeights.regular, color: palette.muted),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: nunito(15, AppWeights.semiBold, color: palette.ink),
+          ),
+        ],
       ),
     );
   }

@@ -22,9 +22,10 @@ class ProductInput {
     this.barcode,
     this.servingSize,
   });
-  
-  factory ProductInput.fromJson(Map<String, Object?> json) => _$ProductInputFromJson(json);
-  
+
+  factory ProductInput.fromJson(Map<String, Object?> json) =>
+      _$ProductInputFromJson(json);
+
   final String name;
   final String? brand;
   final String? barcode;

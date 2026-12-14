@@ -19,6 +19,9 @@ SyncPush _$SyncPushFromJson(Map<String, dynamic> json) => SyncPush(
   recents: (json['recents'] as List<dynamic>?)
       ?.map((e) => SyncRecent.fromJson(e as Map<String, dynamic>))
       .toList(),
+  meals: (json['meals'] as List<dynamic>?)
+      ?.map((e) => SyncMeal.fromJson(e as Map<String, dynamic>))
+      .toList(),
   settings: json['settings'] == null
       ? null
       : SyncSettings.fromJson(json['settings'] as Map<String, dynamic>),
@@ -29,5 +32,6 @@ Map<String, dynamic> _$SyncPushToJson(SyncPush instance) => <String, dynamic>{
   'products': instance.products,
   'favorites': instance.favorites,
   'recents': instance.recents,
+  'meals': instance.meals,
   'settings': instance.settings,
 };

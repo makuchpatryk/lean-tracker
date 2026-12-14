@@ -5,7 +5,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'base_unit.dart';
-import 'sync_entry_meal.dart';
 import 'sync_entry_source.dart';
 
 part 'sync_entry.g.dart';
@@ -38,7 +37,9 @@ class SyncEntry {
   /// Local calendar day, yyyy-MM-dd (BR-004).
   @JsonKey(name: 'entry_date')
   final String entryDate;
-  final SyncEntryMeal meal;
+
+  /// Id of a meal of the user (SyncMeal); an id the server does not know is accepted.
+  final String meal;
   @JsonKey(name: 'product_name')
   final String productName;
   final SyncEntrySource source;
