@@ -47,6 +47,17 @@ const (
 	SyncPushBodyMaxBytes = 1 << 20
 )
 
+// Meals (BR-005, FR-013): a meal id is 1-64 characters, a name 1-40, a position 0-999. The app keeps 1 to 10
+// live meals; the server does not count them.
+const (
+	MealIDMin       = 1
+	MealIDMax       = 64
+	MealNameMin     = 1
+	MealNameMax     = 40
+	MealPositionMin = 0
+	MealPositionMax = 999
+)
+
 // Favorites and recents (FR-009, FR-010): a product key is off:{barcode} or own:{id}, 5-80 characters;
 // the API keeps the 20 newest recents per user.
 const (

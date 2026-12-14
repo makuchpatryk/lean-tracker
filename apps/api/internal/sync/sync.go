@@ -21,6 +21,7 @@ const (
 	Products  = domain.Products
 	Favorites = domain.Favorites
 	Recents   = domain.Recents
+	Meals     = domain.Meals
 	Settings  = domain.Settings
 )
 

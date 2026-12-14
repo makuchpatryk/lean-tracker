@@ -111,6 +111,7 @@ func (e ProductSource) Valid() bool {
 const (
 	SyncCollectionEntries   SyncCollection = "entries"
 	SyncCollectionFavorites SyncCollection = "favorites"
+	SyncCollectionMeals     SyncCollection = "meals"
 	SyncCollectionProducts  SyncCollection = "products"
 	SyncCollectionRecents   SyncCollection = "recents"
 	SyncCollectionSettings  SyncCollection = "settings"
@@ -123,35 +124,13 @@ func (e SyncCollection) Valid() bool {
 		return true
 	case SyncCollectionFavorites:
 		return true
+	case SyncCollectionMeals:
+		return true
 	case SyncCollectionProducts:
 		return true
 	case SyncCollectionRecents:
 		return true
 	case SyncCollectionSettings:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SyncEntryMeal.
-const (
-	SyncEntryMealBreakfast SyncEntryMeal = "breakfast"
-	SyncEntryMealDinner    SyncEntryMeal = "dinner"
-	SyncEntryMealLunch     SyncEntryMeal = "lunch"
-	SyncEntryMealSnack     SyncEntryMeal = "snack"
-)
-
-// Valid indicates whether the value is a known member of the SyncEntryMeal enum.
-func (e SyncEntryMeal) Valid() bool {
-	switch e {
-	case SyncEntryMealBreakfast:
-		return true
-	case SyncEntryMealDinner:
-		return true
-	case SyncEntryMealLunch:
-		return true
-	case SyncEntryMealSnack:
 		return true
 	default:
 		return false
@@ -252,6 +231,7 @@ type ProductSource string
 type SyncChanges struct {
 	Entries   []SyncEntry      `json:"entries"`
 	Favorites []SyncFavorite   `json:"favorites"`
+	Meals     []SyncMeal       `json:"meals"`
 	Products  []SyncOwnProduct `json:"products"`
 	Recents   []SyncRecent     `json:"recents"`
 
@@ -269,25 +249,24 @@ type SyncEntry struct {
 	DeletedAt   *time.Time `json:"deleted_at"`
 
 	// EntryDate Local calendar day, yyyy-MM-dd (BR-004).
-	EntryDate     string             `json:"entry_date"`
-	FatPer100     float64            `json:"fat_per_100"`
-	Id            openapi_types.UUID `json:"id"`
-	KcalPer100    float64            `json:"kcal_per_100"`
-	Meal          SyncEntryMeal      `json:"meal"`
-	ProductName   string             `json:"product_name"`
-	ProteinPer100 float64            `json:"protein_per_100"`
-	Quantity      float64            `json:"quantity"`
-	ServingSize   *float64           `json:"serving_size"`
-	Source        SyncEntrySource    `json:"source"`
-	SourceRef     *string            `json:"source_ref"`
+	EntryDate  string             `json:"entry_date"`
+	FatPer100  float64            `json:"fat_per_100"`
+	Id         openapi_types.UUID `json:"id"`
+	KcalPer100 float64            `json:"kcal_per_100"`
+
+	// Meal Id of a meal of the user (SyncMeal); an id the server does not know is accepted.
+	Meal          string          `json:"meal"`
+	ProductName   string          `json:"product_name"`
+	ProteinPer100 float64         `json:"protein_per_100"`
+	Quantity      float64         `json:"quantity"`
+	ServingSize   *float64        `json:"serving_size"`
+	Source        SyncEntrySource `json:"source"`
+	SourceRef     *string         `json:"source_ref"`
 
 	// Unit The base unit or serving.
 	Unit      string    `json:"unit"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
-
-// SyncEntryMeal defines model for SyncEntry.Meal.
-type SyncEntryMeal string
 
 // SyncEntrySource defines model for SyncEntry.Source.
 type SyncEntrySource string
@@ -309,6 +288,17 @@ type SyncFavorite struct {
 	ProductKey      string             `json:"product_key"`
 	ProductSnapshot map[string]any     `json:"product_snapshot"`
 	UpdatedAt       time.Time          `json:"updated_at"`
+}
+
+// SyncMeal One meal of the caller's list. A default meal has a fixed id (breakfast, second_breakfast, lunch, snack, dinner), a custom one a uuid. A null name means the app shows the translated name of a default meal.
+type SyncMeal struct {
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        string     `json:"id"`
+	Name      *string    `json:"name"`
+
+	// Position Order in the Diary; lower comes first.
+	Position  int       `json:"position"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // SyncOwnProduct defines model for SyncOwnProduct.
@@ -333,6 +323,7 @@ type SyncPullResult struct {
 	Entries    []SyncEntry      `json:"entries"`
 	Favorites  []SyncFavorite   `json:"favorites"`
 	HasMore    bool             `json:"has_more"`
+	Meals      []SyncMeal       `json:"meals"`
 	NextCursor int64            `json:"next_cursor"`
 	Products   []SyncOwnProduct `json:"products"`
 	Recents    []SyncRecent     `json:"recents"`
@@ -345,6 +336,7 @@ type SyncPullResult struct {
 type SyncPush struct {
 	Entries   *[]SyncEntry      `json:"entries,omitempty"`
 	Favorites *[]SyncFavorite   `json:"favorites,omitempty"`
+	Meals     *[]SyncMeal       `json:"meals,omitempty"`
 	Products  *[]SyncOwnProduct `json:"products,omitempty"`
 	Recents   *[]SyncRecent     `json:"recents,omitempty"`
 
@@ -372,7 +364,7 @@ type SyncRejection struct {
 	Code       SyncRejectionCode `json:"code"`
 	Collection SyncCollection    `json:"collection"`
 
-	// Key Record id, product_key, or the constant settings for the goals.
+	// Key Record id, meal id, product_key, or the constant settings for the goals.
 	Key string `json:"key"`
 }
 

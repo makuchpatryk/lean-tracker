@@ -23,7 +23,7 @@ func TestDecodeAcceptsValidEntryAndKeepsPayload(t *testing.T) {
 }
 
 func TestDecodeRefusesInvalidEntryWithItsKey(t *testing.T) {
-	payload := json.RawMessage(`{"id":"11111111-1111-4111-8111-111111111111","entry_date":"2026-12-10","meal":"brunch","product_name":"Oats","source":"off","base_unit":"g","kcal_per_100":1,"protein_per_100":1,"fat_per_100":1,"carbs_per_100":1,"quantity":1,"unit":"g","updated_at":"2026-12-10T12:00:00Z"}`)
+	payload := json.RawMessage(`{"id":"11111111-1111-4111-8111-111111111111","entry_date":"2026-12-10","meal":"","product_name":"Oats","source":"off","base_unit":"g","kcal_per_100":1,"protein_per_100":1,"fat_per_100":1,"carbs_per_100":1,"quantity":1,"unit":"g","updated_at":"2026-12-10T12:00:00Z"}`)
 
 	rec, err := infrastructure.NewEntriesStore().Decode(payload)
 

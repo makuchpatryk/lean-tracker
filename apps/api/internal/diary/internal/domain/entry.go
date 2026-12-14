@@ -1,4 +1,4 @@
-// Package domain holds the diary rules the API enforces on synced entries: meals (BR-005), the
+// Package domain holds the diary rules the API enforces on synced entries and meals (BR-005), the
 // quantity (BR-003), units (BR-006) and the product snapshot an entry carries (BR-007).
 package domain
 
@@ -11,16 +11,10 @@ import (
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 )
 
-// Meal is one of the four fixed meals of a day (BR-005).
+// Meal is the id of a meal of the user (BR-005): a fixed key for a default meal, a uuid for a custom one.
+// The server does not check that the meal exists: an entry written on a phone that has not yet seen a
+// deletion is still accepted (see Meal in meal.go for the meals themselves).
 type Meal string
-
-// Meals, named as in the contract.
-const (
-	MealBreakfast Meal = "breakfast"
-	MealLunch     Meal = "lunch"
-	MealDinner    Meal = "dinner"
-	MealSnack     Meal = "snack"
-)
 
 // Source says where the snapshot of an entry came from.
 type Source string
@@ -119,11 +113,10 @@ func checkIdentity(e Entry) *ValidationError {
 }
 
 func checkMeal(e Entry) *ValidationError {
-	switch e.Meal {
-	case MealBreakfast, MealLunch, MealDinner, MealSnack:
-		return nil
+	if n := utf8.RuneCountInString(string(e.Meal)); n < limits.MealIDMin || n > limits.MealIDMax {
+		return &ValidationError{FieldMeal, fmt.Sprintf("must be %d to %d characters", limits.MealIDMin, limits.MealIDMax)}
 	}
-	return &ValidationError{FieldMeal, "must be breakfast, lunch, dinner or snack"}
+	return nil
 }
 
 func checkSnapshot(e Entry) *ValidationError {

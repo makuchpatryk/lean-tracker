@@ -45,7 +45,7 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(pool.Close)
 	history := diary.NewSyncStore()
 	stores := append([]sync.Store{history}, products.NewSyncStores()...)
-	stores = append(stores, settings.NewSyncStore())
+	stores = append(stores, diary.NewMealsStore(), settings.NewSyncStore())
 	return &env{handler: sync.New(pool, fixedClock{now}, history, stores...), pool: pool}
 }
 
@@ -92,7 +92,7 @@ func (e *env) pull(t *testing.T, ctx context.Context, cursor int64, from *time.T
 
 func entry(id uuid.UUID, date string, quantity float64, updated time.Time) openapi.SyncEntry {
 	return openapi.SyncEntry{
-		Id: id, EntryDate: date, Meal: openapi.SyncEntryMealLunch, ProductName: "Oats",
+		Id: id, EntryDate: date, Meal: "lunch", ProductName: "Oats",
 		Source: openapi.SyncEntrySourceOff, BaseUnit: openapi.BaseUnit("g"), KcalPer100: 370, ProteinPer100: 13,
 		FatPer100: 7, CarbsPer100: 60, Quantity: quantity, Unit: "g", UpdatedAt: updated,
 	}
@@ -458,5 +458,98 @@ func TestPullPagesThroughMoreThanOnePageWithoutSkippingOrRepeating(t *testing.T)
 	}
 	if rest := e.pull(t, ctx, cursor, nil); len(rest.Entries)+len(rest.Favorites) != 0 || rest.HasMore {
 		t.Fatalf("pull after the last cursor = %+v; want nothing", rest)
+	}
+}
+
+func meal(id string, name *string, position int, updated time.Time, deleted *time.Time) openapi.SyncMeal {
+	return openapi.SyncMeal{Id: id, Name: name, Position: position, UpdatedAt: updated, DeletedAt: deleted}
+}
+
+func TestMealsRoundTripAndLaterEditWins(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	custom := "Przekąska"
+	renamed := "Podwieczorek"
+	first := e.push(t, ctx, openapi.SyncPush{Meals: &[]openapi.SyncMeal{
+		meal("breakfast", nil, 0, now.Add(-time.Hour), nil),
+		meal("7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d", &custom, 1, now.Add(-time.Hour), nil),
+	}})
+	if len(first.Rejected) != 0 {
+		t.Fatalf("rejected %+v; want none", first.Rejected)
+	}
+
+	// A later rename wins; an older one sent afterwards is ignored.
+	e.push(t, ctx, openapi.SyncPush{Meals: &[]openapi.SyncMeal{meal("7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d", &renamed, 2, now.Add(-time.Minute), nil)}})
+	e.push(t, ctx, openapi.SyncPush{Meals: &[]openapi.SyncMeal{meal("7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d", &custom, 5, now.Add(-30*time.Minute), nil)}})
+
+	pulled := e.pull(t, ctx, 0, nil)
+	if len(pulled.Meals) != 2 {
+		t.Fatalf("pulled %d meals; want 2: %+v", len(pulled.Meals), pulled.Meals)
+	}
+	for _, m := range pulled.Meals {
+		if m.Id == "7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d" && (m.Name == nil || *m.Name != renamed || m.Position != 2) {
+			t.Errorf("custom meal = %+v; want the later edit (name %q, position 2)", m, renamed)
+		}
+		if m.Id == "breakfast" && m.Name != nil {
+			t.Errorf("default meal name = %v; want null", *m.Name)
+		}
+	}
+}
+
+func TestDeletedMealComesBackAsTombstone(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	deleted := now.Add(-time.Minute)
+	e.push(t, ctx, openapi.SyncPush{Meals: &[]openapi.SyncMeal{meal("snack", nil, 3, deleted, &deleted)}})
+
+	pulled := e.pull(t, ctx, 0, nil)
+
+	if len(pulled.Meals) != 1 || pulled.Meals[0].DeletedAt == nil {
+		t.Fatalf("pulled %+v; want one tombstone", pulled.Meals)
+	}
+}
+
+func TestInvalidMealIsRejectedAndTheRestIsStored(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	blank := "   "
+
+	res := e.push(t, ctx, openapi.SyncPush{Meals: &[]openapi.SyncMeal{
+		meal("lunch", &blank, 2, now.Add(-time.Hour), nil),
+		meal("dinner", nil, 4, now.Add(-time.Hour), nil),
+	}})
+
+	if len(res.Rejected) != 1 || res.Rejected[0].Collection != openapi.SyncCollectionMeals || res.Rejected[0].Key != "lunch" {
+		t.Fatalf("rejected %+v; want only the meal lunch", res.Rejected)
+	}
+	if pulled := e.pull(t, ctx, 0, nil); len(pulled.Meals) != 1 || pulled.Meals[0].Id != "dinner" {
+		t.Fatalf("pulled %+v; want only dinner", pulled.Meals)
+	}
+}
+
+func TestTwoUsersCanHaveTheSameDefaultMealIdWithoutSeeingEachOther(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newUser(t), e.newUser(t)
+	nameA, nameB := "Mój lunch", "Obiad B"
+	e.push(t, a, openapi.SyncPush{Meals: &[]openapi.SyncMeal{meal("lunch", &nameA, 2, now.Add(-time.Hour), nil)}})
+	e.push(t, b, openapi.SyncPush{Meals: &[]openapi.SyncMeal{meal("lunch", &nameB, 2, now.Add(-time.Hour), nil)}})
+
+	pulledA, pulledB := e.pull(t, a, 0, nil), e.pull(t, b, 0, nil)
+
+	if len(pulledA.Meals) != 1 || *pulledA.Meals[0].Name != nameA || len(pulledB.Meals) != 1 || *pulledB.Meals[0].Name != nameB {
+		t.Fatalf("A %+v, B %+v; each user must see only their own lunch", pulledA.Meals, pulledB.Meals)
+	}
+}
+
+func TestEntryWithAnUnknownMealIdIsAccepted(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	en := entry(uuid.New(), "2026-12-10", 80, now.Add(-time.Hour))
+	en.Meal = "7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d"
+
+	res := e.push(t, ctx, openapi.SyncPush{Entries: &[]openapi.SyncEntry{en}})
+
+	if len(res.Rejected) != 0 {
+		t.Fatalf("rejected %+v; want none", res.Rejected)
 	}
 }

@@ -8,7 +8,7 @@ import (
 // userTables are the tables that hold a user's rows, public.users included.
 var userTables = []string{
 	"public.users", "public.user_settings", "public.products",
-	"public.diary_entries", "public.favorites", "public.recents",
+	"public.diary_entries", "public.favorites", "public.recents", "public.meals",
 }
 
 // Hosted Supabase serves the public schema through its data API to the roles anon and authenticated

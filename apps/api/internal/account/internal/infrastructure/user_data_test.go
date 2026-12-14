@@ -99,6 +99,8 @@ func seed(t *testing.T, pool *pgxpool.Pool, user string) {
 	  values (gen_random_uuid(), $1::uuid, '2026-12-10', 'lunch', 'Oats', 'off', 'g', 370, 13, 7, 60, 80, 'g', now())`, user)
 	exec(t, pool, `insert into public.favorites (id, user_id, product_key, product_snapshot, updated_at)
 	  values (gen_random_uuid(), $1::uuid, 'off:123', '{}', now())`, user)
+	exec(t, pool, `insert into public.meals (user_id, id, name, position, updated_at)
+	  values ($1::uuid, 'breakfast', null, 0, now())`, user)
 	exec(t, pool, `insert into public.recents (user_id, product_key, product_snapshot, last_quantity, last_unit, last_used_at, updated_at)
 	  values ($1::uuid, 'off:123', '{}', 100, 'g', now(), now())`, user)
 }
@@ -111,7 +113,8 @@ func countRows(t *testing.T, pool *pgxpool.Pool, user string) int {
 	+ (select count(*) from public.user_settings where user_id = $1::uuid)
 	+ (select count(*) from public.diary_entries where user_id = $1::uuid)
 	+ (select count(*) from public.favorites where user_id = $1::uuid)
-	+ (select count(*) from public.recents where user_id = $1::uuid)`, user).Scan(&n)
+	+ (select count(*) from public.recents where user_id = $1::uuid)
+	+ (select count(*) from public.meals where user_id = $1::uuid)`, user).Scan(&n)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +125,8 @@ func TestDeleteAllRemovesEveryRowOfTheUserIncludingOwnProducts(t *testing.T) {
 	pool := freshDatabase(t)
 	user := newUser(t, pool)
 	seed(t, pool, user)
-	if got := countRows(t, pool, user); got != 5 {
-		t.Fatalf("seeded rows = %d, want 5", got)
+	if got := countRows(t, pool, user); got != 6 {
+		t.Fatalf("seeded rows = %d, want 6", got)
 	}
 
 	err := infrastructure.NewUserData(pool).DeleteAll(context.Background(), user)
@@ -146,8 +149,8 @@ func TestDeleteAllLeavesOtherUsersAndOpenFoodFactsRowsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DeleteAll() = %v", err)
 	}
-	if got := countRows(t, pool, other); got != 5 {
-		t.Errorf("rows of the other user = %d, want 5", got)
+	if got := countRows(t, pool, other); got != 6 {
+		t.Errorf("rows of the other user = %d, want 6", got)
 	}
 	var off int
 	if err := pool.QueryRow(context.Background(), `select count(*) from public.products where owner_id is null`).Scan(&off); err != nil || off != 1 {

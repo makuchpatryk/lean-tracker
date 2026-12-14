@@ -158,3 +158,33 @@ func TestSyncLimitsEqualContract(t *testing.T) {
 		t.Errorf("SyncEntry.product_name length: contract %d-%v, limits %d-%d", name.MinLength, name.MaxLength, limits.ProductNameMin, limits.ProductNameMax)
 	}
 }
+
+// TestMealLimitsEqualContract holds the meal constants equal to the SyncMeal schema in the contract (AD6).
+func TestMealLimitsEqualContract(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	schema := doc.Components.Schemas["SyncMeal"]
+	if schema == nil || schema.Value == nil {
+		t.Fatal("schema SyncMeal missing from the contract")
+	}
+	prop := func(name string) *openapi3.Schema {
+		t.Helper()
+		p := schema.Value.Properties[name]
+		if p == nil || p.Value == nil {
+			t.Fatalf("property %s missing from SyncMeal", name)
+		}
+		return p.Value
+	}
+	for name, want := range map[string][2]uint64{"id": {limits.MealIDMin, limits.MealIDMax}, "name": {limits.MealNameMin, limits.MealNameMax}} {
+		s := prop(name)
+		if s.MinLength != want[0] || s.MaxLength == nil || *s.MaxLength != want[1] {
+			t.Errorf("%s length: contract %d..%v, limits %d..%d", name, s.MinLength, s.MaxLength, want[0], want[1])
+		}
+	}
+	pos := prop("position")
+	if pos.Min == nil || pos.Max == nil || int(*pos.Min) != limits.MealPositionMin || int(*pos.Max) != limits.MealPositionMax {
+		t.Errorf("position range: contract %v..%v, limits %d..%d", pos.Min, pos.Max, limits.MealPositionMin, limits.MealPositionMax)
+	}
+}

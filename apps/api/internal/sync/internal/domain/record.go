@@ -17,6 +17,7 @@ const (
 	Products  Collection = "products"
 	Favorites Collection = "favorites"
 	Recents   Collection = "recents"
+	Meals     Collection = "meals"
 	Settings  Collection = "settings"
 )
 
@@ -24,7 +25,7 @@ const (
 // timestamp that decides conflicts, the tombstone and the contract JSON of the row. Only the owner of
 // the collection knows the payload; sync never reads it.
 //
-// Key is the id for entries and own products, the product_key for favorites and recents, and
+// Key is the id for entries, meals and own products, the product_key for favorites and recents, and
 // SettingsKey for the goals. UpdatedAt is last_used_at for recents.
 type Record struct {
 	Key       string
