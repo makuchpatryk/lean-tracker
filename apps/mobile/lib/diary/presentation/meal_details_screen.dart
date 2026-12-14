@@ -43,7 +43,12 @@ class MealDetailsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            ScreenHeader(title: format.mealName(meal)),
+            ScreenHeader(
+              title: format.mealName(
+                meal,
+                day.value?.meals ?? ref.watch(mealsProvider).value ?? const [],
+              ),
+            ),
             const SizedBox(height: 12),
             ...day.when(
               loading: () => const [

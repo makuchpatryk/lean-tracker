@@ -233,8 +233,21 @@ void main() {
       expect((await repository.findById('r1'))?.unit, EntryUnit.serving);
     });
 
+    test(
+      'accepts a meal id the list of meals does not have (BR-005)',
+      () async {
+        await source.applyRemote(remoteEntry(meal: '7f0c2b5e-custom'));
+
+        expect(
+          (await repository.findById('r1'))?.meal,
+          const Meal('7f0c2b5e-custom'),
+        );
+      },
+    );
+
     final invalid = <String, Map<String, Object?>>{
-      'unknown meal': remoteEntry(meal: 'brunch'),
+      'empty meal id': remoteEntry(meal: ''),
+      'meal id over 64 characters': remoteEntry(meal: 'm' * 65),
       'unknown source': remoteEntry(source: 'web'),
       'unknown base unit': remoteEntry(baseUnit: 'oz'),
       'unit not allowed for the snapshot': remoteEntry(unit: 'ml'),
@@ -278,7 +291,7 @@ void main() {
 
     test('is null for JSON that is not an entry', () {
       expect(source.keyOf({'id': 'k1'}), isNull);
-      expect(source.keyOf(remoteEntry(meal: 'brunch')), isNull);
+      expect(source.keyOf(remoteEntry(meal: '')), isNull);
     });
   });
 

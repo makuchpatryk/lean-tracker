@@ -131,6 +131,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalCarbsLabel => 'Carbohydrates (0–1000)';
 
   @override
+  String get goalMacrosHint =>
+      'Protein, fat and carbohydrates fill in from your kcal (20% / 30% / 50% of the energy). Change any of them.';
+
+  @override
   String get unitKcal => 'kcal';
 
   @override
@@ -219,7 +223,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealDinner => 'Dinner';
 
   @override
-  String get mealSnack => 'Snacks';
+  String get mealsTitle => 'Meals';
+
+  @override
+  String get settingsMeals => 'Meals';
+
+  @override
+  String get mealsAdd => 'Add meal';
+
+  @override
+  String get mealsRename => 'Rename meal';
+
+  @override
+  String get mealsDelete => 'Delete meal';
+
+  @override
+  String get mealsReorder => 'Drag to change the order';
+
+  @override
+  String get mealNameLabel => 'Meal name';
+
+  @override
+  String get mealNameError => 'Enter a name of 1 to 40 characters.';
+
+  @override
+  String get mealsLimit => 'You can have up to 10 meals.';
+
+  @override
+  String get mealsNotSaved => 'Could not save the meals.';
+
+  @override
+  String mealDeleteTitle(String meal) {
+    return 'Delete $meal?';
+  }
+
+  @override
+  String get mealDeleteMoveTo => 'Its entries move to:';
+
+  @override
+  String get mealSecondBreakfast => 'Second breakfast';
+
+  @override
+  String get mealSnack => 'Afternoon snack';
 
   @override
   String mealSummary(String kcal, int count) {
@@ -335,10 +380,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productsNoResults => 'No products found';
 
   @override
-  String get productsAddOwn => 'Add own product';
-
-  @override
-  String get productsEnterWithout => 'Enter without a product';
+  String get productsAddOwn => 'Add product';
 
   @override
   String get productsOfflineResults =>
@@ -388,13 +430,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productFormNewTitle => 'New product';
 
   @override
+  String get productFormValuesTitle => 'Edit values';
+
+  @override
+  String get productEditValues => 'Edit values';
+
+  @override
   String get productFormEditTitle => 'Edit product';
 
   @override
-  String get productFormManualTitle => 'Enter without a product';
+  String get productNameLabel => 'Name';
 
   @override
-  String get productNameLabel => 'Name';
+  String get productNameOptionalLabel => 'Name (optional)';
 
   @override
   String get productBrandLabel => 'Brand (optional)';
@@ -415,9 +463,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productCarbsLabel => 'Carbohydrates per 100 (g)';
 
   @override
-  String get productServingLabel => 'Serving size (optional)';
-
-  @override
   String get productPer100g => 'per 100 g';
 
   @override
@@ -429,6 +474,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get productShareHint =>
       'Others can find it by name or barcode. You can turn this off any time.';
+
+  @override
+  String get productSaveAsProduct => 'Save as a product';
+
+  @override
+  String get productSaveAsProductHint =>
+      'Needs a name. Leave it off to log the values once, with or without a name.';
+
+  @override
+  String get productUnnamed => 'Unnamed';
+
+  @override
+  String get productScanBarcode => 'Scan barcode with the camera';
 
   @override
   String get productSave => 'Save product';
@@ -467,12 +525,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get productErrorServing => 'Enter a size from 0.1 to 10000.';
-
-  @override
-  String get productAddFromEntry => 'Add as product';
-
-  @override
-  String get productAddedFromEntry => 'Added to your products.';
 
   @override
   String get aboutTitle => 'About';

@@ -17,7 +17,5 @@ abstract class SettingsClient {
   Future<Settings> getSettings();
 
   @PUT('/v1/settings')
-  Future<Settings> putSettings({
-    @Body() required Settings body,
-  });
+  Future<Settings> putSettings({@Body() required Settings body});
 }

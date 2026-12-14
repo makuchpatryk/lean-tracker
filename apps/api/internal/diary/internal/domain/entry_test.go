@@ -13,7 +13,7 @@ import (
 func valid() domain.Entry {
 	return domain.Entry{
 		ID: "11111111-1111-4111-8111-111111111111", Date: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
-		Meal: domain.MealLunch, ProductName: "Oats", Source: domain.SourceOff, SourceRef: "5900000000000",
+		Meal: "lunch", ProductName: "Oats", Source: domain.SourceOff, SourceRef: "5900000000000",
 		BaseUnit: domain.UnitGram, Kcal: 370, Protein: 13, Fat: 7, Carbs: 60,
 		Quantity: 80, Unit: "g", UpdatedAt: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC),
 	}
@@ -42,7 +42,8 @@ func TestValidateRejects(t *testing.T) {
 		edit  func(*domain.Entry)
 		field domain.Field
 	}{
-		{"unknown meal", func(e *domain.Entry) { e.Meal = "brunch" }, domain.FieldMeal},
+		{"empty meal", func(e *domain.Entry) { e.Meal = "" }, domain.FieldMeal},
+		{"meal id over 64 characters", func(e *domain.Entry) { e.Meal = domain.Meal(strings.Repeat("m", 65)) }, domain.FieldMeal},
 		{"empty product name", func(e *domain.Entry) { e.ProductName = "" }, domain.FieldProductName},
 		{"product name over 120 characters", func(e *domain.Entry) { e.ProductName = strings.Repeat("ż", 121) }, domain.FieldProductName},
 		{"unknown source", func(e *domain.Entry) { e.Source = "web" }, domain.FieldSource},
@@ -84,6 +85,16 @@ func TestValidateAcceptsQuantityBoundaries(t *testing.T) {
 		e.Quantity = q
 		if err := domain.Validate(e); err != nil {
 			t.Errorf("quantity %v: got %v; want nil", q, err)
+		}
+	}
+}
+
+func TestValidateAcceptsAnyMealIDInRange(t *testing.T) {
+	for _, id := range []string{"breakfast", "second_breakfast", "7f0c2b5e-4f3b-4c3e-9a55-0d3f6a1b2c3d", "Przekąska", strings.Repeat("m", 64)} {
+		e := valid()
+		e.Meal = domain.Meal(id)
+		if err := domain.Validate(e); err != nil {
+			t.Errorf("Validate(meal %q) = %v, want nil", id, err)
 		}
 	}
 }

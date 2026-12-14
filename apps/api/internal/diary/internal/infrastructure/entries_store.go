@@ -231,7 +231,7 @@ func scanEntry(rows sync.Rows, extra ...any) (sync.Record, time.Time, error) {
 	}
 	wire.Id = parsed
 	wire.EntryDate = date.Format(time.DateOnly)
-	wire.Meal, wire.Source, wire.BaseUnit = openapi.SyncEntryMeal(meal), openapi.SyncEntrySource(source), openapi.BaseUnit(baseUnit)
+	wire.Meal, wire.Source, wire.BaseUnit = meal, openapi.SyncEntrySource(source), openapi.BaseUnit(baseUnit)
 	wire.UpdatedAt = wire.UpdatedAt.UTC()
 	wire.DeletedAt = utcPtr(wire.DeletedAt)
 	payload, err := json.Marshal(wire)

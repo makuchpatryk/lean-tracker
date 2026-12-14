@@ -53,6 +53,12 @@ List<Override> appOverrides() => [
     if (userId == null) return const _SignedOutEntries();
     return DriftEntryRepository(ref.watch(appDatabaseProvider), userId);
   }),
+  // The meals of the signed-in user (BR-005); rebuilt when the user changes.
+  mealRepositoryProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutMeals();
+    return DriftMealRepository(ref.watch(appDatabaseProvider), userId);
+  }),
   // The device products of the signed-in user: own, favorites, recents (BR-001).
   localProductsProvider.overrideWith((ref) {
     final userId = ref.watch(currentUserIdProvider);
@@ -76,8 +82,8 @@ List<Override> appOverrides() => [
   productsUuidProvider.overrideWithValue(RandomUuid()),
   scannerViewBuilderProvider.overrideWithValue(cameraScannerView),
   openSystemSettingsProvider.overrideWithValue(openAppSettings),
-  entryProductCreatorProvider.overrideWith(
-    (ref) => ProductsEntryCreator(ref.watch(productFromEntryProvider)),
+  ownProductListenerProvider.overrideWith(
+    (ref) => DetachingProductListener(ref.watch(detachProductProvider)),
   ),
   entryUsageRecorderProvider.overrideWith(
     (ref) => ProductsUsageRecorder(ref.watch(recordRecentProvider)),
@@ -160,13 +166,14 @@ List<Override> appOverrides() => [
   }),
 ];
 
-/// The five sources of the signed-in user, in the order a push sends them (FR-013). Empty while nobody
+/// The six sources of the signed-in user, in the order a push sends them (FR-013). Empty while nobody
 /// is signed in.
 final _syncSourcesProvider = Provider<List<SyncSource>>((ref) {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return const [];
   final db = ref.watch(appDatabaseProvider);
   return [
+    DriftMealsSyncSource(db, userId),
     DriftEntriesSyncSource(db, userId),
     DriftOwnProductsSyncSource(db, userId),
     DriftFavoritesSyncSource(db, userId),
@@ -284,6 +291,28 @@ class _SignedOutGoals implements GoalsRepository {
 
 /// Stands in while nobody is signed in, so a screen that is still on its way out never reads or writes
 /// another user's rows (BR-001). It has no data and refuses every save.
+/// Stands in while nobody is signed in: no meals, nothing can be written.
+class _SignedOutMeals implements MealRepository {
+  const _SignedOutMeals();
+
+  @override
+  Stream<List<UserMeal>> watchMeals() => Stream.value(const []);
+
+  @override
+  Future<List<UserMeal>> meals() async => const [];
+
+  @override
+  Future<SaveResult> save(List<UserMeal> meals, DateTime now) async =>
+      const SaveFailed();
+
+  @override
+  Future<SaveResult> delete({
+    required Meal meal,
+    required Meal moveTo,
+    required DateTime now,
+  }) async => const SaveFailed();
+}
+
 class _SignedOutEntries implements EntryRepository {
   const _SignedOutEntries();
 
@@ -299,6 +328,10 @@ class _SignedOutEntries implements EntryRepository {
 
   @override
   Future<SaveResult> save(DiaryEntry entry) async => const SaveFailed();
+
+  @override
+  Future<SaveResult> detachProduct(String productId, DateTime now) async =>
+      const SaveFailed();
 
   @override
   Future<SaveResult> saveAll(List<DiaryEntry> entries) async =>

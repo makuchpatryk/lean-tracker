@@ -30,6 +30,25 @@ final class Goals {
       'Goals(kcal: $kcal, protein: $protein, fat: $fat, carbs: $carbs)';
 }
 
+/// Typical share of the daily energy for each macro: 20% protein, 30% fat, 50% carbohydrates. Protein and
+/// carbohydrates give 4 kcal per gram, fat 9.
+const _proteinShare = 0.20;
+const _fatShare = 0.30;
+const _carbsShare = 0.50;
+
+/// The macro goals that fit [kcal] with the typical split, in whole grams and inside the allowed range.
+/// The form offers them as defaults the user can change.
+({int protein, int fat, int carbs}) defaultMacros(int kcal) {
+  int grams(double share, int kcalPerGram) => (kcal * share / kcalPerGram)
+      .round()
+      .clamp(Limits.goalMacroMin, Limits.goalMacroMax);
+  return (
+    protein: grams(_proteinShare, 4),
+    fat: grams(_fatShare, 9),
+    carbs: grams(_carbsShare, 4),
+  );
+}
+
 /// A goal field with its allowed range (BR-003), taken from [Limits].
 enum GoalField {
   kcal(Limits.goalKcalMin, Limits.goalKcalMax),

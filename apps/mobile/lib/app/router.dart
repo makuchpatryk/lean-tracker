@@ -77,10 +77,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.diary,
                 builder: (context, _) => DiaryScreen(
                   onOpenMeal: (meal, date) => context.go(
-                    '${Routes.diaryMeal}/${meal.name}?date=${date.toIso()}',
+                    '${Routes.diaryMeal}/${Uri.encodeComponent(meal.id)}?date=${date.toIso()}',
                   ),
                   onAddEntry: (meal, date) => context.go(
-                    '${Routes.diaryAdd}?meal=${meal.name}&date=${date.toIso()}',
+                    '${Routes.diaryAdd}?${_mealDateQuery(meal, date)}',
                   ),
                 ),
                 routes: [
@@ -97,12 +97,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                         meal: meal,
                         date: date,
                         onAddProduct: () => context.go(
-                          '${Routes.diaryAdd}?meal=${meal.name}&date=${date.toIso()}',
+                          '${Routes.diaryAdd}?${_mealDateQuery(meal, date)}',
                         ),
                         onOpenEntry: (id) =>
                             context.go('${Routes.diaryEntry}/$id'),
                         onCopy: () => context.go(
-                          '${Routes.diaryMeal}/${meal.name}/copy?date=${date.toIso()}',
+                          '${Routes.diaryMeal}/${Uri.encodeComponent(meal.id)}/copy?date=${date.toIso()}',
                         ),
                       );
                     },
@@ -133,7 +133,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                       final query = _mealDateQuery(meal, date);
                       final l10n = AppLocalizations.of(context);
                       return AddProductScreen(
-                        title: l10n.addTo(DiaryFormat(l10n).mealName(meal)),
+                        title: l10n.addTo(
+                          DiaryFormat(l10n).mealName(
+                            meal,
+                            ref.read(mealsProvider).value ?? const [],
+                          ),
+                        ),
                         onPick: (product) => context.go(
                           '${Routes.diaryAddQuantity}?$query',
                           extra: snapshotOfProduct(product),
@@ -148,8 +153,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                             context.go('${Routes.diaryAddScan}?$query'),
                         onCreateOwn: () =>
                             context.go('${Routes.diaryAddNew}?$query'),
-                        onEnterWithout: () =>
-                            context.go('${Routes.diaryAddManual}?$query'),
                         onEdit: (product) => context.go(
                           '${Routes.diaryAddEdit}/${product.id}?$query',
                         ),
@@ -174,8 +177,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                             onCreateOwn: (barcode) => context.go(
                               '${Routes.diaryAddNew}?$query&barcode=$barcode',
                             ),
-                            onEnterWithout: () =>
-                                context.go('${Routes.diaryAddManual}?$query'),
                             onSearchByName: () =>
                                 context.go('${Routes.diaryAdd}?$query'),
                           );
@@ -199,20 +200,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                               '${Routes.diaryAddQuantity}?$query',
                               extra: snapshotOfProduct(product),
                             ),
-                          );
-                        },
-                      ),
-                      GoRoute(
-                        path: 'manual',
-                        redirect: _redirectWithoutMealAndDate,
-                        builder: (context, state) {
-                          final params = _mealAndDate(state);
-                          if (params == null) return const SizedBox.shrink();
-                          final query = _mealDateQuery(
-                            params.meal,
-                            params.date,
-                          );
-                          return ProductFormScreen.entryOnly(
+                            // "Save as a product" off: the values are logged once, nothing is stored.
                             onValues: (values) => context.go(
                               '${Routes.diaryAddQuantity}?$query',
                               extra: snapshotOfValues(values),
@@ -242,7 +230,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                                 state.extra is! ProductSnapshot
                             ? Routes.diary
                             : null,
-                        builder: (_, state) {
+                        builder: (context, state) {
                           final params = _mealAndDate(state);
                           final product = state.extra;
                           if (params == null || product is! ProductSnapshot) {
@@ -266,6 +254,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                             initialUnit: EntryUnit.values
                                 .asNameMap()[query['unit']],
                             favoriteStar: favoriteStarFor,
+                            // A saved entry brings the user back to the Diary, not to the add screen.
+                            onAdded: () => context.go(Routes.diary),
                           );
                         },
                       ),
@@ -273,10 +263,61 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ),
                   GoRoute(
                     path: 'entry/:id',
-                    builder: (_, state) => EntryFormScreen.edit(
-                      entryId: state.pathParameters['id'] ?? '',
-                      favoriteStar: favoriteStarFor,
-                    ),
+                    builder: (context, state) {
+                      final entryId = state.pathParameters['id'] ?? '';
+                      return EntryFormScreen.edit(
+                        entryId: entryId,
+                        favoriteStar: favoriteStarFor,
+                        onEditProduct: (productId) =>
+                            context.push<ProductSnapshot>(
+                              '${Routes.diaryEntry}/$entryId/product/$productId',
+                            ),
+                        productExists: (productId) async =>
+                            await ref
+                                .read(localProductsProvider)
+                                .findOwn(productId) !=
+                            null,
+                        onEditValues: (current) =>
+                            context.push<ProductSnapshot>(
+                              '${Routes.diaryEntry}/$entryId/values',
+                              extra: current,
+                            ),
+                      );
+                    },
+                    routes: [
+                      // The values of an entry typed in by hand: the form hands the new snapshot back.
+                      GoRoute(
+                        path: 'values',
+                        redirect: (_, state) => state.extra is! ProductSnapshot
+                            ? Routes.diary
+                            : null,
+                        builder: (context, state) {
+                          final current = state.extra;
+                          if (current is! ProductSnapshot) {
+                            return const SizedBox.shrink();
+                          }
+                          return ProductFormScreen.entryValues(
+                            initialValues: valuesOfSnapshot(current),
+                            onValues: (values) =>
+                                context.pop(snapshotOfValues(values)),
+                            // Saved as a product: the entry now points at it.
+                            onSaved: (product) =>
+                                context.pop(snapshotOfProduct(product)),
+                          );
+                        },
+                      ),
+                      // The product editor of an entry; the entry takes the saved values when it is saved (BR-007).
+                      GoRoute(
+                        path: 'product/:productId',
+                        builder: (context, state) => EditProductScreen(
+                          productId: state.pathParameters['productId'] ?? '',
+                          // The entry takes the saved values of the product (see EntryFormScreen).
+                          onSaved: (product) =>
+                              context.pop(snapshotOfProduct(product)),
+                          onDeleted: () => context.pop(),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -297,6 +338,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, _) => SettingsScreen(
                   onEditGoals: () => context.go(Routes.editGoals),
                   onOpenAbout: () => context.go(Routes.about),
+                  onEditMeals: () => context.go(Routes.editMeals),
                   onSignOut: () => manualSignOut(
                     prepare: ref.read(prepareSignOutProvider).call,
                     confirm: (unsent) =>
@@ -324,6 +366,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   GoRoute(
+                    path: 'meals',
+                    builder: (_, _) => const MealsScreen(),
+                  ),
+                  GoRoute(
                     path: 'about',
                     builder: (_, _) => const AboutScreen(),
                   ),
@@ -339,18 +385,18 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 /// Query string that carries the meal and the day through the add-product screens.
 String _mealDateQuery(Meal meal, LocalDate date) =>
-    'meal=${meal.name}&date=${date.toIso()}';
+    'meal=${Uri.encodeQueryComponent(meal.id)}&date=${date.toIso()}';
 
 /// Sends a route without a valid meal and day back to the Diary (untrusted boundary).
 String? _redirectWithoutMealAndDate(BuildContext _, GoRouterState state) =>
     _mealAndDate(state) == null ? Routes.diary : null;
 
 /// The `meal` (path or query) and `date` (query) of a Diary child route, or null when either is not a
-/// known value. A redirect sends such a route to the Diary, so a builder only sees valid ones.
+/// valid value. A redirect sends such a route to the Diary, so a builder only sees valid ones.
 ({Meal meal, LocalDate date})? _mealAndDate(GoRouterState state) {
-  final meal =
-      Meal.values.asNameMap()[state.pathParameters['meal'] ??
-          state.uri.queryParameters['meal']];
+  final id =
+      state.pathParameters['meal'] ?? state.uri.queryParameters['meal'] ?? '';
+  final meal = Meal.tryParse(id);
   final date = LocalDate.parseIso(state.uri.queryParameters['date'] ?? '');
   if (meal == null || date == null) return null;
   return (meal: meal, date: date);

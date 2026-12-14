@@ -38,6 +38,7 @@ var deletes = []string{
 	`delete from public.diary_entries where user_id = $1::uuid`,
 	`delete from public.favorites where user_id = $1::uuid`,
 	`delete from public.recents where user_id = $1::uuid`,
+	`delete from public.meals where user_id = $1::uuid`,
 	`delete from public.user_settings where user_id = $1::uuid`,
 }
 

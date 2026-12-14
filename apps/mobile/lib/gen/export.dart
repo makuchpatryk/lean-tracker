@@ -18,6 +18,7 @@ export 'models/sync_entry.dart';
 export 'models/sync_own_product.dart';
 export 'models/sync_favorite.dart';
 export 'models/sync_recent.dart';
+export 'models/sync_meal.dart';
 export 'models/sync_settings.dart';
 export 'models/sync_push.dart';
 export 'models/sync_changes.dart';
@@ -29,7 +30,6 @@ export 'models/sync_pull_result.dart';
 export 'models/sync_entry_page.dart';
 export 'models/error.dart';
 export 'models/health_status.dart';
-export 'models/sync_entry_meal.dart';
 export 'models/sync_entry_source.dart';
 // Root client
 export 'rest_client.dart';

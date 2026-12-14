@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/diary/application/edit_entry.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
+import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
 import 'package:lean_tracker/kernel/local_date.dart';
 
@@ -42,6 +43,100 @@ void main() {
       expect(repository.stored.single.quantity, 2);
     },
   );
+
+  test('an entry typed in by hand can get new values', () async {
+    await repository.save(entryOf(id: 'm1'));
+
+    final result = await editEntry(
+      id: 'm1',
+      quantityText: '100',
+      unit: EntryUnit.ml,
+      meal: Meal.breakfast,
+      date: day,
+      snapshot: juiceProduct,
+    );
+
+    expect((result as EntryEdited).entry.snapshot, juiceProduct);
+    expect(
+      repository.stored.firstWhere((e) => e.id == 'm1').snapshot,
+      juiceProduct,
+    );
+  });
+
+  test(
+    'an entry typed in by hand can turn into an own product entry',
+    () async {
+      await repository.save(entryOf(id: 'm1'));
+
+      final result = await editEntry(
+        id: 'm1',
+        quantityText: '100',
+        unit: EntryUnit.g,
+        meal: Meal.breakfast,
+        date: day,
+        snapshot: servingProduct, // source own
+      );
+
+      expect((result as EntryEdited).entry.snapshot, servingProduct);
+    },
+  );
+
+  test(
+    'an entry gets the new values of its own product (product edited)',
+    () async {
+      const edited = ProductSnapshot(
+        name: 'Served 2',
+        baseUnit: BaseUnit.g,
+        kcalPer100: 150,
+        proteinPer100: 20,
+        fatPer100: 10,
+        carbsPer100: 50,
+        servingSize: 30,
+        source: EntrySource.own,
+        sourceRef: 'ref-1',
+      );
+
+      final result = await editEntry(
+        id: 'e1',
+        quantityText: '1',
+        unit: EntryUnit.g,
+        meal: Meal.breakfast,
+        date: day,
+        snapshot: edited,
+      );
+
+      expect((result as EntryEdited).entry.snapshot, edited);
+    },
+  );
+
+  test('an entry cannot be pointed at another product (BR-007)', () async {
+    final result = await editEntry(
+      id: 'e1',
+      quantityText: '1',
+      unit: EntryUnit.g,
+      meal: Meal.breakfast,
+      date: day,
+      snapshot: plainProduct,
+    );
+
+    expect(result, isA<EditSnapshotRejected>());
+    expect(repository.stored.single.snapshot, servingProduct);
+  });
+
+  test('new values that make the unit invalid are rejected', () async {
+    await repository.save(entryOf(id: 'm1'));
+
+    final result = await editEntry(
+      id: 'm1',
+      quantityText: '100',
+      unit: EntryUnit.g,
+      meal: Meal.breakfast,
+      date: day,
+      snapshot: juiceProduct, // ml, not g
+    );
+
+    expect(result, isA<EditUnitRejected>());
+  });
 
   test('an unknown id is EditEntryNotFound', () async {
     final result = await editEntry(

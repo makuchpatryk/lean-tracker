@@ -105,7 +105,7 @@ func (h *Handler) SyncPull(ctx context.Context, request openapi.SyncPullRequestO
 	}
 	return openapi.SyncPull200JSONResponse{
 		Entries: changes.Entries, Products: changes.Products, Favorites: changes.Favorites,
-		Recents: changes.Recents, Settings: changes.Settings,
+		Recents: changes.Recents, Meals: changes.Meals, Settings: changes.Settings,
 		NextCursor: result.NextCursor, HasMore: result.HasMore,
 	}, nil
 }
@@ -181,6 +181,7 @@ func pushInput(body openapi.SyncPush) (application.PushInput, error) {
 		{domain.Products, len(deref(body.Products)), func(i int) any { return (*body.Products)[i] }},
 		{domain.Favorites, len(deref(body.Favorites)), func(i int) any { return (*body.Favorites)[i] }},
 		{domain.Recents, len(deref(body.Recents)), func(i int) any { return (*body.Recents)[i] }},
+		{domain.Meals, len(deref(body.Meals)), func(i int) any { return (*body.Meals)[i] }},
 	}
 	for _, s := range steps {
 		if err := add(s.c, s.n, s.get); err != nil {
@@ -223,7 +224,7 @@ func pushResult(r application.PushResult) (openapi.SyncPushResult, error) {
 func changesOf(records map[domain.Collection][]domain.Record) (openapi.SyncChanges, error) {
 	out := openapi.SyncChanges{
 		Entries: []openapi.SyncEntry{}, Products: []openapi.SyncOwnProduct{},
-		Favorites: []openapi.SyncFavorite{}, Recents: []openapi.SyncRecent{},
+		Favorites: []openapi.SyncFavorite{}, Recents: []openapi.SyncRecent{}, Meals: []openapi.SyncMeal{},
 	}
 	var err error
 	if out.Entries, err = decodeAll(records[domain.Entries], out.Entries); err != nil {
@@ -236,6 +237,9 @@ func changesOf(records map[domain.Collection][]domain.Record) (openapi.SyncChang
 		return openapi.SyncChanges{}, err
 	}
 	if out.Recents, err = decodeAll(records[domain.Recents], out.Recents); err != nil {
+		return openapi.SyncChanges{}, err
+	}
+	if out.Meals, err = decodeAll(records[domain.Meals], out.Meals); err != nil {
 		return openapi.SyncChanges{}, err
 	}
 	if settings := records[domain.Settings]; len(settings) > 0 {

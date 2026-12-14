@@ -4,7 +4,29 @@ import '../domain/product.dart';
 import '../domain/product_values.dart';
 import 'product_ports.dart';
 
-/// Result of [CreateOwn], [EditOwn] and [ProductFromEntry].
+/// Told when an own product changes or goes, so that whoever copied its values can let go of it. Declared
+/// here because the products module must not know the diary (ARCHITECTURE AD3); `app/` plugs in an
+/// adapter. A listener never fails the change that told it: it answers nothing and keeps its errors.
+abstract interface class OwnProductListener {
+  /// The name, unit, energy, macros or serving size of [productId] changed.
+  Future<void> valuesChanged(String productId);
+
+  /// The product [productId] was deleted.
+  Future<void> deleted(String productId);
+}
+
+/// The listener for an app that has nobody to tell.
+class NoOwnProductListener implements OwnProductListener {
+  const NoOwnProductListener();
+
+  @override
+  Future<void> valuesChanged(String productId) async {}
+
+  @override
+  Future<void> deleted(String productId) async {}
+}
+
+/// Result of [CreateOwn] and [EditOwn].
 sealed class OwnProductResult {
   const OwnProductResult();
 }
@@ -135,10 +157,15 @@ Product _ownProduct(
 
 /// Edits an own product of the user; the id and the author stay (BR-009).
 class EditOwn {
-  const EditOwn(this._local, this._clock);
+  const EditOwn(
+    this._local,
+    this._clock, [
+    this._listener = const NoOwnProductListener(),
+  ]);
 
   final LocalProducts _local;
   final Clock _clock;
+  final OwnProductListener _listener;
 
   /// Null when the product is not one of the user's live own products.
   Future<OwnProductResult?> call(String id, ProductDraft draft) async {
@@ -160,12 +187,30 @@ class EditOwn {
           _clock.now().toUtc(),
         );
         return switch (await _local.saveOwn(updated)) {
-          LocalSaved() => OwnProductSaved(updated),
+          LocalSaved() => await _saved(existing, updated),
           LocalSaveFailed() => const OwnProductNotSaved(),
         };
     }
   }
+
+  /// Tells the listener when what a diary entry copies (name, unit, values per 100, serving size) changed;
+  /// the brand, barcode and sharing are not copied.
+  Future<OwnProductResult> _saved(Product before, Product after) async {
+    if (_copiedValuesDiffer(before, after)) {
+      await _listener.valuesChanged(after.id);
+    }
+    return OwnProductSaved(after);
+  }
 }
+
+bool _copiedValuesDiffer(Product a, Product b) =>
+    a.name != b.name ||
+    a.unit != b.unit ||
+    a.kcalPer100 != b.kcalPer100 ||
+    a.proteinPer100 != b.proteinPer100 ||
+    a.fatPer100 != b.fatPer100 ||
+    a.carbsPer100 != b.carbsPer100 ||
+    a.servingSize != b.servingSize;
 
 /// Result of [DeleteOwn].
 enum DeleteOwnResult { deleted, notFound, notSaved }
@@ -173,10 +218,15 @@ enum DeleteOwnResult { deleted, notFound, notSaved }
 /// Soft-deletes an own product; sync sends the tombstone. Diary entries keep their snapshot (BR-007,
 /// FR-008).
 class DeleteOwn {
-  const DeleteOwn(this._local, this._clock);
+  const DeleteOwn(
+    this._local,
+    this._clock, [
+    this._listener = const NoOwnProductListener(),
+  ]);
 
   final LocalProducts _local;
   final Clock _clock;
+  final OwnProductListener _listener;
 
   Future<DeleteOwnResult> call(String id) async {
     final existing = await _local.findOwn(id);
@@ -186,35 +236,7 @@ class DeleteOwn {
       existing.copyWith(deletedAt: now, updatedAt: now),
     );
     if (saved is LocalSaveFailed) return DeleteOwnResult.notSaved;
+    await _listener.deleted(id);
     return DeleteOwnResult.deleted;
   }
-}
-
-/// Turns the values of a diary entry that has no product into a private own product (BR-007, UF-005):
-/// "add product" on an entry. The entry itself is not touched. The values go through the same checks as
-/// the form, so a value outside the limits comes back as [OwnProductInvalid].
-class ProductFromEntry {
-  const ProductFromEntry(this._create);
-
-  final CreateOwn _create;
-
-  Future<OwnProductResult> call({
-    required String name,
-    required ProductUnit unit,
-    required double kcalPer100,
-    required double proteinPer100,
-    required double fatPer100,
-    required double carbsPer100,
-    double? servingSize,
-  }) => _create(
-    ProductDraft(
-      name: name,
-      unit: unit,
-      kcal: kcalPer100.toStringAsFixed(1),
-      protein: proteinPer100.toStringAsFixed(1),
-      fat: fatPer100.toStringAsFixed(1),
-      carbs: carbsPer100.toStringAsFixed(1),
-      servingSize: servingSize?.toStringAsFixed(1) ?? '',
-    ),
-  );
 }

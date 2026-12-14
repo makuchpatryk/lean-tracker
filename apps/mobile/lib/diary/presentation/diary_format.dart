@@ -53,11 +53,21 @@ class DiaryFormat {
         : _whole.format(rounded);
   }
 
-  String mealName(Meal meal) => switch (meal) {
+  /// The name of [meal] in [meals]: the user's own name, else the translated name of a default meal. A
+  /// meal the list does not have (an old link) is just called "Meal".
+  String mealName(Meal meal, List<UserMeal> meals) {
+    final custom = meals.where((m) => m.meal == meal).firstOrNull?.name;
+    return custom ?? defaultMealName(meal);
+  }
+
+  /// The translated name of a default meal; any other meal has no name until the user gives it one.
+  String defaultMealName(Meal meal) => switch (meal) {
     Meal.breakfast => l10n.mealBreakfast,
+    Meal.secondBreakfast => l10n.mealSecondBreakfast,
     Meal.lunch => l10n.mealLunch,
-    Meal.dinner => l10n.mealDinner,
     Meal.snack => l10n.mealSnack,
+    Meal.dinner => l10n.mealDinner,
+    _ => l10n.mealLabel,
   };
 
   String baseUnit(BaseUnit unit) => switch (unit) {

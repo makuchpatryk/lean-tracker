@@ -8,12 +8,15 @@ import '../application/copy_meal.dart';
 import '../application/daily_goals.dart';
 import '../application/day_history.dart';
 import '../application/delete_entry.dart';
+import '../application/detach_product.dart';
 import '../application/edit_entry.dart';
-import '../application/entry_product_creator.dart';
 import '../application/entry_repository.dart';
 import '../application/entry_usage_recorder.dart';
+import '../application/manage_meals.dart';
+import '../application/meal_repository.dart';
 import '../application/watch_day.dart';
 import '../domain/diary_entry.dart';
+import '../domain/meal.dart';
 
 /// Override points (ARCHITECTURE AD9): `app/` plugs in the real adapters, tests plug in fakes. A
 /// provider that is not overridden fails loudly instead of running with a hidden default.
@@ -23,9 +26,9 @@ final entryRepositoryProvider = Provider<EntryRepository>(
   ),
 );
 
-final entryProductCreatorProvider = Provider<EntryProductCreator>(
+final mealRepositoryProvider = Provider<MealRepository>(
   (ref) => throw UnimplementedError(
-    'Override entryProductCreatorProvider in the ProviderScope.',
+    'Override mealRepositoryProvider in the ProviderScope.',
   ),
 );
 
@@ -84,6 +87,41 @@ final copyMealProvider = Provider(
   ),
 );
 
+final addMealProvider = Provider(
+  (ref) => AddMeal(
+    ref.watch(mealRepositoryProvider),
+    ref.watch(clockProvider),
+    ref.watch(uuidProvider),
+  ),
+);
+
+final renameMealProvider = Provider(
+  (ref) =>
+      RenameMeal(ref.watch(mealRepositoryProvider), ref.watch(clockProvider)),
+);
+
+final reorderMealsProvider = Provider(
+  (ref) =>
+      ReorderMeals(ref.watch(mealRepositoryProvider), ref.watch(clockProvider)),
+);
+
+final deleteMealProvider = Provider(
+  (ref) =>
+      DeleteMeal(ref.watch(mealRepositoryProvider), ref.watch(clockProvider)),
+);
+
+/// The user's meals in Diary order, live (BR-005).
+final mealsProvider = StreamProvider<List<UserMeal>>(
+  (ref) => ref.watch(mealRepositoryProvider).watchMeals(),
+);
+
+final detachProductProvider = Provider(
+  (ref) => DetachProduct(
+    ref.watch(entryRepositoryProvider),
+    ref.watch(clockProvider),
+  ),
+);
+
 final deleteEntryProvider = Provider(
   (ref) =>
       DeleteEntry(ref.watch(entryRepositoryProvider), ref.watch(clockProvider)),
@@ -113,8 +151,10 @@ class SelectedDate extends Notifier<LocalDate> {
 /// the route guard keeps a user without goals out of the Diary anyway (BP-006).
 final dayProvider = StreamProvider.family<DiaryDay, LocalDate>((ref, date) {
   final goals = ref.watch(dailyGoalsProvider);
-  if (goals == null) return const Stream.empty();
-  return ref.watch(watchDayProvider)(date, goals);
+  // The day is built from the entries and the meals: a change of the list rebuilds it.
+  final meals = ref.watch(mealsProvider).value;
+  if (goals == null || meals == null) return const Stream.empty();
+  return ref.watch(watchDayProvider)(date, goals, meals);
 });
 
 /// A live entry by id, for the edit form. Auto-disposed, so reopening the form reads the stored entry.

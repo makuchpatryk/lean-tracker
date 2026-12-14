@@ -25,6 +25,7 @@ const _$SyncCollectionEnumMap = {
   SyncCollection.products: 'products',
   SyncCollection.favorites: 'favorites',
   SyncCollection.recents: 'recents',
+  SyncCollection.meals: 'meals',
   SyncCollection.settings: 'settings',
   SyncCollection.$unknown: r'$unknown',
 };

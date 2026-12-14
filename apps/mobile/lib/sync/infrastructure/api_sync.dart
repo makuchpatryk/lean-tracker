@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../gen/models/sync_changes.dart';
 import '../../gen/models/sync_entry.dart';
 import '../../gen/models/sync_favorite.dart';
+import '../../gen/models/sync_meal.dart';
 import '../../gen/models/sync_own_product.dart';
 import '../../gen/models/sync_push.dart';
 import '../../gen/models/sync_recent.dart';
@@ -53,6 +54,7 @@ class ApiSync implements SyncApi {
           products: page.products,
           favorites: page.favorites,
           recents: page.recents,
+          meals: page.meals,
           settings: page.settings,
         ),
       ),
@@ -109,6 +111,7 @@ class ApiSync implements SyncApi {
     products: _list(batch['products'], SyncOwnProduct.fromJson),
     favorites: _list(batch['favorites'], SyncFavorite.fromJson),
     recents: _list(batch['recents'], SyncRecent.fromJson),
+    meals: _list(batch['meals'], SyncMeal.fromJson),
     settings: switch (batch['settings']) {
       final rows? when rows.isNotEmpty => SyncSettings.fromJson(rows.last),
       _ => null,
@@ -125,6 +128,7 @@ class ApiSync implements SyncApi {
     'products': [for (final e in c.products) e.toJson()],
     'favorites': [for (final e in c.favorites) e.toJson()],
     'recents': [for (final e in c.recents) e.toJson()],
+    'meals': [for (final e in c.meals) e.toJson()],
     'settings': [if (c.settings case final s?) s.toJson()],
   };
 }

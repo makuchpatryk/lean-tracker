@@ -20,8 +20,8 @@ Future<void> type(WidgetTester tester, String label, String text) async {
   await tester.enterText(fieldFinder, text);
 }
 
-Future<void> fillValid(WidgetTester tester) async {
-  await type(tester, 'Name', 'Skyr');
+Future<void> fillValid(WidgetTester tester, {String nameLabel = 'Name'}) async {
+  await type(tester, nameLabel, 'Skyr');
   await type(tester, 'Energy per 100 (kcal)', '63');
   await type(tester, 'Protein per 100 (g)', '11');
   await type(tester, 'Fat per 100 (g)', '0.2');
@@ -35,6 +35,16 @@ Future<void> tapVisible(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+const entryValues = ProductValues(
+  name: 'Unnamed',
+  unit: ProductUnit.g,
+  kcalPer100: 120,
+  proteinPer100: 5,
+  fatPer100: 2,
+  carbsPer100: 20,
+  servingSize: 30,
+);
+
 void main() {
   testWidgets(
     'a new product is private until the switch is turned on (FR-008, BR-009)',
@@ -43,7 +53,7 @@ void main() {
       final harness = ProductHarness();
       await pumpProductScreen(
         tester,
-        ProductFormScreen.create(onSaved: saved.add),
+        ProductFormScreen.create(onValues: (_) {}, onSaved: saved.add),
         harness: harness,
       );
       expect(
@@ -64,7 +74,7 @@ void main() {
     final saved = <Product>[];
     await pumpProductScreen(
       tester,
-      ProductFormScreen.create(onSaved: saved.add),
+      ProductFormScreen.create(onValues: (_) {}, onSaved: saved.add),
     );
 
     await fillValid(tester);
@@ -81,7 +91,7 @@ void main() {
     final harness = ProductHarness();
     await pumpProductScreen(
       tester,
-      ProductFormScreen.create(onSaved: saved.add),
+      ProductFormScreen.create(onValues: (_) {}, onSaved: saved.add),
       harness: harness,
     );
 
@@ -99,6 +109,7 @@ void main() {
     await pumpProductScreen(
       tester,
       ProductFormScreen.create(
+        onValues: (_) {},
         onSaved: (_) {},
         initialBarcode: '5901234123457',
       ),
@@ -115,7 +126,11 @@ void main() {
       );
       await pumpProductScreen(
         tester,
-        ProductFormScreen.create(onSaved: (_) {}, initialBarcode: '12345678'),
+        ProductFormScreen.create(
+          onValues: (_) {},
+          onSaved: (_) {},
+          initialBarcode: '12345678',
+        ),
         harness: harness,
       );
 
@@ -133,7 +148,7 @@ void main() {
     final harness = ProductHarness(local: FakeLocalProducts(failSave: true));
     await pumpProductScreen(
       tester,
-      ProductFormScreen.create(onSaved: (_) {}),
+      ProductFormScreen.create(onValues: (_) {}, onSaved: (_) {}),
       harness: harness,
     );
 
@@ -144,25 +159,198 @@ void main() {
   });
 
   testWidgets(
-    'entering without a product returns the values and stores nothing (BR-008)',
+    'save as a product is on by default and then the name is required',
     (tester) async {
+      final saved = <Product>[];
+      final values = <ProductValues>[];
+      await pumpProductScreen(
+        tester,
+        ProductFormScreen.create(onSaved: saved.add, onValues: values.add),
+      );
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+
+      await fillValid(tester);
+      await type(tester, 'Name', '');
+      await tapVisible(tester, find.text('Save product'));
+
+      expect(find.text('Enter a name of 1 to 120 characters.'), findsOneWidget);
+      expect(saved, isEmpty);
+      expect(values, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'with save as a product off the values are returned and nothing is stored (BR-008)',
+    (tester) async {
+      final saved = <Product>[];
       final values = <ProductValues>[];
       final harness = ProductHarness();
       await pumpProductScreen(
         tester,
-        ProductFormScreen.entryOnly(onValues: values.add),
+        ProductFormScreen.create(onSaved: saved.add, onValues: values.add),
         harness: harness,
       );
-      expect(find.byType(SwitchListTile), findsNothing);
 
-      await fillValid(tester);
+      await tapVisible(tester, find.byType(CheckboxListTile));
+      expect(find.byType(SwitchListTile), findsNothing);
+      await fillValid(tester, nameLabel: 'Name (optional)');
       await tapVisible(tester, find.text('Continue'));
 
       expect(values.single.name, 'Skyr');
       expect(values.single.kcalPer100, 63);
+      expect(saved, isEmpty);
       expect(harness.local.own, isEmpty);
     },
   );
+
+  testWidgets('with save as a product off the name may stay empty', (
+    tester,
+  ) async {
+    final values = <ProductValues>[];
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(onSaved: (_) {}, onValues: values.add),
+    );
+
+    await tapVisible(tester, find.byType(CheckboxListTile));
+    await fillValid(tester, nameLabel: 'Name (optional)');
+    await type(tester, 'Name (optional)', '');
+    await tapVisible(tester, find.text('Continue'));
+
+    expect(values.single.name, 'Unnamed');
+  });
+
+  testWidgets('switching save as a product off makes the name optional', (
+    tester,
+  ) async {
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(onSaved: (_) {}, onValues: (_) {}),
+    );
+
+    await tapVisible(tester, find.text('Save product'));
+    expect(find.text('Enter a name of 1 to 120 characters.'), findsOneWidget);
+
+    await tapVisible(tester, find.byType(CheckboxListTile));
+
+    expect(find.text('Name (optional)'), findsOneWidget);
+    expect(find.text('Enter a name of 1 to 120 characters.'), findsNothing);
+  });
+
+  testWidgets(
+    'the values form of an entry starts with its values and save as a product off',
+    (tester) async {
+      final values = <ProductValues>[];
+      final saved = <Product>[];
+      final harness = ProductHarness();
+      await pumpProductScreen(
+        tester,
+        ProductFormScreen.entryValues(
+          initialValues: entryValues,
+          onValues: values.add,
+          onSaved: saved.add,
+        ),
+        harness: harness,
+      );
+
+      expect(find.text('120'), findsOneWidget);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isFalse,
+      );
+      expect(find.text('Name (optional)'), findsOneWidget);
+      expect(find.byType(SwitchListTile), findsNothing);
+
+      await type(tester, 'Energy per 100 (kcal)', '150');
+      await tapVisible(tester, find.text('Save'));
+
+      expect(values.single.kcalPer100, 150);
+      expect(values.single.servingSize, 30);
+      expect(saved, isEmpty);
+      expect(harness.local.own, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'turning save as a product on in the values form saves a product with a name',
+    (tester) async {
+      final values = <ProductValues>[];
+      final saved = <Product>[];
+      final harness = ProductHarness();
+      await pumpProductScreen(
+        tester,
+        ProductFormScreen.entryValues(
+          initialValues: entryValues,
+          onValues: values.add,
+          onSaved: saved.add,
+        ),
+        harness: harness,
+      );
+
+      await tapVisible(tester, find.byType(CheckboxListTile));
+      await type(tester, 'Name', '');
+      await tapVisible(tester, find.text('Save product'));
+      expect(find.text('Enter a name of 1 to 120 characters.'), findsOneWidget);
+
+      await type(tester, 'Name', 'My dish');
+      await tapVisible(tester, find.text('Save product'));
+
+      expect(saved.single.name, 'My dish');
+      expect(saved.single.kcalPer100, 120);
+      expect(harness.local.own[saved.single.id], isNotNull);
+      expect(values, isEmpty);
+    },
+  );
+
+  testWidgets('the form does not ask for a serving size', (tester) async {
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(onSaved: (_) {}, onValues: (_) {}),
+    );
+
+    expect(find.textContaining('Serving size'), findsNothing);
+  });
+
+  testWidgets('the camera button fills the barcode field', (tester) async {
+    final harness = ProductHarness(
+      scanner: fakeScanner(FakeCamera(), const ['5901234123457']),
+    );
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(onSaved: (_) {}, onValues: (_) {}),
+      harness: harness,
+    );
+
+    await tapVisible(tester, find.byTooltip('Scan barcode with the camera'));
+    await tester.tap(find.text('scan 5901234123457'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5901234123457'), findsOneWidget);
+    expect(find.text('scan 5901234123457'), findsNothing);
+  });
+
+  testWidgets('editing a product keeps its serving size', (tester) async {
+    final saved = <Product>[];
+    final harness = ProductHarness(
+      local: FakeLocalProducts(own: [ownProduct(servingSize: 30)]),
+    );
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.edit(
+        product: ownProduct(servingSize: 30),
+        onSaved: saved.add,
+        onDeleted: () {},
+      ),
+      harness: harness,
+    );
+
+    await tapVisible(tester, find.text('Save product'));
+
+    expect(saved.single.servingSize, 30);
+  });
 
   testWidgets('editing shows the stored values and saves the change', (
     tester,

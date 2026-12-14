@@ -38,6 +38,17 @@ ProductSnapshot snapshotOfValues(ProductValues values) => ProductSnapshot(
   source: EntrySource.manual,
 );
 
+/// The values of an entry typed in by hand, for the form that changes them.
+ProductValues valuesOfSnapshot(ProductSnapshot snapshot) => ProductValues(
+  name: snapshot.name,
+  unit: _productUnit(snapshot.baseUnit),
+  kcalPer100: snapshot.kcalPer100,
+  proteinPer100: snapshot.proteinPer100,
+  fatPer100: snapshot.fatPer100,
+  carbsPer100: snapshot.carbsPer100,
+  servingSize: snapshot.servingSize,
+);
+
 BaseUnit _baseUnit(ProductUnit unit) => switch (unit) {
   ProductUnit.g => BaseUnit.g,
   ProductUnit.ml => BaseUnit.ml,
@@ -48,24 +59,22 @@ ProductUnit _productUnit(BaseUnit unit) => switch (unit) {
   BaseUnit.ml => ProductUnit.ml,
 };
 
-/// The diary's [EntryProductCreator] port over the products module's [ProductFromEntry].
-class ProductsEntryCreator implements EntryProductCreator {
-  const ProductsEntryCreator(this._fromEntry);
+/// The products module's [OwnProductListener] over the diary's [DetachProduct]: an own product that
+/// changed or was deleted no longer matches the entries logged from it, so they become entries typed in
+/// by hand (BR-007). A failure is kept here: the product change has already happened.
+class DetachingProductListener implements OwnProductListener {
+  const DetachingProductListener(this._detach);
 
-  final ProductFromEntry _fromEntry;
+  final DetachProduct _detach;
 
   @override
-  Future<bool> create(ProductSnapshot snapshot) async {
-    final result = await _fromEntry(
-      name: snapshot.name,
-      unit: _productUnit(snapshot.baseUnit),
-      kcalPer100: snapshot.kcalPer100,
-      proteinPer100: snapshot.proteinPer100,
-      fatPer100: snapshot.fatPer100,
-      carbsPer100: snapshot.carbsPer100,
-      servingSize: snapshot.servingSize,
-    );
-    return result is OwnProductSaved;
+  Future<void> valuesChanged(String productId) async {
+    await _detach(productId);
+  }
+
+  @override
+  Future<void> deleted(String productId) async {
+    await _detach(productId);
   }
 }
 

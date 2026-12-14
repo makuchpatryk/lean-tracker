@@ -1,5 +1,6 @@
 import 'diary_entry.dart';
 import 'meal.dart';
+import 'meal_list.dart';
 import 'nutrition.dart';
 
 /// What a day adds up to against the kcal goal (FR-003).
@@ -10,13 +11,18 @@ final class DayTotals {
     required this.remainingKcal,
   });
 
-  /// Sums [entries] per meal. All four meals are always present, an empty one with zeros. Sums use
-  /// the unrounded values; `remainingKcal` is the goal minus the total and is negative over the goal.
-  factory DayTotals.of(List<DiaryEntry> entries, int goalKcal) {
-    final perMeal = {for (final meal in Meal.values) meal: Nutrition.zero};
+  /// Sums [entries] per meal of [meals]. Every meal of the list is present, an empty one with zeros; an
+  /// entry of a meal the list does not have counts for the first meal (see [resolveMeal]). Sums use the
+  /// unrounded values; `remainingKcal` is the goal minus the total and is negative over the goal.
+  factory DayTotals.of(
+    List<DiaryEntry> entries,
+    List<UserMeal> meals,
+    int goalKcal,
+  ) {
+    final perMeal = {for (final m in meals) m.meal: Nutrition.zero};
     for (final entry in entries) {
-      perMeal[entry.meal] =
-          (perMeal[entry.meal] ?? Nutrition.zero) + entry.nutrition;
+      final meal = resolveMeal(entry.meal, meals);
+      perMeal[meal] = (perMeal[meal] ?? Nutrition.zero) + entry.nutrition;
     }
     final total = perMeal.values.fold(Nutrition.zero, (sum, n) => sum + n);
     return DayTotals(

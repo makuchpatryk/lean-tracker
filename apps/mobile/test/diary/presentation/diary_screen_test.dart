@@ -72,13 +72,19 @@ void main() {
   });
 
   testWidgets(
-    'an empty day shows zeros, four empty meals and a plus for each (UF-002)',
+    'an empty day shows zeros, five empty meals and a plus for each (UF-002)',
     (tester) async {
       await pumpScreen(tester);
 
       expect(find.text('2,000'), findsOneWidget);
-      expect(find.text('No entries'), findsNWidgets(4));
-      for (final meal in ['Breakfast', 'Lunch', 'Dinner', 'Snacks']) {
+      expect(find.text('No entries'), findsNWidgets(5));
+      for (final meal in [
+        'Breakfast',
+        'Second breakfast',
+        'Lunch',
+        'Afternoon snack',
+        'Dinner',
+      ]) {
         expect(find.text(meal), findsOneWidget);
         expect(find.byTooltip('Add entry to $meal'), findsOneWidget);
       }
@@ -112,13 +118,13 @@ void main() {
     await repository.save(entryOf(id: 'next', date: day.addDays(1)));
     await pumpScreen(tester, repository: repository);
     expect(find.text('Wednesday, November 25'), findsOneWidget);
-    expect(find.text('No entries'), findsNWidgets(4));
+    expect(find.text('No entries'), findsNWidgets(5));
 
     await tester.tap(find.byTooltip('Next day'));
     await tester.pumpAndSettle();
 
     expect(find.text('Thursday, November 26'), findsOneWidget);
-    expect(find.text('No entries'), findsNWidgets(3));
+    expect(find.text('No entries'), findsNWidgets(4));
 
     await tester.tap(find.byTooltip('Previous day'));
     await tester.tap(find.byTooltip('Previous day'));
@@ -149,8 +155,8 @@ void main() {
 
   testWidgets('360 dp wide at 200 % text causes no overflow', (tester) async {
     final repository = FakeEntryRepository();
-    for (final meal in Meal.values) {
-      await repository.save(entryOf(id: meal.name, meal: meal, quantity: 900));
+    for (final meal in Meal.defaults) {
+      await repository.save(entryOf(id: meal.id, meal: meal, quantity: 900));
     }
 
     await pumpScreen(tester, repository: repository, textScale: 2);
@@ -178,7 +184,7 @@ void main() {
     expect(find.text('Śniadanie'), findsOneWidget);
     expect(find.text('400 kcal · 2 wpisy'), findsOneWidget);
     expect(find.text('200 kcal · 1 wpis'), findsOneWidget);
-    expect(find.text('Brak wpisów'), findsNWidgets(2));
+    expect(find.text('Brak wpisów'), findsNWidgets(3));
   });
 
   offlineDayTests();
@@ -250,5 +256,60 @@ void offlineDayTests() {
       find.text('No connection — this day is not on the device yet'),
       findsNothing,
     );
+  });
+
+  testWidgets(
+    'the Diary draws the meals of the list: a custom name, the order, the entries of a removed meal under the first (BR-005)',
+    (tester) async {
+      final repository = FakeEntryRepository();
+      await repository.save(entryOf(id: 'a', meal: const Meal('brunch')));
+      await repository.save(entryOf(id: 'b', meal: const Meal('gone')));
+      final meals = FakeMealRepository(
+        meals: const [
+          UserMeal(meal: Meal('brunch'), position: 0, name: 'Brunch'),
+          UserMeal(meal: Meal.dinner, position: 1, name: 'Supper'),
+        ],
+      );
+
+      await pumpDiaryScreen(
+        tester,
+        screen,
+        repository: repository,
+        mealRepository: meals,
+      );
+
+      expect(find.text('Brunch'), findsOneWidget);
+      expect(find.text('Supper'), findsOneWidget);
+      expect(find.text('Breakfast'), findsNothing);
+      expect(find.text('Lunch'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Brunch')).dy,
+        lessThan(tester.getTopLeft(find.text('Supper')).dy),
+      );
+      // Both entries are counted under the first meal; the second meal stays empty.
+      expect(find.text('No entries'), findsOneWidget);
+      expect(find.text('400 kcal · 2 entries'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a renamed default meal keeps its name after a language change', (
+    tester,
+  ) async {
+    final meals = FakeMealRepository(
+      meals: const [
+        UserMeal(meal: Meal.breakfast, position: 0, name: 'Porridge'),
+        UserMeal(meal: Meal.lunch, position: 1),
+      ],
+    );
+
+    await pumpDiaryScreen(
+      tester,
+      screen,
+      mealRepository: meals,
+      locale: const Locale('pl'),
+    );
+
+    expect(find.text('Porridge'), findsOneWidget);
+    expect(find.text('Obiad'), findsOneWidget);
   });
 }

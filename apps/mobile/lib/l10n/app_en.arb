@@ -156,6 +156,10 @@
   "@goalCarbsLabel": {
     "description": "Label of the carbohydrates goal field."
   },
+  "goalMacrosHint": "Protein, fat and carbohydrates fill in from your kcal (20% / 30% / 50% of the energy). Change any of them.",
+  "@goalMacrosHint": {
+    "description": "Hint above the macro goal fields: they are suggested from the kcal goal and can be edited."
+  },
   "unitKcal": "kcal",
   "@unitKcal": {
     "description": "Unit suffix of the energy field."
@@ -281,9 +285,66 @@
   "@mealDinner": {
     "description": "Meal name (BR-005)."
   },
-  "mealSnack": "Snacks",
+  "mealsTitle": "Meals",
+  "@mealsTitle": {
+    "description": "Title of the screen where the user manages the list of meals (BR-005)."
+  },
+  "settingsMeals": "Meals",
+  "@settingsMeals": {
+    "description": "Settings section and row that opens the list of meals."
+  },
+  "mealsAdd": "Add meal",
+  "@mealsAdd": {
+    "description": "Button and dialog title that add a custom meal."
+  },
+  "mealsRename": "Rename meal",
+  "@mealsRename": {
+    "description": "Button tooltip and dialog title that rename a meal."
+  },
+  "mealsDelete": "Delete meal",
+  "@mealsDelete": {
+    "description": "Button tooltip that deletes a meal."
+  },
+  "mealsReorder": "Drag to change the order",
+  "@mealsReorder": {
+    "description": "Screen reader label of the drag handle of a meal."
+  },
+  "mealNameLabel": "Meal name",
+  "@mealNameLabel": {
+    "description": "Label of the meal name field."
+  },
+  "mealNameError": "Enter a name of 1 to 40 characters.",
+  "@mealNameError": {
+    "description": "Error of a meal name that is empty or too long."
+  },
+  "mealsLimit": "You can have up to 10 meals.",
+  "@mealsLimit": {
+    "description": "Shown when the list already has the most meals."
+  },
+  "mealsNotSaved": "Could not save the meals.",
+  "@mealsNotSaved": {
+    "description": "Shown when a change to the list of meals could not be stored."
+  },
+  "mealDeleteTitle": "Delete {meal}?",
+  "@mealDeleteTitle": {
+    "description": "Title of the dialog that deletes a meal; {meal} is its name.",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "mealDeleteMoveTo": "Its entries move to:",
+  "@mealDeleteMoveTo": {
+    "description": "Above the choice of the meal that takes the entries of a deleted meal."
+  },
+  "mealSecondBreakfast": "Second breakfast",
+  "@mealSecondBreakfast": {
+    "description": "Name of a default meal (BR-005)."
+  },
+  "mealSnack": "Afternoon snack",
   "@mealSnack": {
-    "description": "Meal name (BR-005)."
+    "description": "Name of a default meal (BR-005)."
   },
   "mealSummary": "{kcal} kcal · {count, plural, one{1 entry} other{{count} entries}}",
   "@mealSummary": {
@@ -465,13 +526,9 @@
   "@productsNoResults": {
     "description": "Shown when a name search finds nothing."
   },
-  "productsAddOwn": "Add own product",
+  "productsAddOwn": "Add product",
   "@productsAddOwn": {
-    "description": "Option to create an own product."
-  },
-  "productsEnterWithout": "Enter without a product",
-  "@productsEnterWithout": {
-    "description": "Option to log food by typing its values without saving a product."
+    "description": "The one option to add food by typing its values; the form can save it as a product."
   },
   "productsOfflineResults": "No connection: showing only products stored on this device.",
   "@productsOfflineResults": {
@@ -534,17 +591,25 @@
   "@productFormNewTitle": {
     "description": "Title of the own-product form for a new product."
   },
+  "productFormValuesTitle": "Edit values",
+  "@productFormValuesTitle": {
+    "description": "Title of the form that changes the values of a diary entry typed in without a product."
+  },
+  "productEditValues": "Edit values",
+  "@productEditValues": {
+    "description": "Button on an entry typed in without a product: opens the form with its kcal and macros."
+  },
   "productFormEditTitle": "Edit product",
   "@productFormEditTitle": {
     "description": "Title of the own-product form for an existing product."
   },
-  "productFormManualTitle": "Enter without a product",
-  "@productFormManualTitle": {
-    "description": "Title of the form that logs values without saving a product."
-  },
   "productNameLabel": "Name",
   "@productNameLabel": {
     "description": "Label of the product name field."
+  },
+  "productNameOptionalLabel": "Name (optional)",
+  "@productNameOptionalLabel": {
+    "description": "Label of the name field when the values are logged once and not saved as a product."
   },
   "productBrandLabel": "Brand (optional)",
   "@productBrandLabel": {
@@ -570,10 +635,6 @@
   "@productCarbsLabel": {
     "description": "Label of the product carbohydrates field."
   },
-  "productServingLabel": "Serving size (optional)",
-  "@productServingLabel": {
-    "description": "Label of the product serving size field."
-  },
   "productPer100g": "per 100 g",
   "@productPer100g": {
     "description": "Choice: values are stated per 100 grams."
@@ -589,6 +650,22 @@
   "productShareHint": "Others can find it by name or barcode. You can turn this off any time.",
   "@productShareHint": {
     "description": "Hint under the share switch."
+  },
+  "productSaveAsProduct": "Save as a product",
+  "@productSaveAsProduct": {
+    "description": "Checkbox of the add-product form: keep the values as a product that can be found and logged again."
+  },
+  "productSaveAsProductHint": "Needs a name. Leave it off to log the values once, with or without a name.",
+  "@productSaveAsProductHint": {
+    "description": "Hint under the save-as-product checkbox."
+  },
+  "productUnnamed": "Unnamed",
+  "@productUnnamed": {
+    "description": "Name of a diary entry that was logged without a name and without saving a product."
+  },
+  "productScanBarcode": "Scan barcode with the camera",
+  "@productScanBarcode": {
+    "description": "Tooltip of the camera button next to the barcode field of the product form."
   },
   "productSave": "Save product",
   "@productSave": {
@@ -637,14 +714,6 @@
   "productErrorServing": "Enter a size from 0.1 to 10000.",
   "@productErrorServing": {
     "description": "Error under the product serving size field."
-  },
-  "productAddFromEntry": "Add as product",
-  "@productAddFromEntry": {
-    "description": "Button on an entry without a product that saves its values as an own product (UF-005)."
-  },
-  "productAddedFromEntry": "Added to your products.",
-  "@productAddedFromEntry": {
-    "description": "Confirmation after an entry's values were saved as a product."
   },
   "aboutTitle": "About",
   "@aboutTitle": {

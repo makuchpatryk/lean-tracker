@@ -64,6 +64,7 @@ Future<void> pumpApp(
         dayHistoryProvider.overrideWithValue(FakeDayHistory()),
         weekHistoryProvider.overrideWithValue(FakeWeekHistory()),
         entryRepositoryProvider.overrideWithValue(entries),
+        mealRepositoryProvider.overrideWithValue(FakeMealRepository()),
         weekEntriesProvider.overrideWithValue(DiaryWeekEntries(entries)),
         weekGoalsProvider.overrideWithValue(weekGoalsOf(dailyGoals)),
         summaryClockProvider.overrideWithValue(FakeClock()),

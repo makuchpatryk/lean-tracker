@@ -2,6 +2,7 @@ import '../../kernel/local_date.dart';
 import '../domain/day_totals.dart';
 import '../domain/diary_entry.dart';
 import '../domain/meal.dart';
+import '../domain/meal_list.dart';
 import 'daily_goals.dart';
 import 'entry_repository.dart';
 
@@ -10,6 +11,7 @@ final class DiaryDay {
   const DiaryDay({
     required this.date,
     required this.goals,
+    required this.meals,
     required this.entriesByMeal,
     required this.totals,
   });
@@ -17,7 +19,11 @@ final class DiaryDay {
   final LocalDate date;
   final DailyGoals goals;
 
-  /// All four meals are present, an empty one with an empty list.
+  /// The user's meals in Diary order.
+  final List<UserMeal> meals;
+
+  /// Every meal of [meals] is present, an empty one with an empty list. An entry of a meal the list does
+  /// not have is listed under the first meal.
   final Map<Meal, List<DiaryEntry>> entriesByMeal;
   final DayTotals totals;
 }
@@ -28,17 +34,22 @@ class WatchDay {
 
   final EntryRepository _repository;
 
-  Stream<DiaryDay> call(LocalDate date, DailyGoals goals) {
+  Stream<DiaryDay> call(
+    LocalDate date,
+    DailyGoals goals,
+    List<UserMeal> meals,
+  ) {
     return _repository.watchDay(date).map((entries) {
-      final byMeal = {for (final meal in Meal.values) meal: <DiaryEntry>[]};
+      final byMeal = {for (final m in meals) m.meal: <DiaryEntry>[]};
       for (final entry in entries) {
-        byMeal[entry.meal]?.add(entry);
+        byMeal[resolveMeal(entry.meal, meals)]?.add(entry);
       }
       return DiaryDay(
         date: date,
         goals: goals,
+        meals: meals,
         entriesByMeal: byMeal,
-        totals: DayTotals.of(entries, goals.kcal),
+        totals: DayTotals.of(entries, meals, goals.kcal),
       );
     });
   }

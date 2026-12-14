@@ -21,7 +21,7 @@ class SyncRejection {
   
   final SyncCollection collection;
 
-  /// Record id, product_key, or the constant settings for the goals.
+  /// Record id, meal id, product_key, or the constant settings for the goals.
   final String key;
   final SyncRejectionCode code;
 

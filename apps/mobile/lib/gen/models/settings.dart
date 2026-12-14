@@ -14,9 +14,10 @@ class Settings {
     required this.goalFatG,
     required this.goalCarbsG,
   });
-  
-  factory Settings.fromJson(Map<String, Object?> json) => _$SettingsFromJson(json);
-  
+
+  factory Settings.fromJson(Map<String, Object?> json) =>
+      _$SettingsFromJson(json);
+
   @JsonKey(name: 'goal_kcal')
   final int goalKcal;
   @JsonKey(name: 'goal_protein_g')

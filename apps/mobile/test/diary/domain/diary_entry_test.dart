@@ -17,8 +17,14 @@ DiaryEntry entryFrom(EntryResult r) => switch (r) {
 };
 
 void main() {
-  test('there are four fixed meals (BR-005)', () {
-    expect(Meal.values, [Meal.breakfast, Meal.lunch, Meal.dinner, Meal.snack]);
+  test('there are five default meals, in order (BR-005)', () {
+    expect(Meal.defaults, [
+      Meal.breakfast,
+      Meal.secondBreakfast,
+      Meal.lunch,
+      Meal.snack,
+      Meal.dinner,
+    ]);
   });
 
   group('unit rules (BR-006)', () {

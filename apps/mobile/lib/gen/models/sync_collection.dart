@@ -14,6 +14,8 @@ enum SyncCollection {
   favorites('favorites'),
   @JsonValue('recents')
   recents('recents'),
+  @JsonValue('meals')
+  meals('meals'),
   @JsonValue('settings')
   settings('settings'),
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.

@@ -15,6 +15,7 @@ class SettingsScreen extends ConsumerWidget {
     required this.onEditGoals,
     required this.onOpenAbout,
     required this.onSignOut,
+    this.onEditMeals,
     this.syncSection,
     this.remindersSection,
     this.onDeleteAccount,
@@ -24,6 +25,10 @@ class SettingsScreen extends ConsumerWidget {
   final VoidCallback onEditGoals;
   final VoidCallback onOpenAbout;
   final VoidCallback onSignOut;
+
+  /// Opens the list of meals (BR-005). `app/` plugs it in, so the module does not know the diary; null
+  /// hides the row.
+  final VoidCallback? onEditMeals;
 
   /// The sync block (last sync, "Sync now"). `app/` plugs it in, so the module does not know sync.
   final Widget? syncSection;
@@ -139,6 +144,25 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     row(l10n.settingsMacros, macros),
                   ]),
+                  if (onEditMeals case final editMeals?) ...[
+                    const SizedBox(height: 12),
+                    section(l10n.settingsMeals, [
+                      row(
+                        l10n.mealsTitle,
+                        '',
+                        trailing: IconButton(
+                          tooltip: l10n.mealsTitle,
+                          onPressed: editMeals,
+                          icon: const Icon(Icons.chevron_right),
+                          color: palette.ink,
+                          constraints: const BoxConstraints.tightFor(
+                            width: AppSpacing.touchTarget,
+                            height: AppSpacing.touchTarget,
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ],
                   if (syncSection case final sync?) ...[
                     const SizedBox(height: 12),
                     sync,

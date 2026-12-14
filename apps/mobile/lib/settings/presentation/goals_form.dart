@@ -41,6 +41,12 @@ class _GoalsFormState extends State<GoalsForm> {
   bool _busy = false;
   GoalsSave? _failure;
 
+  /// Macro fields the user typed in. The others follow the kcal field with the typical split; goals
+  /// that are already stored (editing) are the user's own and are never overwritten.
+  late final Set<GoalField> _typed = widget.initial == null
+      ? {}
+      : {GoalField.protein, GoalField.fat, GoalField.carbs};
+
   String _initialText(GoalField field) {
     final goals = widget.initial;
     if (goals == null) return '';
@@ -58,6 +64,26 @@ class _GoalsFormState extends State<GoalsForm> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  /// Fills the macro fields the user has not typed from the kcal field; a kcal value that is not valid
+  /// (yet) leaves them empty.
+  void _suggestMacros() {
+    final kcal = int.tryParse(_controllers[GoalField.kcal]?.text.trim() ?? '');
+    final valid =
+        kcal != null &&
+        kcal >= GoalField.kcal.min &&
+        kcal <= GoalField.kcal.max;
+    final macros = valid ? defaultMacros(kcal) : null;
+    final suggested = {
+      GoalField.protein: macros?.protein,
+      GoalField.fat: macros?.fat,
+      GoalField.carbs: macros?.carbs,
+    };
+    for (final entry in suggested.entries) {
+      if (_typed.contains(entry.key)) continue;
+      _controllers[entry.key]?.text = '${entry.value ?? ''}';
+    }
   }
 
   Map<GoalField, String> get _raw => {
@@ -110,7 +136,14 @@ class _GoalsFormState extends State<GoalsForm> {
           ? TextInputAction.done
           : TextInputAction.next,
       errorText: _errorText(l10n, f, input),
-      onChanged: (_) => setState(() => _failure = null),
+      onChanged: (_) => setState(() {
+        _failure = null;
+        if (f == GoalField.kcal) {
+          _suggestMacros();
+        } else {
+          _typed.add(f);
+        }
+      }),
     );
 
     return Column(
@@ -118,6 +151,13 @@ class _GoalsFormState extends State<GoalsForm> {
       children: [
         field(GoalField.kcal, l10n.goalKcalLabel, l10n.unitKcal),
         const SizedBox(height: AppSpacing.gap),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.gap),
+          child: Text(
+            l10n.goalMacrosHint,
+            style: nunito(13, AppWeights.regular, color: palette.muted),
+          ),
+        ),
         field(GoalField.protein, l10n.goalProteinLabel, l10n.unitGram),
         const SizedBox(height: AppSpacing.gap),
         field(GoalField.fat, l10n.goalFatLabel, l10n.unitGram),

@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'Carbohydrates (0–1000)'**
   String get goalCarbsLabel;
 
+  /// Hint above the macro goal fields: they are suggested from the kcal goal and can be edited.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein, fat and carbohydrates fill in from your kcal (20% / 30% / 50% of the energy). Change any of them.'**
+  String get goalMacrosHint;
+
   /// Unit suffix of the energy field.
   ///
   /// In en, this message translates to:
@@ -500,10 +506,88 @@ abstract class AppLocalizations {
   /// **'Dinner'**
   String get mealDinner;
 
-  /// Meal name (BR-005).
+  /// Title of the screen where the user manages the list of meals (BR-005).
   ///
   /// In en, this message translates to:
-  /// **'Snacks'**
+  /// **'Meals'**
+  String get mealsTitle;
+
+  /// Settings section and row that opens the list of meals.
+  ///
+  /// In en, this message translates to:
+  /// **'Meals'**
+  String get settingsMeals;
+
+  /// Button and dialog title that add a custom meal.
+  ///
+  /// In en, this message translates to:
+  /// **'Add meal'**
+  String get mealsAdd;
+
+  /// Button tooltip and dialog title that rename a meal.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename meal'**
+  String get mealsRename;
+
+  /// Button tooltip that deletes a meal.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete meal'**
+  String get mealsDelete;
+
+  /// Screen reader label of the drag handle of a meal.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to change the order'**
+  String get mealsReorder;
+
+  /// Label of the meal name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal name'**
+  String get mealNameLabel;
+
+  /// Error of a meal name that is empty or too long.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name of 1 to 40 characters.'**
+  String get mealNameError;
+
+  /// Shown when the list already has the most meals.
+  ///
+  /// In en, this message translates to:
+  /// **'You can have up to 10 meals.'**
+  String get mealsLimit;
+
+  /// Shown when a change to the list of meals could not be stored.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the meals.'**
+  String get mealsNotSaved;
+
+  /// Title of the dialog that deletes a meal; {meal} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {meal}?'**
+  String mealDeleteTitle(String meal);
+
+  /// Above the choice of the meal that takes the entries of a deleted meal.
+  ///
+  /// In en, this message translates to:
+  /// **'Its entries move to:'**
+  String get mealDeleteMoveTo;
+
+  /// Name of a default meal (BR-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Second breakfast'**
+  String get mealSecondBreakfast;
+
+  /// Name of a default meal (BR-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon snack'**
   String get mealSnack;
 
   /// Meal card summary: formatted kcal and the number of entries.
@@ -692,17 +776,11 @@ abstract class AppLocalizations {
   /// **'No products found'**
   String get productsNoResults;
 
-  /// Option to create an own product.
+  /// The one option to add food by typing its values; the form can save it as a product.
   ///
   /// In en, this message translates to:
-  /// **'Add own product'**
+  /// **'Add product'**
   String get productsAddOwn;
-
-  /// Option to log food by typing its values without saving a product.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter without a product'**
-  String get productsEnterWithout;
 
   /// Note above the results when the API cannot be reached (BR-014).
   ///
@@ -788,23 +866,35 @@ abstract class AppLocalizations {
   /// **'New product'**
   String get productFormNewTitle;
 
+  /// Title of the form that changes the values of a diary entry typed in without a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit values'**
+  String get productFormValuesTitle;
+
+  /// Button on an entry typed in without a product: opens the form with its kcal and macros.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit values'**
+  String get productEditValues;
+
   /// Title of the own-product form for an existing product.
   ///
   /// In en, this message translates to:
   /// **'Edit product'**
   String get productFormEditTitle;
 
-  /// Title of the form that logs values without saving a product.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter without a product'**
-  String get productFormManualTitle;
-
   /// Label of the product name field.
   ///
   /// In en, this message translates to:
   /// **'Name'**
   String get productNameLabel;
+
+  /// Label of the name field when the values are logged once and not saved as a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get productNameOptionalLabel;
 
   /// Label of the product brand field.
   ///
@@ -842,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Carbohydrates per 100 (g)'**
   String get productCarbsLabel;
 
-  /// Label of the product serving size field.
-  ///
-  /// In en, this message translates to:
-  /// **'Serving size (optional)'**
-  String get productServingLabel;
-
   /// Choice: values are stated per 100 grams.
   ///
   /// In en, this message translates to:
@@ -871,6 +955,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Others can find it by name or barcode. You can turn this off any time.'**
   String get productShareHint;
+
+  /// Checkbox of the add-product form: keep the values as a product that can be found and logged again.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a product'**
+  String get productSaveAsProduct;
+
+  /// Hint under the save-as-product checkbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a name. Leave it off to log the values once, with or without a name.'**
+  String get productSaveAsProductHint;
+
+  /// Name of a diary entry that was logged without a name and without saving a product.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed'**
+  String get productUnnamed;
+
+  /// Tooltip of the camera button next to the barcode field of the product form.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan barcode with the camera'**
+  String get productScanBarcode;
 
   /// Save button of the own-product form.
   ///
@@ -943,18 +1051,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a size from 0.1 to 10000.'**
   String get productErrorServing;
-
-  /// Button on an entry without a product that saves its values as an own product (UF-005).
-  ///
-  /// In en, this message translates to:
-  /// **'Add as product'**
-  String get productAddFromEntry;
-
-  /// Confirmation after an entry's values were saved as a product.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to your products.'**
-  String get productAddedFromEntry;
 
   /// Title of the information screen.
   ///

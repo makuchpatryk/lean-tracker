@@ -19,6 +19,10 @@ abstract interface class EntryRepository {
 
   /// Inserts or replaces all [entries] together: either every one is stored or none is.
   Future<SaveResult> saveAll(List<DiaryEntry> entries);
+
+  /// Turns every live entry of the own product [productId] into an entry typed in by hand: it keeps its
+  /// name and values and loses the link to the product. Stamped with [now], so it syncs.
+  Future<SaveResult> detachProduct(String productId, DateTime now);
 }
 
 /// Result of [EntryRepository.save]. Failures are values, never exceptions (AD5).

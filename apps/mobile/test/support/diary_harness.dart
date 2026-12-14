@@ -18,10 +18,10 @@ Future<FakeEntryRepository> pumpDiaryScreen(
   WidgetTester tester,
   Widget screen, {
   FakeEntryRepository? repository,
+  FakeMealRepository? mealRepository,
   Locale locale = const Locale('en'),
   double textScale = 1,
   DailyGoals? goals = testGoals,
-  FakeEntryProductCreator? productCreator,
   FakeEntryUsageRecorder? usageRecorder,
   FakeDayHistory? dayHistory,
 }) async {
@@ -34,13 +34,13 @@ Future<FakeEntryRepository> pumpDiaryScreen(
     ProviderScope(
       overrides: [
         entryRepositoryProvider.overrideWithValue(entries),
+        mealRepositoryProvider.overrideWithValue(
+          mealRepository ?? FakeMealRepository(),
+        ),
         dayHistoryProvider.overrideWithValue(dayHistory ?? FakeDayHistory()),
         dailyGoalsProvider.overrideWithValue(goals),
         clockProvider.overrideWithValue(FakeClock()),
         uuidProvider.overrideWithValue(FakeUuid()),
-        entryProductCreatorProvider.overrideWithValue(
-          productCreator ?? FakeEntryProductCreator(),
-        ),
         entryUsageRecorderProvider.overrideWithValue(
           usageRecorder ?? FakeEntryUsageRecorder(),
         ),

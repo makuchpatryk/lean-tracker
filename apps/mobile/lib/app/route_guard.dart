@@ -20,13 +20,13 @@ abstract final class Routes {
   static const diaryAddQuantity = '/diary/add/quantity';
   static const diaryAddScan = '/diary/add/scan';
   static const diaryAddNew = '/diary/add/new';
-  static const diaryAddManual = '/diary/add/manual';
   static const diaryAddEdit = '/diary/add/edit';
   static const diaryEntry = '/diary/entry';
   static const summary = '/summary';
   static const settings = '/settings';
   static const editGoals = '/settings/goals';
   static const about = '/settings/about';
+  static const editMeals = '/settings/meals';
 }
 
 /// Pure redirect rule of the router (PRD UF-001, BP-006). Returns the path to go to, or null to stay.

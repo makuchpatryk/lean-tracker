@@ -61,7 +61,7 @@ func run(getenv func(string) string) error {
 	// The owners of the synced collections build their stores; sync moves their records (AD4, AD11).
 	entries := diary.NewSyncStore()
 	stores := append([]sync.Store{entries}, products.NewSyncStores()...)
-	stores = append(stores, settings.NewSyncStore())
+	stores = append(stores, diary.NewMealsStore(), settings.NewSyncStore())
 
 	api := apiServer{
 		HealthServer:   httpapi.NewHealthServer(pool),

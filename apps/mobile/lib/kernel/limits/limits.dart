@@ -38,6 +38,17 @@ abstract final class Limits {
   static const int syncPushMax = 500;
   static const int syncPageMax = 500;
 
+  /// Meals of a user (BR-005): 1 to 10 live meals, a name of 1 to 40 characters, a meal id of 1 to 64
+  /// characters and a position 0-999; the id, name and position are held equal to the SyncMeal schema.
+  static const int mealsMin = 1;
+  static const int mealsMax = 10;
+  static const int mealIdMin = 1;
+  static const int mealIdMax = 64;
+  static const int mealNameMin = 1;
+  static const int mealNameMax = 40;
+  static const int mealPositionMin = 0;
+  static const int mealPositionMax = 999;
+
   /// A favorite's or recent's product key (`off:{barcode}` or `own:{id}`), 5-80 characters.
   static const int productKeyMin = 5;
   static const int productKeyMax = 80;

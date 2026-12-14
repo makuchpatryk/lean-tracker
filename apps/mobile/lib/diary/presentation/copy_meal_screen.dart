@@ -33,6 +33,9 @@ class _CopyMealScreenState extends ConsumerState<CopyMealScreen> {
   late LocalDate _targetDate = widget.date;
   bool _busy = false;
 
+  /// The user's meals in Diary order; empty until they are loaded.
+  List<UserMeal> get _meals => ref.watch(mealsProvider).value ?? const [];
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -52,12 +55,14 @@ class _CopyMealScreenState extends ConsumerState<CopyMealScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.copyConfirmTitle(format.mealName(_targetMeal))),
+        title: Text(
+          l10n.copyConfirmTitle(format.mealName(_targetMeal, _meals)),
+        ),
         content: Text(
           l10n.copyConfirmBody(
             count,
             format.whole(kcal),
-            format.mealName(_targetMeal),
+            format.mealName(_targetMeal, _meals),
             _dateText(l10n, _targetDate),
           ),
         ),
@@ -119,7 +124,7 @@ class _CopyMealScreenState extends ConsumerState<CopyMealScreen> {
             const SizedBox(height: 12),
             Text(
               l10n.copySource(
-                format.mealName(widget.meal),
+                format.mealName(widget.meal, _meals),
                 _dateText(l10n, widget.date),
               ),
               style: nunito(15, AppWeights.semiBold, color: palette.muted),
@@ -134,12 +139,13 @@ class _CopyMealScreenState extends ConsumerState<CopyMealScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final meal in Meal.values)
+                for (final (index, userMeal) in _meals.indexed)
                   ChoiceChip(
-                    label: Text(format.mealName(meal)),
-                    selected: _targetMeal == meal,
-                    selectedColor: mealColor(palette, meal),
-                    onSelected: (_) => setState(() => _targetMeal = meal),
+                    label: Text(format.mealName(userMeal.meal, _meals)),
+                    selected: _targetMeal == userMeal.meal,
+                    selectedColor: mealColor(palette, index),
+                    onSelected: (_) =>
+                        setState(() => _targetMeal = userMeal.meal),
                   ),
               ],
             ),

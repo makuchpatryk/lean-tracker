@@ -6,6 +6,7 @@ import 'package:lean_tracker/app/database.dart';
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
+import 'generated_migrations/schema_v4.dart' as v4;
 
 // The migration from the M5 database (v2) to the sync database (v3, D-77), and on to the reminders (v4). The data below is what an M5
 // phone holds: entries, own products, favorites (with duplicates, since v2 had no unique key), recents
@@ -219,6 +220,28 @@ void main() {
       expect(await rows(db, 'SELECT user_id FROM reminders'), isEmpty);
       expect(await rows(db, 'SELECT goal_kcal FROM user_settings'), [
         {'goal_kcal': 2000},
+      ]);
+    },
+  );
+
+  test(
+    'v4 to v5 adds the empty meals table and keeps the entries (BR-005)',
+    () async {
+      final schema = await verifier.schemaAt(4);
+      final old = v4.DatabaseAtV4(schema.newConnection());
+      await old.customStatement(
+        "INSERT INTO diary_entries (id, user_id, entry_date, meal, product_name, source, base_unit, kcal_per100, protein_per100, fat_per100, carbs_per100, quantity, unit, updated_at, pending) "
+        "VALUES ('e1', 'u1', '2026-11-25', 'lunch', 'Oats', 'off', 'g', 370, 13, 7, 60, 80, 'g', 1796000000, 0)",
+      );
+      await old.close();
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 5);
+
+      expect(await rows(db, 'SELECT id FROM meals'), isEmpty);
+      expect(await rows(db, 'SELECT meal FROM diary_entries'), [
+        {'meal': 'lunch'},
       ]);
     },
   );

@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/diary/application/day_history.dart';
-import 'package:lean_tracker/diary/application/entry_product_creator.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
+import 'package:lean_tracker/diary/application/meal_repository.dart';
+import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/application/entry_usage_recorder.dart';
 import 'package:lean_tracker/diary/domain/diary_entry.dart';
 import 'package:lean_tracker/diary/domain/product_snapshot.dart';
@@ -146,6 +147,74 @@ class FakeGoalsRepository implements GoalsRepository {
 
 /// In-memory [EntryRepository]. Like the real one it hides soft-deleted entries and orders a day by
 /// `updatedAt`, then `id`. Set [failSaves] to make every save fail.
+/// In-memory [MealRepository]: starts with the five default meals; a deletion is recorded in [deleted]
+/// with the meal that took the entries (the entries themselves live in another fake).
+class FakeMealRepository implements MealRepository {
+  FakeMealRepository({List<UserMeal>? meals})
+    : _meals = [...(meals ?? defaultUserMeals)];
+
+  List<UserMeal> _meals;
+  final _changes = StreamController<void>.broadcast();
+  bool failSaves = false;
+
+  /// Every call of [save], with the time it was stamped with.
+  final saves = <(List<UserMeal>, DateTime)>[];
+
+  /// Every call of [delete]: the meal that went and the meal that took its entries.
+  final deleted = <(Meal, Meal)>[];
+
+  List<UserMeal> _sorted() {
+    final list = [..._meals];
+    list.sort((a, b) {
+      final byPosition = a.position.compareTo(b.position);
+      return byPosition != 0 ? byPosition : a.meal.id.compareTo(b.meal.id);
+    });
+    return list;
+  }
+
+  @override
+  Stream<List<UserMeal>> watchMeals() async* {
+    yield _sorted();
+    await for (final _ in _changes.stream) {
+      yield _sorted();
+    }
+  }
+
+  @override
+  Future<List<UserMeal>> meals() async => _sorted();
+
+  @override
+  Future<SaveResult> save(List<UserMeal> meals, DateTime now) async {
+    if (failSaves) return const SaveFailed();
+    saves.add((meals, now));
+    for (final m in meals) {
+      _meals = [
+        for (final old in _meals)
+          if (old.meal != m.meal) old,
+        m,
+      ];
+    }
+    _changes.add(null);
+    return const Saved();
+  }
+
+  @override
+  Future<SaveResult> delete({
+    required Meal meal,
+    required Meal moveTo,
+    required DateTime now,
+  }) async {
+    if (failSaves) return const SaveFailed();
+    deleted.add((meal, moveTo));
+    _meals = [
+      for (final m in _meals)
+        if (m.meal != meal) m,
+    ];
+    _changes.add(null);
+    return const Saved();
+  }
+}
+
 class FakeEntryRepository implements EntryRepository {
   final _rows = <String, DiaryEntry>{};
   final _changes = StreamController<void>.broadcast();
@@ -215,6 +284,15 @@ class FakeEntryRepository implements EntryRepository {
     return const Saved();
   }
 
+  /// Every call of [detachProduct]: the product id.
+  final detached = <String>[];
+
+  @override
+  Future<SaveResult> detachProduct(String productId, DateTime now) async {
+    detached.add(productId);
+    return const Saved();
+  }
+
   @override
   Future<SaveResult> saveAll(List<DiaryEntry> entries) async {
     if (failSaves) return const SaveFailed();
@@ -247,18 +325,6 @@ class FakeUuid implements Uuid {
 }
 
 /// Records the snapshots it was asked to turn into products and answers with [saved].
-class FakeEntryProductCreator implements EntryProductCreator {
-  FakeEntryProductCreator({this.saved = true});
-
-  bool saved;
-  final created = <ProductSnapshot>[];
-
-  @override
-  Future<bool> create(ProductSnapshot snapshot) async {
-    created.add(snapshot);
-    return saved;
-  }
-}
 
 /// Records the usages it was told about. [fail] makes it throw, to prove a recorder error is swallowed.
 class FakeEntryUsageRecorder implements EntryUsageRecorder {

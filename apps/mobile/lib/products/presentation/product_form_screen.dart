@@ -10,33 +10,48 @@ import '../../ui/tokens.dart';
 import '../application/own_products.dart';
 import '../domain/product.dart';
 import '../domain/product_values.dart';
+import 'barcode_scan_sheet.dart';
 import 'product_format.dart';
 import 'product_providers.dart';
 
 /// What the product form does when the user confirms.
 enum ProductFormMode {
-  /// Save a new own product (FR-008); [ProductFormScreen.onSaved] gets it.
+  /// Add food. With "save as a product" on (the default) it saves a new own product (FR-008) and
+  /// [ProductFormScreen.onSaved] gets it; with it off nothing is stored (BR-008), the name is optional and
+  /// [ProductFormScreen.onValues] gets the checked values.
   create,
 
   /// Change an own product; [ProductFormScreen.onSaved] gets it. The screen can also delete it.
   edit,
 
-  /// Log food without a product (BR-008): nothing is stored, [ProductFormScreen.onValues] gets the
-  /// checked values.
-  entryOnly,
+  /// Change the values of a diary entry that has no product (BR-008). Like [create], but "save as a
+  /// product" starts off: off, [ProductFormScreen.onValues] gets the checked values and nothing is stored;
+  /// on, the values are saved as a new own product and [ProductFormScreen.onSaved] gets it.
+  entryValues,
 }
 
-/// The own-product form: name, brand, barcode, unit, values per 100, serving size and the share switch,
-/// which is off by default (FR-008, BR-009). [initialBarcode] pre-fills the barcode after a scan that
-/// found nothing (BR-008).
+/// The own-product form: name, brand, barcode (typed or read with the camera), unit, values per 100 and the
+/// share switch, which is off by default (FR-008, BR-009). The serving size is not asked; an edit keeps the
+/// one the product has. [initialBarcode] pre-fills the barcode after a scan that found nothing (BR-008).
 class ProductFormScreen extends ConsumerStatefulWidget {
   const ProductFormScreen.create({
     required void Function(Product product) this.onSaved,
+    required void Function(ProductValues values) this.onValues,
     this.initialBarcode,
     super.key,
   }) : mode = ProductFormMode.create,
        product = null,
-       onValues = null,
+       initialValues = null,
+       onDeleted = null;
+
+  const ProductFormScreen.entryValues({
+    required ProductValues this.initialValues,
+    required void Function(ProductValues values) this.onValues,
+    required void Function(Product product) this.onSaved,
+    super.key,
+  }) : mode = ProductFormMode.entryValues,
+       product = null,
+       initialBarcode = null,
        onDeleted = null;
 
   const ProductFormScreen.edit({
@@ -46,20 +61,16 @@ class ProductFormScreen extends ConsumerStatefulWidget {
     super.key,
   }) : mode = ProductFormMode.edit,
        initialBarcode = null,
+       initialValues = null,
        onValues = null;
-
-  const ProductFormScreen.entryOnly({
-    required void Function(ProductValues values) this.onValues,
-    this.initialBarcode,
-    super.key,
-  }) : mode = ProductFormMode.entryOnly,
-       product = null,
-       onSaved = null,
-       onDeleted = null;
 
   final ProductFormMode mode;
   final Product? product;
+
+  /// The values an [ProductFormMode.entryValues] form starts with.
+  final ProductValues? initialValues;
   final String? initialBarcode;
+
   final void Function(Product product)? onSaved;
   final void Function(ProductValues values)? onValues;
   final VoidCallback? onDeleted;
@@ -76,9 +87,17 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _protein;
   late final TextEditingController _fat;
   late final TextEditingController _carbs;
-  late final TextEditingController _serving;
   late ProductUnit _unit;
   late bool _isShared;
+
+  /// The serving size the form was opened with. The form does not ask for it: it only carries it, so an
+  /// edit keeps it.
+  late final double? _servingSize =
+      widget.product?.servingSize ?? widget.initialValues?.servingSize;
+
+  /// Create and entry-values modes: on saves a product (name required), off keeps the values only (name
+  /// optional). It starts on for a new item and off for an entry that already exists.
+  bool _saveAsProduct = true;
   Map<ProductField, ProductError> _errors = const {};
   bool _busy = false;
 
@@ -87,6 +106,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     super.initState();
     final p = widget.product;
     // Numbers are formatted once the locale is known, in didChangeDependencies; see _filled.
+    // An entry-values form fills the name in didChangeDependencies: its placeholder name is text.
     _name = TextEditingController(text: p?.name ?? '');
     _brand = TextEditingController(text: p?.brand ?? '');
     _barcode = TextEditingController(
@@ -96,9 +116,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _protein = TextEditingController();
     _fat = TextEditingController();
     _carbs = TextEditingController();
-    _serving = TextEditingController();
-    _unit = p?.unit ?? ProductUnit.g;
+    _unit = p?.unit ?? widget.initialValues?.unit ?? ProductUnit.g;
     _isShared = p?.isShared ?? false;
+    _saveAsProduct = widget.mode == ProductFormMode.create;
   }
 
   bool _filled = false;
@@ -106,37 +126,33 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_filled) return;
     final p = widget.product;
-    if (_filled || p == null) return;
+    final v = widget.initialValues;
+    // Both carry the same numbers; take whichever this form was opened with.
+    final kcal = p?.kcalPer100 ?? v?.kcalPer100;
+    if (kcal == null) return;
     _filled = true;
-    final format = ProductFormat(AppLocalizations.of(context));
-    _kcal.text = format.fieldText(p.kcalPer100);
-    _protein.text = format.fieldText(p.proteinPer100);
-    _fat.text = format.fieldText(p.fatPer100);
-    _carbs.text = format.fieldText(p.carbsPer100);
-    final serving = p.servingSize;
-    if (serving != null) _serving.text = format.fieldText(serving);
+    final l10n = AppLocalizations.of(context);
+    final format = ProductFormat(l10n);
+    _kcal.text = format.fieldText(kcal);
+    _protein.text = format.fieldText(p?.proteinPer100 ?? v?.proteinPer100 ?? 0);
+    _fat.text = format.fieldText(p?.fatPer100 ?? v?.fatPer100 ?? 0);
+    _carbs.text = format.fieldText(p?.carbsPer100 ?? v?.carbsPer100 ?? 0);
+    // An entry typed in without a name carries the placeholder: show an empty field instead.
+    if (v != null && v.name != l10n.productUnnamed) _name.text = v.name;
   }
 
   @override
   void dispose() {
-    for (final c in [
-      _name,
-      _brand,
-      _barcode,
-      _kcal,
-      _protein,
-      _fat,
-      _carbs,
-      _serving,
-    ]) {
+    for (final c in [_name, _brand, _barcode, _kcal, _protein, _fat, _carbs]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  ProductDraft get _draft => ProductDraft(
-    name: _name.text,
+  ProductDraft _draft({String? name}) => ProductDraft(
+    name: name ?? _name.text,
     brand: _brand.text,
     barcode: _barcode.text,
     unit: _unit,
@@ -144,29 +160,44 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     protein: _protein.text,
     fat: _fat.text,
     carbs: _carbs.text,
-    servingSize: _serving.text,
+    servingSize: _servingSize?.toStringAsFixed(1) ?? '',
     isShared: _isShared,
   );
 
   Future<void> _submit() async {
     setState(() => _busy = true);
     switch (widget.mode) {
-      case ProductFormMode.entryOnly:
+      case ProductFormMode.create || ProductFormMode.entryValues
+          when !_saveAsProduct:
         setState(() => _busy = false);
-        switch (validateDraft(_draft)) {
+        final unnamed = _name.text.trim().isEmpty;
+        final name = unnamed
+            ? AppLocalizations.of(context).productUnnamed
+            : null;
+        switch (validateDraft(_draft(name: name))) {
           case ProductInvalid(:final errors):
             setState(() => _errors = errors);
           case ProductValid(:final values):
             widget.onValues?.call(values);
         }
-      case ProductFormMode.create:
-        _handle(await ref.read(createOwnProvider)(_draft));
+      case ProductFormMode.create || ProductFormMode.entryValues:
+        _handle(await ref.read(createOwnProvider)(_draft()));
       case ProductFormMode.edit:
         final id = widget.product?.id;
         _handle(
-          id == null ? null : await ref.read(editOwnProvider)(id, _draft),
+          id == null ? null : await ref.read(editOwnProvider)(id, _draft()),
         );
     }
+  }
+
+  /// Reads a barcode with the camera into the barcode field.
+  Future<void> _scanBarcode() async {
+    final code = await showBarcodeScanSheet(context);
+    if (code == null || !mounted) return;
+    setState(() {
+      _barcode.text = code;
+      _errors = {..._errors}..remove(ProductField.barcode);
+    });
   }
 
   void _handle(OwnProductResult? result) {
@@ -245,20 +276,26 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     final title = switch (widget.mode) {
       ProductFormMode.create => l10n.productFormNewTitle,
       ProductFormMode.edit => l10n.productFormEditTitle,
-      ProductFormMode.entryOnly => l10n.productFormManualTitle,
+      ProductFormMode.entryValues => l10n.productFormValuesTitle,
     };
+    final editing = widget.mode == ProductFormMode.edit;
+    final valuesOnly = widget.mode == ProductFormMode.entryValues;
+    // Saving a product: the name is required. Keeping the values only: it is optional.
+    final saving = editing || _saveAsProduct;
 
     Widget field(
       String label,
       TextEditingController controller,
       ProductField which, {
       TextInputType? keyboardType,
+      Widget? trailing,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppTextField(
         label: label,
         controller: controller,
         keyboardType: keyboardType,
+        trailing: trailing,
         errorText: _error(l10n, which),
         onChanged: (_) => setState(() => _errors = {..._errors}..remove(which)),
       ),
@@ -271,14 +308,46 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           children: [
             ScreenHeader(title: title),
             const SizedBox(height: 12),
-            field(l10n.productNameLabel, _name, ProductField.name),
-            field(l10n.productBrandLabel, _brand, ProductField.brand),
+            if (!editing) ...[
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  l10n.productSaveAsProduct,
+                  style: nunito(15, AppWeights.semiBold, color: palette.ink),
+                ),
+                subtitle: Text(
+                  l10n.productSaveAsProductHint,
+                  style: nunito(13, AppWeights.regular, color: palette.muted),
+                ),
+                value: _saveAsProduct,
+                onChanged: (value) => setState(() {
+                  _saveAsProduct = value ?? true;
+                  // A name error from the other setting no longer applies.
+                  _errors = {..._errors}..remove(ProductField.name);
+                }),
+              ),
+              const SizedBox(height: 12),
+            ],
             field(
-              l10n.productBarcodeLabel,
-              _barcode,
-              ProductField.barcode,
-              keyboardType: TextInputType.number,
+              saving ? l10n.productNameLabel : l10n.productNameOptionalLabel,
+              _name,
+              ProductField.name,
             ),
+            if (saving) ...[
+              field(l10n.productBrandLabel, _brand, ProductField.brand),
+              field(
+                l10n.productBarcodeLabel,
+                _barcode,
+                ProductField.barcode,
+                keyboardType: TextInputType.number,
+                trailing: IconButton(
+                  onPressed: _scanBarcode,
+                  tooltip: l10n.productScanBarcode,
+                  icon: Icon(Icons.photo_camera_outlined, color: palette.muted),
+                ),
+              ),
+            ],
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -320,13 +389,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ProductField.carbs,
               keyboardType: number,
             ),
-            field(
-              l10n.productServingLabel,
-              _serving,
-              ProductField.servingSize,
-              keyboardType: number,
-            ),
-            if (widget.mode != ProductFormMode.entryOnly) ...[
+            if (saving) ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
@@ -343,9 +406,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               const SizedBox(height: 12),
             ],
             PrimaryButton(
-              label: widget.mode == ProductFormMode.entryOnly
-                  ? l10n.productContinue
-                  : l10n.productSave,
+              label: saving
+                  ? l10n.productSave
+                  : valuesOnly
+                  ? l10n.save
+                  : l10n.productContinue,
               onPressed: _busy ? null : _submit,
             ),
             if (widget.mode == ProductFormMode.edit) ...[
