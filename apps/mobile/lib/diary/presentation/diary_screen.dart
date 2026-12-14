@@ -122,7 +122,6 @@ class DiaryScreen extends ConsumerWidget {
                   for (final (index, userMeal) in data.meals.indexed) ...[
                     const SizedBox(height: 12),
                     MealCard(
-                      meal: userMeal,
                       index: index,
                       name: DiaryFormat(
                         l10n,

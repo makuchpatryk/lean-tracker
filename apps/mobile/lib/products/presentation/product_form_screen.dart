@@ -87,9 +87,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _protein;
   late final TextEditingController _fat;
   late final TextEditingController _carbs;
-  late final TextEditingController _serving;
   late ProductUnit _unit;
   late bool _isShared;
+
+  /// The serving size the form was opened with. The form does not ask for it: it only carries it, so an
+  /// edit keeps it.
+  late final double? _servingSize =
+      widget.product?.servingSize ?? widget.initialValues?.servingSize;
 
   /// Create and entry-values modes: on saves a product (name required), off keeps the values only (name
   /// optional). It starts on for a new item and off for an entry that already exists.
@@ -112,7 +116,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _protein = TextEditingController();
     _fat = TextEditingController();
     _carbs = TextEditingController();
-    _serving = TextEditingController();
     _unit = p?.unit ?? widget.initialValues?.unit ?? ProductUnit.g;
     _isShared = p?.isShared ?? false;
     _saveAsProduct = widget.mode == ProductFormMode.create;
@@ -136,24 +139,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _protein.text = format.fieldText(p?.proteinPer100 ?? v?.proteinPer100 ?? 0);
     _fat.text = format.fieldText(p?.fatPer100 ?? v?.fatPer100 ?? 0);
     _carbs.text = format.fieldText(p?.carbsPer100 ?? v?.carbsPer100 ?? 0);
-    final serving = p?.servingSize ?? v?.servingSize;
-    if (serving != null) _serving.text = format.fieldText(serving);
     // An entry typed in without a name carries the placeholder: show an empty field instead.
     if (v != null && v.name != l10n.productUnnamed) _name.text = v.name;
   }
 
   @override
   void dispose() {
-    for (final c in [
-      _name,
-      _brand,
-      _barcode,
-      _kcal,
-      _protein,
-      _fat,
-      _carbs,
-      _serving,
-    ]) {
+    for (final c in [_name, _brand, _barcode, _kcal, _protein, _fat, _carbs]) {
       c.dispose();
     }
     super.dispose();
@@ -168,7 +160,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     protein: _protein.text,
     fat: _fat.text,
     carbs: _carbs.text,
-    servingSize: _serving.text,
+    servingSize: _servingSize?.toStringAsFixed(1) ?? '',
     isShared: _isShared,
   );
 

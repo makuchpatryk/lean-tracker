@@ -17,6 +17,18 @@ void main() {
     });
   });
 
+  group('Meal.tryParse', () {
+    test('accepts an id of 1 to 64 characters', () {
+      expect(Meal.tryParse('a'), const Meal('a'));
+      expect(Meal.tryParse('ż' * 64), Meal('ż' * 64));
+    });
+
+    test('refuses an empty id and one over 64 characters', () {
+      expect(Meal.tryParse(''), isNull);
+      expect(Meal.tryParse('ż' * 65), isNull);
+    });
+  });
+
   group('cleanMealName', () {
     test('trims the name', () {
       expect(cleanMealName('  Brunch  '), 'Brunch');

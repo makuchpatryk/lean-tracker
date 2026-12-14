@@ -25,58 +25,38 @@ class DriftRecentsSyncSource implements SyncSource {
   @override
   String get collection => 'recents';
 
-  Expression<bool> _pending($RecentProductsTable t) =>
-      t.userId.equals(_userId) & t.pending.equals(true);
+  late final _rows = DriftSyncRows<$RecentProductsTable, RecentRow>(
+    db: _db,
+    table: _table,
+    userId: _userId,
+    userIdColumn: (t) => t.userId,
+    pendingColumn: (t) => t.pending,
+    keyColumn: (t) => t.productKey,
+    updatedAtColumn: (t) => t.lastUsedAt,
+  );
 
   @override
-  Stream<int> watchPendingCount() {
-    final count = _table.productKey.count();
-    final query = _db.selectOnly(_table)
-      ..addColumns([count])
-      ..where(_pending(_table));
-    return query.watchSingle().map((row) => row.read(count) ?? 0);
-  }
+  Stream<int> watchPendingCount() => _rows.watchPendingCount();
 
   @override
-  Future<List<SyncRecord>> pending(int limit) async {
-    final query = _db.select(_table)
-      ..where(_pending)
-      ..orderBy([
-        (t) => OrderingTerm.asc(t.lastUsedAt),
-        (t) => OrderingTerm.asc(t.productKey),
-      ])
-      ..limit(limit);
-    return [
-      for (final row in await query.get())
-        SyncRecord(
-          key: row.productKey,
-          updatedAt: row.lastUsedAt.toUtc(),
-          json: _toJson(row),
-        ),
-    ];
-  }
+  Future<List<SyncRecord>> pending(int limit) async => [
+    for (final row in await _rows.pending(limit))
+      SyncRecord(
+        key: row.productKey,
+        updatedAt: row.lastUsedAt.toUtc(),
+        json: _toJson(row),
+      ),
+  ];
 
   @override
-  Future<Set<String>> pendingKeys() async {
-    final query = _db.selectOnly(_table)
-      ..addColumns([_table.productKey])
-      ..where(_pending(_table));
-    return {for (final row in await query.get()) row.read(_table.productKey)!};
-  }
+  Future<Set<String>> pendingKeys() => _rows.pendingKeys();
 
   @override
   String? keyOf(Map<String, Object?> json) => _parse(json)?.productKey;
 
   @override
-  Future<void> markSynced(String key, DateTime updatedAt) async {
-    await (_db.update(_table)..where(
-          (t) =>
-              t.productKey.equals(key) &
-              t.userId.equals(_userId) &
-              t.lastUsedAt.equals(updatedAt),
-        ))
-        .write(const RecentProductsCompanion(pending: Value(false)));
-  }
+  Future<void> markSynced(String key, DateTime updatedAt) =>
+      _rows.markSynced(key, updatedAt);
 
   /// Writes the recent and trims the list to the 20 newest, like the server.
   @override
@@ -103,16 +83,10 @@ class DriftRecentsSyncSource implements SyncSource {
   }
 
   @override
-  Future<void> discard(String key) async {
-    await (_db.delete(
-      _table,
-    )..where((t) => t.productKey.equals(key) & t.userId.equals(_userId))).go();
-  }
+  Future<void> discard(String key) => _rows.delete(key);
 
   @override
-  Future<void> clear() async {
-    await (_db.delete(_table)..where((t) => t.userId.equals(_userId))).go();
-  }
+  Future<void> clear() => _rows.clear();
 
   Map<String, Object?> _toJson(RecentRow row) => SyncRecent(
     productKey: row.productKey,

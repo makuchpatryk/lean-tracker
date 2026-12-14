@@ -21,58 +21,38 @@ class DriftFavoritesSyncSource implements SyncSource {
   @override
   String get collection => 'favorites';
 
-  Expression<bool> _pending($FavoriteProductsTable t) =>
-      t.userId.equals(_userId) & t.pending.equals(true);
+  late final _rows = DriftSyncRows<$FavoriteProductsTable, FavoriteRow>(
+    db: _db,
+    table: _table,
+    userId: _userId,
+    userIdColumn: (t) => t.userId,
+    pendingColumn: (t) => t.pending,
+    keyColumn: (t) => t.productKey,
+    updatedAtColumn: (t) => t.updatedAt,
+  );
 
   @override
-  Stream<int> watchPendingCount() {
-    final count = _table.id.count();
-    final query = _db.selectOnly(_table)
-      ..addColumns([count])
-      ..where(_pending(_table));
-    return query.watchSingle().map((row) => row.read(count) ?? 0);
-  }
+  Stream<int> watchPendingCount() => _rows.watchPendingCount();
 
   @override
-  Future<List<SyncRecord>> pending(int limit) async {
-    final query = _db.select(_table)
-      ..where(_pending)
-      ..orderBy([
-        (t) => OrderingTerm.asc(t.updatedAt),
-        (t) => OrderingTerm.asc(t.productKey),
-      ])
-      ..limit(limit);
-    return [
-      for (final row in await query.get())
-        SyncRecord(
-          key: row.productKey,
-          updatedAt: row.updatedAt.toUtc(),
-          json: _toJson(row),
-        ),
-    ];
-  }
+  Future<List<SyncRecord>> pending(int limit) async => [
+    for (final row in await _rows.pending(limit))
+      SyncRecord(
+        key: row.productKey,
+        updatedAt: row.updatedAt.toUtc(),
+        json: _toJson(row),
+      ),
+  ];
 
   @override
-  Future<Set<String>> pendingKeys() async {
-    final query = _db.selectOnly(_table)
-      ..addColumns([_table.productKey])
-      ..where(_pending(_table));
-    return {for (final row in await query.get()) row.read(_table.productKey)!};
-  }
+  Future<Set<String>> pendingKeys() => _rows.pendingKeys();
 
   @override
   String? keyOf(Map<String, Object?> json) => _parse(json)?.productKey;
 
   @override
-  Future<void> markSynced(String key, DateTime updatedAt) async {
-    await (_db.update(_table)..where(
-          (t) =>
-              t.productKey.equals(key) &
-              t.userId.equals(_userId) &
-              t.updatedAt.equals(updatedAt),
-        ))
-        .write(const FavoriteProductsCompanion(pending: Value(false)));
-  }
+  Future<void> markSynced(String key, DateTime updatedAt) =>
+      _rows.markSynced(key, updatedAt);
 
   /// Writes the favorite under its key: an existing row of the key is overwritten, id included.
   @override
@@ -111,16 +91,10 @@ class DriftFavoritesSyncSource implements SyncSource {
   }
 
   @override
-  Future<void> discard(String key) async {
-    await (_db.delete(
-      _table,
-    )..where((t) => t.productKey.equals(key) & t.userId.equals(_userId))).go();
-  }
+  Future<void> discard(String key) => _rows.delete(key);
 
   @override
-  Future<void> clear() async {
-    await (_db.delete(_table)..where((t) => t.userId.equals(_userId))).go();
-  }
+  Future<void> clear() => _rows.clear();
 
   Map<String, Object?> _toJson(FavoriteRow row) => SyncFavorite(
     id: row.id,

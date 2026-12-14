@@ -38,11 +38,21 @@ type MealValidationError struct {
 
 func (e *MealValidationError) Error() string { return fmt.Sprintf("%s %s", e.Field, e.Reason) }
 
+// mealIDReason is the message of a meal id that breaks the length rule.
+var mealIDReason = fmt.Sprintf("must be %d to %d characters", limits.MealIDMin, limits.MealIDMax)
+
+// ValidMealID reports whether id is a meal id of 1 to 64 characters. The meals of a user need not contain
+// it: an entry may name a meal this server has not seen (BR-005).
+func ValidMealID(id string) bool {
+	n := utf8.RuneCountInString(id)
+	return n >= limits.MealIDMin && n <= limits.MealIDMax
+}
+
 // ValidateMeal checks a meal against the limits: an id of 1 to 64 characters, a name (when set) of 1 to 40
 // characters after trimming, a position from 0 to 999 and an updated_at. Sync input is untrusted.
 func ValidateMeal(m MealRecord) error {
-	if n := utf8.RuneCountInString(m.ID); n < limits.MealIDMin || n > limits.MealIDMax {
-		return &MealValidationError{MealFieldID, fmt.Sprintf("must be %d to %d characters", limits.MealIDMin, limits.MealIDMax)}
+	if !ValidMealID(m.ID) {
+		return &MealValidationError{MealFieldID, mealIDReason}
 	}
 	if m.Name != nil {
 		n := utf8.RuneCountInString(strings.TrimSpace(*m.Name))

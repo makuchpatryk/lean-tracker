@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../account/account.dart';
 import '../auth/auth.dart';
 import '../diary/diary.dart';
-import '../kernel/limits/limits.dart';
 import '../kernel/local_date.dart';
 import '../l10n/app_localizations.dart';
 import '../products/products.dart';
@@ -397,10 +396,7 @@ String? _redirectWithoutMealAndDate(BuildContext _, GoRouterState state) =>
 ({Meal meal, LocalDate date})? _mealAndDate(GoRouterState state) {
   final id =
       state.pathParameters['meal'] ?? state.uri.queryParameters['meal'] ?? '';
-  final meal =
-      id.runes.length >= Limits.mealIdMin && id.runes.length <= Limits.mealIdMax
-      ? Meal(id)
-      : null;
+  final meal = Meal.tryParse(id);
   final date = LocalDate.parseIso(state.uri.queryParameters['date'] ?? '');
   if (meal == null || date == null) return null;
   return (meal: meal, date: date);

@@ -113,8 +113,8 @@ func checkIdentity(e Entry) *ValidationError {
 }
 
 func checkMeal(e Entry) *ValidationError {
-	if n := utf8.RuneCountInString(string(e.Meal)); n < limits.MealIDMin || n > limits.MealIDMax {
-		return &ValidationError{FieldMeal, fmt.Sprintf("must be %d to %d characters", limits.MealIDMin, limits.MealIDMax)}
+	if !ValidMealID(string(e.Meal)) {
+		return &ValidationError{FieldMeal, mealIDReason}
 	}
 	return nil
 }

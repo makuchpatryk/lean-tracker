@@ -26,58 +26,38 @@ class DriftEntriesSyncSource implements SyncSource {
   @override
   String get collection => 'entries';
 
-  Expression<bool> _pending($DiaryEntriesTable t) =>
-      t.userId.equals(_userId) & t.pending.equals(true);
+  late final _rows = DriftSyncRows<$DiaryEntriesTable, DiaryEntryRow>(
+    db: _db,
+    table: _table,
+    userId: _userId,
+    userIdColumn: (t) => t.userId,
+    pendingColumn: (t) => t.pending,
+    keyColumn: (t) => t.id,
+    updatedAtColumn: (t) => t.updatedAt,
+  );
 
   @override
-  Stream<int> watchPendingCount() {
-    final count = _table.id.count();
-    final query = _db.selectOnly(_table)
-      ..addColumns([count])
-      ..where(_pending(_table));
-    return query.watchSingle().map((row) => row.read(count) ?? 0);
-  }
+  Stream<int> watchPendingCount() => _rows.watchPendingCount();
 
   @override
-  Future<List<SyncRecord>> pending(int limit) async {
-    final query = _db.select(_table)
-      ..where(_pending)
-      ..orderBy([
-        (t) => OrderingTerm.asc(t.updatedAt),
-        (t) => OrderingTerm.asc(t.id),
-      ])
-      ..limit(limit);
-    return [
-      for (final row in await query.get())
-        SyncRecord(
-          key: row.id,
-          updatedAt: row.updatedAt.toUtc(),
-          json: _toJson(row),
-        ),
-    ];
-  }
+  Future<List<SyncRecord>> pending(int limit) async => [
+    for (final row in await _rows.pending(limit))
+      SyncRecord(
+        key: row.id,
+        updatedAt: row.updatedAt.toUtc(),
+        json: _toJson(row),
+      ),
+  ];
 
   @override
-  Future<Set<String>> pendingKeys() async {
-    final query = _db.selectOnly(_table)
-      ..addColumns([_table.id])
-      ..where(_pending(_table));
-    return {for (final row in await query.get()) row.read(_table.id)!};
-  }
+  Future<Set<String>> pendingKeys() => _rows.pendingKeys();
 
   @override
   String? keyOf(Map<String, Object?> json) => _parse(json)?.id;
 
   @override
-  Future<void> markSynced(String key, DateTime updatedAt) async {
-    await (_db.update(_table)..where(
-          (t) =>
-              t.id.equals(key) &
-              t.userId.equals(_userId) &
-              t.updatedAt.equals(updatedAt),
-        ))
-        .write(const DiaryEntriesCompanion(pending: Value(false)));
-  }
+  Future<void> markSynced(String key, DateTime updatedAt) =>
+      _rows.markSynced(key, updatedAt);
 
   @override
   Future<void> applyRemote(Map<String, Object?> json) async {
@@ -96,16 +76,10 @@ class DriftEntriesSyncSource implements SyncSource {
   }
 
   @override
-  Future<void> discard(String key) async {
-    await (_db.delete(
-      _table,
-    )..where((t) => t.id.equals(key) & t.userId.equals(_userId))).go();
-  }
+  Future<void> discard(String key) => _rows.delete(key);
 
   @override
-  Future<void> clear() async {
-    await (_db.delete(_table)..where((t) => t.userId.equals(_userId))).go();
-  }
+  Future<void> clear() => _rows.clear();
 
   /// The row as contract JSON. Nothing is checked here: a row the server finds invalid comes back
   /// refused and is dropped, instead of staying pending for ever.
@@ -140,11 +114,7 @@ class DriftEntriesSyncSource implements SyncSource {
       return null;
     }
     final date = LocalDate.parseIso(wire.entryDate);
-    final meal =
-        wire.meal.runes.length >= Limits.mealIdMin &&
-            wire.meal.runes.length <= Limits.mealIdMax
-        ? Meal(wire.meal)
-        : null;
+    final meal = Meal.tryParse(wire.meal);
     final source = EntrySource.values.asNameMap()[wire.source.json];
     final baseUnit = BaseUnit.values.asNameMap()[wire.baseUnit.json];
     final unit = EntryUnit.values.asNameMap()[wire.unit];

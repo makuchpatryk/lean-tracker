@@ -4,7 +4,6 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import '../domain/diary_entry.dart';
-import '../domain/meal.dart';
 import '../domain/nutrition.dart';
 import 'diary_format.dart';
 
@@ -16,7 +15,6 @@ Color mealColor(AppPalette palette, int position) =>
 /// Tapping the card opens the meal's details.
 class MealCard extends StatelessWidget {
   const MealCard({
-    required this.meal,
     required this.index,
     required this.name,
     required this.entries,
@@ -26,8 +24,7 @@ class MealCard extends StatelessWidget {
     super.key,
   });
 
-  /// The meal and its place in the list, which picks its accent.
-  final UserMeal meal;
+  /// The place of the meal in the list, which picks its accent.
   final int index;
   final String name;
   final List<DiaryEntry> entries;

@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart';
 
-import '../../kernel/limits/limits.dart';
 import '../../kernel/local_date.dart';
 import '../application/entry_repository.dart';
 import '../domain/diary_entry.dart';
@@ -153,7 +152,7 @@ class DriftEntryRepository implements EntryRepository {
   /// untrusted boundary, so a damaged row is skipped instead of crashing the Diary.
   DiaryEntry? _toEntry(DiaryEntryRow row) {
     final date = LocalDate.parseIso(row.entryDate);
-    final meal = _isMealId(row.meal) ? Meal(row.meal) : null;
+    final meal = Meal.tryParse(row.meal);
     final baseUnit = BaseUnit.values.asNameMap()[row.baseUnit];
     final source = EntrySource.values.asNameMap()[row.source];
     final unit = EntryUnit.values.asNameMap()[row.unit];
@@ -188,9 +187,4 @@ class DriftEntryRepository implements EntryRepository {
       EntryRejected() => null,
     };
   }
-
-  /// A meal id of 1 to 64 characters; the list of meals does not have to contain it (BR-005).
-  static bool _isMealId(String id) =>
-      id.runes.length >= Limits.mealIdMin &&
-      id.runes.length <= Limits.mealIdMax;
 }

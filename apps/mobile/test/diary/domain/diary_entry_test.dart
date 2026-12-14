@@ -25,8 +25,6 @@ void main() {
       Meal.snack,
       Meal.dinner,
     ]);
-    expect(Meal.lunch.isDefault, isTrue);
-    expect(const Meal('7f0c').isDefault, isFalse);
   });
 
   group('unit rules (BR-006)', () {

@@ -1,6 +1,15 @@
+import '../../kernel/limits/limits.dart';
+
 /// The id of a meal in the user's list (BR-005). A default meal has a fixed id, a custom one a uuid. An
 /// entry holds the id of its meal; the name and the order come from the list ([UserMeal]).
 extension type const Meal(String id) {
+  /// The meal with this id, or null when the id is not 1 to 64 characters. The list of meals does not
+  /// have to contain it (BR-005). Ids from outside (the database, the server, a link) go through here.
+  static Meal? tryParse(String id) =>
+      id.runes.length >= Limits.mealIdMin && id.runes.length <= Limits.mealIdMax
+      ? Meal(id)
+      : null;
+
   /// The five meals every user starts with, in the order the Diary shows them. The ids of the first
   /// four are the ones entries have always used, so older entries keep their meal.
   static const breakfast = Meal('breakfast');
@@ -10,9 +19,6 @@ extension type const Meal(String id) {
   static const dinner = Meal('dinner');
 
   static const defaults = [breakfast, secondBreakfast, lunch, snack, dinner];
-
-  /// True for one of the five meals every user starts with.
-  bool get isDefault => defaults.contains(this);
 }
 
 /// One meal of the user's list: its id, an optional name and its place in the Diary. A default meal
