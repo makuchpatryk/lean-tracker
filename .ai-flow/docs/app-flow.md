@@ -18,7 +18,7 @@ flowchart LR
     direction TB
     UI["Screens<br/>Diary, Summary, Settings"]
     UC["Use cases<br/>(per module)"]
-    Drift[("Drift / SQLite<br/>diary, goals, own products,<br/>favorites, recents, reminders,<br/>sync state")]
+    Drift[("Drift / SQLite<br/>diary, meals, goals, own products,<br/>favorites, recents, reminders,<br/>sync state")]
     Secure[("Secure storage<br/>session tokens")]
     Sync["Sync engine"]
     Notif["Local notifications<br/>(reminders)"]
@@ -109,7 +109,7 @@ flowchart TD
   Set --> Diary
   Goals -->|"yes"| Diary["Diary (bottom tabs:<br/>Diary, Summary, Settings)"]
 
-  Diary --> Add["Add to a meal"]
+  Diary --> Add["Add to a meal<br/>(the user's list, five by default)"]
   Diary --> Meal["Open a meal<br/>edit, delete, copy"]
   Diary --> Day["Change the day<br/>(older days may need a fetch)"]
   Add --> Entry["Entry saved on the device"]
@@ -118,6 +118,7 @@ flowchart TD
   Diary --> Summary["Summary: last 7 days<br/>against the goals"]
   Diary --> Settings["Settings"]
   Settings --> EditGoals["Edit goals"]
+  Settings --> Meals["Meals<br/>add, rename, reorder, delete"]
   Settings --> Rem["Reminders<br/>(up to 3 per day)"]
   Settings --> SyncNow["Sync now / sync status"]
   Settings --> SignOut["Sign out"]
@@ -134,7 +135,7 @@ flowchart TD
   A["Diary: add to a meal"] --> B{"How?"}
   B -->|"Search by name"| S["Search<br/>(at least 2 characters)"]
   B -->|"Scan a barcode"| Sc["Camera reads the code"]
-  B -->|"Own product or manual entry"| F["Form"]
+  B -->|"Add product"| F["Form<br/>(save as a product, or only for this entry)"]
 
   S --> L1["On the device first:<br/>favorites, recents, own products"]
   L1 --> R1{"API reachable?"}
@@ -164,7 +165,7 @@ Order of results (PRD FR-005): own, shared, Open Food Facts. When several produc
 
 ### What gets synced
 
-Collections moved by sync: diary entries, own products, favorites, recents and goals. Each module that owns such rows
+Collections moved by sync: diary entries, meals (the user's list), own products, favorites, recents and goals. Each module that owns such rows
 plugs a `SyncSource` into the generic `sync` module. Products from Open Food Facts are **not** synced: they stay on
 the server and the app reads them through search and barcode requests.
 

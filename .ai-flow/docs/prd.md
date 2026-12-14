@@ -37,12 +37,12 @@
 ## 5. Business Rules
 
 ### BR-001: Single role, data isolation
-- **Rule:** The system must allow a user to read, create, update and delete only the data that user owns. The system must not expose any other user's diary entries, goals, favorites, recents or settings.
+- **Rule:** The system must allow a user to read, create, update and delete only the data that user owns. The system must not expose any other user's diary entries, meals, goals, favorites, recents or settings.
 - **Applies to:** User; all entities except shared products.
 - **Exceptions:** Own products with `is_shared = true` are readable by all authenticated users (see BR-009).
 
 ### BR-002: Daily goals set manually
-- **Rule:** The user must set four daily goals manually: kcal, protein (g), fat (g), carbohydrates (g). The system must not calculate goals from body data. The system must not collect weight, height, age or sex.
+- **Rule:** The user must set four daily goals manually: kcal, protein (g), fat (g), carbohydrates (g). The system must not calculate goals from body data. The system must not collect weight, height, age or sex. While the user types the kcal goal, the form may suggest the three macro goals as a typical share of that energy (20% protein, 30% fat, 50% carbohydrates); this uses no body data, and the user can change every suggested value.
 - **Applies to:** User.
 - **Exceptions:** None.
 
@@ -56,10 +56,10 @@
 - **Applies to:** Diary entries.
 - **Exceptions:** None.
 
-### BR-005: Meal categories
-- **Rule:** Every diary entry must belong to exactly one fixed meal category: `breakfast`, `lunch`, `dinner`, `snack`. The system must not allow custom categories.
-- **Applies to:** Diary entries.
-- **Exceptions:** None.
+### BR-005: Meals
+- **Rule:** Every diary entry must belong to exactly one meal of the user's list. A new user starts with five meals, in this order: Breakfast, Second breakfast, Lunch, Afternoon snack, Dinner (ids `breakfast`, `second_breakfast`, `lunch`, `snack`, `dinner`). The user may add a custom meal, rename any meal (a default one too), change the order and delete any meal but the last. The list has 1 to 10 meals; a name has 1 to 40 characters after trimming. Deleting a meal moves its entries to a meal the user picks, so no entry is lost. The list is synchronized with the account (FR-013, FR-018).
+- **Applies to:** Diary entries, meal list.
+- **Exceptions:** An entry whose meal is not in the list (for example, deleted on another phone) is shown under the first meal of the list; the entry itself is not changed.
 
 ### BR-006: Units
 - **Rule:** The user must enter the quantity of an entry in the product base unit (`g` or `ml`) or in `serving`. The unit `serving` must be available only if the product has `serving_size` defined. Nutrition per entry must be calculated as `value_per_100 * quantity_in_base_unit / 100`, where `quantity_in_base_unit = quantity * serving_size` for `serving`. The system must not convert between g and ml.
@@ -67,13 +67,13 @@
 - **Exceptions:** None.
 
 ### BR-007: Entry nutrition snapshot
-- **Rule:** On saving an entry, the system must copy product name, base unit and values per 100 g/ml into the entry. Later changes to the product must not change existing entries.
+- **Rule:** On saving an entry, the system must copy product name, base unit and values per 100 g/ml into the entry. Later changes to the product must not change existing entries. When an own product is edited (name, unit, values per 100 or serving size) or deleted, the entries logged from it keep their copied name and values but stop being tied to the product: they become entries typed in by hand (`source = manual`, no `source_ref`), and the user can change their values. These entries get a new `updated_at` and are synchronized.
 - **Applies to:** Diary entries.
 - **Exceptions:** None.
 
 ### BR-008: Product not found by barcode
-- **Rule:** If a scanned barcode has no product in Open Food Facts and no own product with that barcode visible to the user, the system must open the own-product form with the barcode pre-filled. The user must enter name and values per 100 g/ml manually.
-- **Applies to:** Barcode scan.
+- **Rule:** If a scanned barcode has no product in Open Food Facts and no own product with that barcode visible to the user, the system must open the add-product form with the barcode pre-filled. The user must enter name and values per 100 g/ml manually. The form has the switch "Save as a product" (on by default): on, it saves a new own product (FR-008); off, nothing is stored as a product, the name is optional and the values are used only for the entry being logged. The add-product button is always available on the add-entry screen, not only after a failed search or scan.
+- **Applies to:** Barcode scan, add-entry screen.
 - **Exceptions:** None.
 
 ### BR-009: Own-product visibility
@@ -112,8 +112,8 @@
 1. User opens the add-entry screen and taps scan.
 2. App scans the barcode.
 3. App looks up the barcode in local storage, then through the API (own and shared products, then Open Food Facts).
-4. App shows product with default quantity and meal category.
-5. User confirms quantity, unit, meal category and date.
+4. App shows product with default quantity and a preselected meal.
+5. User confirms quantity, unit, meal and date.
 6. App saves the entry (BR-007) and updates recents (BR-010).
 - **Statuses & allowed transitions:** N/A.
 - **Exceptions:** product not found → BR-008; network missing and product not stored locally → error `OFFLINE_LOOKUP_UNAVAILABLE` with option to use name search of local products or add own product; scan permission denied → message with link to system settings.
@@ -134,8 +134,8 @@
 - **Related rules:** BR-006, BR-010.
 
 ### BP-004: Copy meal
-1. User opens a meal category of a day and taps copy.
-2. User selects target date and target meal category.
+1. User opens a meal of a day and taps copy.
+2. User selects target date and target meal.
 3. App creates copies of all entries of the source meal in the target (new ids, `updated_at` now).
 - **Exceptions:** source meal empty → copy action disabled.
 - **Related rules:** BR-004, BR-005, BR-007.
@@ -192,7 +192,7 @@
 - Registration and login (email + password, Google, Apple).
 - Daily goals (manual).
 - Barcode scan, name search, own products (private/shared).
-- Diary of the day with fixed meal categories, totals of kcal, protein, fat, carbohydrates, remaining vs goals.
+- Diary of the day with the user's own list of meals (five by default), totals of kcal, protein, fat, carbohydrates, remaining vs goals.
 - Favorites and recents (20).
 - Copy meal.
 - Weekly summary (last 7 days, kcal vs goal).
@@ -211,7 +211,6 @@
 - Premium plan, payments, subscriptions, donations, ads.
 - Goal calculator from body data.
 - Water, weight, exercise tracking.
-- Custom meal categories.
 - Manual theme switch.
 - Server push notifications.
 - Admin role and admin panel.
@@ -234,11 +233,11 @@
 ### UF-002: Diary
 1. App shows today's date with arrows to move days and a date picker.
 2. App shows summary card: consumed / goal for kcal, protein, fat, carbohydrates, and remaining kcal.
-3. App shows four meal sections with entries, per-meal kcal, and a plus button.
+3. App shows one section per meal of the user's list (five by default) with entries, per-meal kcal, and a plus button.
 4. User taps an entry to edit quantity, unit, meal, date, or delete it.
 - **Error states:** save failure locally → "Could not save entry."
 - **Empty states:** meal without entries shows "No entries" and the plus button.
-- **M3 scope:** the Diary has date arrows and a date picker (no 5-day strip), the summary card and four meal cards. Tapping a meal card opens its details (entries, "Add product"; copy meal arrives in M5). Tapping an entry opens the quantity form, where it can be changed or deleted after a confirmation. Entries are created from a debug-only seed product list until the products module (M4). All of it works offline.
+- **M3 scope:** the Diary has date arrows and a date picker (no 5-day strip), the summary card and the meal cards (four fixed meals in M3; the list of meals arrived later, see FR-018). Tapping a meal card opens its details (entries, "Add product"; copy meal arrives in M5). Tapping an entry opens the quantity form, where it can be changed or deleted after a confirmation. Entries are created from a debug-only seed product list until the products module (M4). All of it works offline.
 
 ### UF-003: Add entry
 1. User taps plus in a meal section; app opens add screen with tabs Search, Favorites, Recents and buttons Scan, Own product.
@@ -250,8 +249,9 @@
 
 ### UF-004: Own product
 1. User taps Own product (or arrives from BR-008).
-2. App shows form: name, brand (optional), barcode (optional), base unit (g/ml), kcal, protein, fat, carbohydrates per 100 base unit, serving size (optional), Share with others toggle (off by default).
-3. User saves; product is available for entries.
+2. App shows form: name, brand (optional), barcode (optional; typed or read with the camera), base unit (g/ml), kcal, protein, fat, carbohydrates per 100 base unit, Share with others toggle (off by default), and the switch "Save as a product" (on by default). The form does not ask for a serving size; editing a product keeps the one it has.
+3. User saves; with the switch on the product is available for entries, with it off only the values are used for the entry.
+4. When the user changes the values of an own product, or deletes it, the entries logged from it become entries typed in by hand (BR-007).
 - **Error states:** missing name → "Enter a product name."; value out of range → "Enter a value from 0 to {max}."; barcode already used by the user's own product → "You already have a product with this barcode."
 
 ### UF-005: Weekly summary
@@ -260,10 +260,17 @@
 - **Empty states:** no entries in 7 days → chart with zero bars and average "—".
 
 ### UF-006: Settings
-1. Sections: Goals, Reminders (up to 3 times), Language follows system (no manual switch), Delete account, Sign out.
+1. Sections: Goals, Meals (list of meals, UF-008), Reminders (up to 3 times), Language follows system (no manual switch), Delete account, Sign out.
 - **M2 scope:** the Settings screen has Goals (energy and macros summary, edit button), "Language and theme" ("Follows system settings.") and the button "Sign out". Reminders and Delete account arrive in M7.
 - **M7 delivered:** Reminders (up to 3 daily local notifications, times on the phone only) and Delete account (re-authentication, `DELETE /v1/account`, other phones wipe their data on `ACCOUNT_DELETED`). Architecture: AD17.
 - **Error states:** adding a fourth reminder is disabled with message "Maximum 3 reminders."
+
+### UF-008: Meals list
+1. User opens Settings > Meals; app shows the user's meals in Diary order.
+2. User taps rename, edits the name and saves; or taps "Add meal" and enters a name; or drags a meal to change the order.
+3. User taps delete on a meal; app asks which meal takes its entries, then deletes it and moves the entries.
+- **Error states:** a name that is empty or longer than 40 characters → "Enter a name of 1 to 40 characters."; the list already has 10 meals → "You can have up to 10 meals."; save failure → "Could not save the meals."
+- **Empty states:** N/A (the list always has at least one meal; delete is disabled on the last one).
 
 ## 12. Functional Requirements
 
@@ -280,15 +287,16 @@
 ### FR-002: Daily goals
 - **Implements:** BR-002, BR-003
 - **Description:** The system must store four daily goals per user and allow editing them in Settings.
-- **Inputs / validation:** kcal integer 500–10000; protein, fat, carbohydrates integers 0–1000.
+- **Inputs / validation:** kcal integer 500–10000; protein, fat, carbohydrates integers 0–1000. While a new user types kcal, the macro fields not yet typed are filled with 20% / 30% / 50% of the energy (protein and carbohydrates 4 kcal per g, fat 9), clamped to the range; stored goals being edited are never overwritten.
 - **Edge cases:** goals changes apply to all days (no history of goals).
 - **Acceptance criteria:**
   - Given kcal = 499, when the user saves, then the error "Enter a value from 500 to 10000." is shown.
+  - Given kcal = 2000 typed in the empty form, then protein 100, fat 67 and carbohydrates 250 are suggested.
   - Given valid goals, when the user saves, then the Diary shows the new goals. (The Diary exists from M3; in M2 the saved goals show in Settings → Goals.)
 
 ### FR-003: Diary of the day
 - **Implements:** BR-004, BR-005, BR-015 (totals), goal
-- **Description:** The system must display entries of the selected day grouped by meal category with per-meal and per-day totals of kcal, protein, fat, carbohydrates, and remaining kcal (`goal - consumed`, negative values displayed with minus sign).
+- **Description:** The system must display entries of the selected day grouped by meal of the user's list with per-meal and per-day totals of kcal, protein, fat, carbohydrates, and remaining kcal (`goal - consumed`, negative values displayed with minus sign).
 - **Inputs / validation:** date within any past or future day.
 - **Edge cases:** day without entries shows zeros.
 - **Acceptance criteria:**
@@ -296,8 +304,8 @@
 
 ### FR-004: Entry CRUD
 - **Implements:** BR-003, BR-005, BR-006, BR-007
-- **Description:** The system must create, edit and delete diary entries. Fields: product snapshot, quantity, unit, meal category, entry date.
-- **Inputs / validation:** quantity 0.1–10000, one decimal place; unit in {base unit, serving}; meal in fixed set.
+- **Description:** The system must create, edit and delete diary entries. Fields: product snapshot, quantity, unit, meal (id from the user's list), entry date.
+- **Inputs / validation:** quantity 0.1–10000, one decimal place; unit in {base unit, serving}; meal is an id of 1 to 64 characters; one that is not in the list is shown under the first meal.
 - **Edge cases:** editing an entry must not change the product snapshot except quantity, unit, meal and date.
 - **Acceptance criteria:**
   - Given a product with 200 kcal per 100 g, when the user saves 150 g, then the entry has 300 kcal.
@@ -333,13 +341,14 @@
 
 ### FR-008: Own products
 - **Implements:** BR-008, BR-009, BR-003
-- **Description:** The system must create, edit and delete own products with the `is_shared` toggle (default off).
+- **Description:** The system must create, edit and delete own products with the `is_shared` toggle (default off). Editing the name, unit, values per 100 or serving size of a product, or deleting it, turns the entries logged from it into entries typed in by hand (BR-007). An own product can be edited from every tab of the add-entry screen and from the entry form.
 - **Inputs / validation:** name 1–120 characters; brand 0–80; barcode 8–13 digits; base unit g or ml; kcal 0–9999; protein, fat, carbohydrates 0–100; serving_size 0.1–10000 optional.
-- **Edge cases:** deleting a product must not delete existing entries (BR-007).
+- **Edge cases:** deleting a product must not delete existing entries (BR-007); they stay with their values as entries typed in by hand.
 - **Acceptance criteria:**
   - Given a new product, when saved without changing the toggle, then `is_shared = false`.
   - Given a shared product, when the author sets the toggle off, then other users no longer find it.
   - Given a product used in entries, when deleted, then entries remain.
+  - Given an entry of an own product, when the user changes that product's kcal per 100, then the entry keeps its old values and is an entry typed in by hand.
 
 ### FR-009: Favorites and recents
 - **Implements:** BR-010
@@ -376,6 +385,16 @@
 - **Acceptance criteria:**
   - Given offline mode, when the user adds an entry and later gets network, then the entry appears on the server within 30 s.
   - Given two edits of one entry with different `updated_at`, when both sync, then the later one is stored.
+
+### FR-018: Meals list
+- **Implements:** BR-005, BR-014
+- **Description:** The system must keep a list of meals per user: five defaults on the first start, then add, rename, reorder and delete (UF-008). A default meal without a name of its own shows its translated name (PL, EN); a name the user sets wins and does not change with the language. The list is a synchronized collection `meals` (id, name, position, `updated_at`, `deleted_at`). Deleting a meal sets `deleted_at` and moves its entries to the chosen meal in one transaction; every moved entry gets a new `updated_at` and is synchronized.
+- **Inputs / validation:** 1 to 10 meals; name 1 to 40 characters after trimming; the last meal cannot be deleted.
+- **Edge cases:** two phones of one account create the defaults at the same time → same ids, last writer wins, no duplicates; a meal deleted on phone A while phone B adds an entry to it → the entry is shown under the first meal of the list.
+- **Acceptance criteria:**
+  - Given a new user, when the Diary opens, then it shows Breakfast, Second breakfast, Lunch, Afternoon snack, Dinner in this order.
+  - Given a meal with 3 entries, when the user deletes it and picks Lunch, then the 3 entries are in Lunch and the meal is gone from the list.
+  - Given 10 meals, when the user opens Meals, then adding is disabled.
 
 ### FR-016: Account deletion
 - **Implements:** BP-007, BR-017
@@ -445,7 +464,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | id | uuid | yes | PK | |
 | user_id | uuid | yes | FK users | |
 | entry_date | date | yes | | local date |
-| meal | text | yes | breakfast, lunch, dinner, snack | |
+| meal | text | yes | 1 to 64 characters | id of a meal of the user's list (BR-005); a default meal has a fixed id, a custom one a uuid; no foreign key, so an entry of an unknown meal is allowed |
 | product_name | text | yes | | snapshot |
 | source | text | yes | `off`, `own`, `manual` | |
 | source_ref | text | no | | barcode or product id |
@@ -486,6 +505,17 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | updated_at | timestamptz | yes | | |
 | server_seq | bigint | yes | default `nextval('sync_seq')` | pull cursor, raised on every write (D-77) |
 
+### meals
+| Field | Type | Required | Constraints | Notes |
+|-------|------|----------|-------------|-------|
+| user_id | uuid | yes | PK part | |
+| id | text | yes | PK part, 1 to 64 characters | default meals: `breakfast`, `second_breakfast`, `lunch`, `snack`, `dinner`; custom: uuid |
+| name | text | no | 1 to 40 characters | null = a default meal shows its translated name |
+| position | integer | yes | 0 to 999 | Diary order |
+| updated_at | timestamptz | yes | | |
+| deleted_at | timestamptz | no | | |
+| server_seq | bigint | yes | default `nextval('sync_seq')` | pull cursor, raised on every write (D-77) |
+
 ## 14. Auth & Access Control
 - **Method:** Supabase Auth (email + password, Google, Apple). The Flutter app signs in through `supabase_flutter`. The Go API must verify the Supabase JWT (signature through project JWKS, `exp`, `aud`) on every request and read `user_id` from `sub`.
 - **Session:** Supabase access token with refresh token stored in secure storage; the app refreshes automatically.
@@ -493,7 +523,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 - **Access matrix:**
 | Resource / Action | User (owner) | User (other) |
 |-------------------|--------------|--------------|
-| Own settings, entries, favorites, recents | read/write | none |
+| Own settings, entries, meals, favorites, recents | read/write | none |
 | Own product (private) | read/write | none |
 | Own product (shared) | read/write | read |
 
@@ -633,7 +663,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 | D-9 | Success measured by scan speed (≤ 10 s) and regularity (≥ 5/7 days) | One of the two | User choice |
 | D-10 | AI included as demo with 1 per user per day | Out of scope; "coming soon" button | User choice (overrides source brief's AI scope as a full feature) (deferred to post-MVP, see D-59) |
 | D-11 | OCR moved to post-MVP | OCR in MVP | User choice |
-| D-12 | Fixed meal categories | Single list; custom | User choice |
+| D-12 | Superseded by D-78. Fixed meal categories | Single list; custom | User choice |
 | D-13 | Day starts 00:00 local | Configurable hour | User choice |
 | D-14 | Own products private by default with sharing toggle | Always private; always shared | User choice |
 | D-15 | Units g, ml, serving | g only; g and serving | User choice |
@@ -699,6 +729,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 | D-75 | Superseded by D-77 for the goals (they are edited offline and synced). M3 local data choices: the goals are cached in Drift per user and read when the API is unreachable, while goal edits stay online-only until sync (M6); one device database with `user_id` on every row and one repository per user scope; numbers stored as REAL; entries come from debug-only seed products behind a `ProductSource` port until M4; delete is a soft delete (`deleted_at`) after a confirmation dialog; `drift_flutter` is added to open the database (not in §18); the Diary has no 5-day strip and the quantity form no quick-amount chips | Goals through the API only (breaks BR-014); one database file per user; integer tenths for numbers; a manual product form in M3; a hard delete; `drift` with `path_provider` | User choice; owner-approved `drift_flutter` 2026-11-27 |
 | D-76 | M4 products: Open Food Facts is imported into our Postgres `products` table by `apps/api/cmd/offsync` (JSONL dump, run by hand), in one table with `source` (`off`/`own`) and `manual_fields`, OFF rows have `owner_id` null; a product without name or kcal is stored hidden, listed by `offsync --report` and completed with `offsync --fix`, which protects the field from later imports; a product gone from OFF is soft-deleted; search is one SQL statement ordered own, shared, OFF with a `pg_trgm` index and a statement timeout; the device stores only own products, favorites and recents (Drift schema v2); the full OFF import may exceed the 500 MB Supabase Free limit (D-3, D-4), accepted by the owner and measured before the first hosted import; `mobile_scanner` scans and `app_settings` opens the system settings when the camera is denied; the ODbL attribution is in Settings > About | Live Open Food Facts API (D-49); a separate OFF table; a system user for OFF rows; a scheduled sync; no settings link | Owner choice in M4 planning; `app_settings` approved 2026-12-08 |
 | D-77 | M6 sync: the phone stays local-first and syncs through one generic protocol, `POST /v1/sync/push` (per-record result), `GET /v1/sync/pull?cursor=` (pages of 500 by `server_seq`) and `GET /v1/sync/entries` (older diary history by date range); a record carries `updated_at`, the later one wins as a whole record (recents by `last_used_at`), a time later than the server clock is clamped to now, a tie keeps the server row; a favorite is identified by `(user_id, product_key)`, the server keeps the 20 newest recents; goals live in Drift and travel as one more collection, so `GET`/`PUT /v1/settings` and `POST`/`PUT`/`DELETE /v1/products` are removed (own products are written through sync only); a new device first pulls the last 7 days and backfills older history in the background; manual sign-out syncs, warns about unsent changes and deletes the local data; dates in the contract are `yyyy-MM-dd` strings | Per-resource endpoints; keeping the goals API next to sync; time-of-arrival or field-level merge; a 7-day window after the update | User choice |
+| D-78 | Custom meals (task 07): the user's meals are a list of 1 to 10 with five defaults (Breakfast, Second breakfast, Lunch, Afternoon snack, Dinner), editable (add, rename, reorder, delete); an entry holds the meal id; the list is the synchronized collection `meals`; deleting a meal moves its entries to a chosen meal; reverses BR-005 and D-12 | Fixed four categories; an enum of meals; an id by position | User choice |
 
 ## 21. Open Questions
 None.
@@ -710,6 +741,7 @@ None.
 | Macros | Protein, fat and carbohydrates in grams |
 | OFF | Open Food Facts, open product database with barcode lookup |
 | Entry | One diary record of a product with quantity, unit, meal and date |
+| Meal | One item of the user's list of meals (Breakfast, Lunch, or a custom one); entries belong to a meal by its id |
 | Snapshot | Copy of product name and values stored in an entry |
 | Serving | Unit defined by a product's `serving_size` |
 | OCR | Text recognition of nutrition tables (post-MVP) |
@@ -754,7 +786,7 @@ This section keeps the specification of features deferred by the user. Nothing i
 ### UF-007: AI recognition
 1. User taps AI; app opens camera/gallery picker.
 2. App shows loading state, then proposal list with editable name, weight, values per 100 g.
-3. User taps Confirm, chooses meal category and date; app saves entries.
+3. User taps Confirm, chooses a meal and date; app saves entries.
 - **Error states:** daily limit → "Daily AI limit reached. Try again tomorrow."; monthly limit → "AI is unavailable until next month."; provider error → "Recognition failed. Try again."; offline → button disabled.
 - **Empty states:** AI returns no ingredients → "No food recognized."
 

@@ -1,0 +1,15 @@
+| Id | Date and time | Stage | Event or decision | Result |
+| --- | --- | --- | --- | --- |
+| E1 | 2026-12-14 10:00 | implement | Source: tech-analysis/plan.md (steps 1-2 already ticked, no earlier log) | |
+| E2 | 2026-12-14 10:00 | implement | Decision: workspace: feature branch | feature/07-custom-meals (uncommitted work of steps 1-2 and partial mobile work carried along) |
+| E3 | 2026-12-14 10:00 | implement | Decision: stops: only when something comes up | |
+| E4 | 2026-12-14 10:05 | implement | S3 done: Mobile, dane (drift v5, MealsRepository, meals sync source, sync wiring) | found already in the tree from an earlier unlogged session; verified by reading: meals_table, database.dart v5, drift_schema_v5.json, DriftMealRepository, DriftMealsSyncSource, api_sync, providers; no snapshot (no edit) |
+| E5 | 2026-12-14 10:07 | implement | S4 done: Mobile, domena (Meal, MealList, Add/Rename/Reorder/DeleteMeal, seed) | found in the tree; verified by reading: meal.dart, meal_list.dart, manage_meals.dart; seed lives in DriftMealRepository (epoch, not pending); no snapshot |
+| E6 | 2026-12-14 10:09 | implement | S5 done: Mobile, dziennik (N cards, meal id everywhere) | found in the tree; verified by reading: watch_day, day_totals, copy_meal_screen, diary_format, diary_screen, meal_card, router; no snapshot |
+| E7 | 2026-12-14 10:10 | implement | S6 done: Mobile, ustawienia (ekran Posiłki, PL i EN) | found in the tree; verified by reading: meals_screen.dart, settings_screen onEditMeals, router /settings/meals, l10n keys PL+EN; no snapshot |
+| E8 | 2026-12-14 10:20 | implement | S7 done: Testy | existing: meal_list_test, manage_meals_test, drift_meal_repository_test, drift_meals_sync_source_test, database_migration_test (v4 to v5), day_totals_test, Go meal_test, meals_decode_test, sync_test. Added: test/diary/presentation/meals_screen_test.dart (new), diary_screen_test.dart (custom meals, renamed default in PL), api_sync_test.dart (meals push and pull). Not run |
+| E9 | 2026-12-14 10:30 | implement | S8 done: Docs z listy [docs to update] | files: docs/prd.md (BR-005, BP-004 scope, UF-002, UF-006, new UF-008, FR-003, FR-004, new FR-018, meal field, new meals table, D-12 superseded, D-78, glossary), docs/architecture.md (AD20, module table, sync note), docs/app-flow.md (meals in diagrams and sync collections); no snapshot |
+| E10 | 2026-12-14 21:15 | implement | Decision: checks: tests, lint, types | make test-go, test-dart, lint-go, lint-dart (types = flutter analyze) |
+| E11 | 2026-12-14 11:00 | implement | checks run | lint-go 0 issues; lint-dart (format + analyze --fatal-infos) clean; test-go ok; test-dart 889 passed. Fixed along the way: app_test missing mealRepository override, diary_screen_test counts (5 meals), api_sync_test pull JSON needs `meals`, products database_migration_test version 5, migration v4 to v5 test column names, drift_meal_repository_test seeds first, edit_entry_test used g for a ml product. Go DB tests (make test-go-db) not run |
+| E12 | 2026-12-14 11:02 | implement | finished | steps 3-8 done, none left |
+| E13 | 2026-12-14 21:31 | implement | Decision: headroom: skip | |
