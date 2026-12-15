@@ -974,11 +974,29 @@ abstract class AppLocalizations {
   /// **'Unnamed'**
   String get productUnnamed;
 
-  /// Tooltip of the camera button next to the barcode field of the product form.
+  /// Button of the product form that reads the barcode with the camera when the product has none.
   ///
   /// In en, this message translates to:
   /// **'Scan barcode with the camera'**
   String get productScanBarcode;
+
+  /// Tooltip of the button that replaces the barcode of the product form with a new scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get productRescanBarcode;
+
+  /// Tooltip of the button that clears the barcode of the product form.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove barcode'**
+  String get productRemoveBarcode;
+
+  /// Screen reader label of the barcode shown in the product form; {code} is its digits.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode {code}'**
+  String productBarcodeSemantics(String code);
 
   /// Save button of the own-product form.
   ///

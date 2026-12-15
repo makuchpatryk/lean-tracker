@@ -489,6 +489,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productScanBarcode => 'Scan barcode with the camera';
 
   @override
+  String get productRescanBarcode => 'Scan again';
+
+  @override
+  String get productRemoveBarcode => 'Remove barcode';
+
+  @override
+  String productBarcodeSemantics(String code) {
+    return 'Barcode $code';
+  }
+
+  @override
   String get productSave => 'Save product';
 
   @override
