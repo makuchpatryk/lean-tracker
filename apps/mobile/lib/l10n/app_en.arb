@@ -665,7 +665,24 @@
   },
   "productScanBarcode": "Scan barcode with the camera",
   "@productScanBarcode": {
-    "description": "Tooltip of the camera button next to the barcode field of the product form."
+    "description": "Button of the product form that reads the barcode with the camera when the product has none."
+  },
+  "productRescanBarcode": "Scan again",
+  "@productRescanBarcode": {
+    "description": "Tooltip of the button that replaces the barcode of the product form with a new scan."
+  },
+  "productRemoveBarcode": "Remove barcode",
+  "@productRemoveBarcode": {
+    "description": "Tooltip of the button that clears the barcode of the product form."
+  },
+  "productBarcodeSemantics": "Barcode {code}",
+  "@productBarcodeSemantics": {
+    "description": "Screen reader label of the barcode shown in the product form; {code} is its digits.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   },
   "productSave": "Save product",
   "@productSave": {

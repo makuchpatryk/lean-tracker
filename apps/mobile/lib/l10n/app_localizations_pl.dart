@@ -491,6 +491,17 @@ class AppLocalizationsPl extends AppLocalizations {
   String get productScanBarcode => 'Skanuj kod aparatem';
 
   @override
+  String get productRescanBarcode => 'Skanuj ponownie';
+
+  @override
+  String get productRemoveBarcode => 'Usuń kod';
+
+  @override
+  String productBarcodeSemantics(String code) {
+    return 'Kod kreskowy $code';
+  }
+
+  @override
   String get productSave => 'Zapisz produkt';
 
   @override

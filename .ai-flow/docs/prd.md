@@ -249,7 +249,7 @@
 
 ### UF-004: Own product
 1. User taps Own product (or arrives from BR-008).
-2. App shows form: name, brand (optional), barcode (optional; typed or read with the camera), base unit (g/ml), kcal, protein, fat, carbohydrates per 100 base unit, Share with others toggle (off by default), and the switch "Save as a product" (on by default). The form does not ask for a serving size; editing a product keeps the one it has.
+2. App shows form: name, brand (optional), barcode (optional; read with the camera only, shown as a barcode image with its digits, can be cleared and scanned again), base unit (g/ml), kcal, protein, fat, carbohydrates per 100 base unit, Share with others toggle (off by default), and the switch "Save as a product" (on by default). The form does not ask for a serving size; editing a product keeps the one it has.
 3. User saves; with the switch on the product is available for entries, with it off only the values are used for the entry.
 4. When the user changes the values of an own product, or deletes it, the entries logged from it become entries typed in by hand (BR-007).
 - **Error states:** missing name → "Enter a product name."; value out of range → "Enter a value from 0 to {max}."; barcode already used by the user's own product → "You already have a product with this barcode."

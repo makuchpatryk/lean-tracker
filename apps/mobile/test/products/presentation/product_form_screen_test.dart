@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/products/domain/product.dart';
 import 'package:lean_tracker/products/domain/product_values.dart';
+import 'package:lean_tracker/products/presentation/barcode_view.dart';
 import 'package:lean_tracker/products/presentation/product_form_screen.dart';
 
 import '../product_fakes.dart';
@@ -115,7 +116,20 @@ void main() {
       ),
     );
 
+    expect(find.byType(BarcodeView), findsOneWidget);
     expect(find.text('5901234123457'), findsOneWidget);
+  });
+
+  testWidgets('the barcode cannot be typed in', (tester) async {
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(onValues: (_) {}, onSaved: (_) {}),
+    );
+
+    expect(find.byType(BarcodeView), findsNothing);
+    expect(find.text('Scan barcode with the camera'), findsOneWidget);
+    // Name, brand and the four values: the barcode is not a text field.
+    expect(find.byType(TextField), findsNWidgets(6));
   });
 
   testWidgets(
@@ -314,7 +328,7 @@ void main() {
     expect(find.textContaining('Serving size'), findsNothing);
   });
 
-  testWidgets('the camera button fills the barcode field', (tester) async {
+  testWidgets('the camera button shows the scanned barcode', (tester) async {
     final harness = ProductHarness(
       scanner: fakeScanner(FakeCamera(), const ['5901234123457']),
     );
@@ -324,13 +338,64 @@ void main() {
       harness: harness,
     );
 
-    await tapVisible(tester, find.byTooltip('Scan barcode with the camera'));
+    await tapVisible(tester, find.text('Scan barcode with the camera'));
     await tester.tap(find.text('scan 5901234123457'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(BarcodeView), findsOneWidget);
     expect(find.text('5901234123457'), findsOneWidget);
     expect(find.text('scan 5901234123457'), findsNothing);
   });
+
+  testWidgets('scanning again replaces the barcode', (tester) async {
+    final harness = ProductHarness(
+      scanner: fakeScanner(FakeCamera(), const ['4006381333931']),
+    );
+    await pumpProductScreen(
+      tester,
+      ProductFormScreen.create(
+        onSaved: (_) {},
+        onValues: (_) {},
+        initialBarcode: '5901234123457',
+      ),
+      harness: harness,
+    );
+
+    await tapVisible(tester, find.byTooltip('Scan again'));
+    await tester.tap(find.text('scan 4006381333931'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4006381333931'), findsOneWidget);
+    expect(find.text('5901234123457'), findsNothing);
+  });
+
+  testWidgets(
+    'removing the barcode clears it and saves the product without one',
+    (tester) async {
+      final saved = <Product>[];
+      final harness = ProductHarness(
+        local: FakeLocalProducts(own: [ownProduct(barcode: '5901234123457')]),
+      );
+      await pumpProductScreen(
+        tester,
+        ProductFormScreen.edit(
+          product: ownProduct(barcode: '5901234123457'),
+          onSaved: saved.add,
+          onDeleted: () {},
+        ),
+        harness: harness,
+      );
+
+      await tapVisible(tester, find.byTooltip('Remove barcode'));
+
+      expect(find.byType(BarcodeView), findsNothing);
+      expect(find.text('Scan barcode with the camera'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Save product'));
+
+      expect(saved.single.barcode, isNull);
+    },
+  );
 
   testWidgets('editing a product keeps its serving size', (tester) async {
     final saved = <Product>[];

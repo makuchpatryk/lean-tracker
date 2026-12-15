@@ -11,6 +11,7 @@ import '../application/own_products.dart';
 import '../domain/product.dart';
 import '../domain/product_values.dart';
 import 'barcode_scan_sheet.dart';
+import 'barcode_view.dart';
 import 'product_format.dart';
 import 'product_providers.dart';
 
@@ -30,9 +31,10 @@ enum ProductFormMode {
   entryValues,
 }
 
-/// The own-product form: name, brand, barcode (typed or read with the camera), unit, values per 100 and the
-/// share switch, which is off by default (FR-008, BR-009). The serving size is not asked; an edit keeps the
-/// one the product has. [initialBarcode] pre-fills the barcode after a scan that found nothing (BR-008).
+/// The own-product form: name, brand, barcode (read with the camera only, shown as a barcode and cleared
+/// with a button), unit, values per 100 and the share switch, which is off by default (FR-008, BR-009). The
+/// serving size is not asked; an edit keeps the one the product has. [initialBarcode] pre-fills the barcode
+/// after a scan that found nothing (BR-008).
 class ProductFormScreen extends ConsumerStatefulWidget {
   const ProductFormScreen.create({
     required void Function(Product product) this.onSaved,
@@ -82,13 +84,15 @@ class ProductFormScreen extends ConsumerStatefulWidget {
 class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final TextEditingController _name;
   late final TextEditingController _brand;
-  late final TextEditingController _barcode;
   late final TextEditingController _kcal;
   late final TextEditingController _protein;
   late final TextEditingController _fat;
   late final TextEditingController _carbs;
   late ProductUnit _unit;
   late bool _isShared;
+
+  /// The digits of the barcode; empty when the product has none. Only the camera sets it.
+  late String _barcode;
 
   /// The serving size the form was opened with. The form does not ask for it: it only carries it, so an
   /// edit keeps it.
@@ -109,9 +113,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     // An entry-values form fills the name in didChangeDependencies: its placeholder name is text.
     _name = TextEditingController(text: p?.name ?? '');
     _brand = TextEditingController(text: p?.brand ?? '');
-    _barcode = TextEditingController(
-      text: p?.barcode ?? widget.initialBarcode ?? '',
-    );
+    _barcode = p?.barcode ?? widget.initialBarcode ?? '';
     _kcal = TextEditingController();
     _protein = TextEditingController();
     _fat = TextEditingController();
@@ -145,7 +147,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _brand, _barcode, _kcal, _protein, _fat, _carbs]) {
+    for (final c in [_name, _brand, _kcal, _protein, _fat, _carbs]) {
       c.dispose();
     }
     super.dispose();
@@ -154,7 +156,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   ProductDraft _draft({String? name}) => ProductDraft(
     name: name ?? _name.text,
     brand: _brand.text,
-    barcode: _barcode.text,
+    barcode: _barcode,
     unit: _unit,
     kcal: _kcal.text,
     protein: _protein.text,
@@ -190,14 +192,73 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
-  /// Reads a barcode with the camera into the barcode field.
+  /// Reads a barcode with the camera; it replaces the one the form has.
   Future<void> _scanBarcode() async {
     final code = await showBarcodeScanSheet(context);
     if (code == null || !mounted) return;
     setState(() {
-      _barcode.text = code;
+      _barcode = code;
       _errors = {..._errors}..remove(ProductField.barcode);
     });
+  }
+
+  void _clearBarcode() => setState(() {
+    _barcode = '';
+    _errors = {..._errors}..remove(ProductField.barcode);
+  });
+
+  /// The barcode of the product: a button to scan one while there is none, otherwise the code as a barcode
+  /// with buttons to scan again and to remove it. The digits cannot be typed or edited.
+  Widget _barcodeSection(AppLocalizations l10n, AppPalette palette) {
+    final error = _error(l10n, ProductField.barcode);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.productBarcodeLabel,
+            style: nunito(13, AppWeights.semiBold, color: palette.muted),
+          ),
+          const SizedBox(height: 8),
+          if (_barcode.isEmpty)
+            SecondaryButton(
+              label: l10n.productScanBarcode,
+              onPressed: _scanBarcode,
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: BarcodeView(code: _barcode)),
+                Column(
+                  children: [
+                    IconButton(
+                      onPressed: _scanBarcode,
+                      tooltip: l10n.productRescanBarcode,
+                      icon: Icon(
+                        Icons.photo_camera_outlined,
+                        color: palette.muted,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _clearBarcode,
+                      tooltip: l10n.productRemoveBarcode,
+                      icon: Icon(Icons.close, color: palette.muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          if (error != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              error,
+              style: nunito(13, AppWeights.regular, color: palette.error),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   void _handle(OwnProductResult? result) {
@@ -288,14 +349,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       TextEditingController controller,
       ProductField which, {
       TextInputType? keyboardType,
-      Widget? trailing,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppTextField(
         label: label,
         controller: controller,
         keyboardType: keyboardType,
-        trailing: trailing,
         errorText: _error(l10n, which),
         onChanged: (_) => setState(() => _errors = {..._errors}..remove(which)),
       ),
@@ -336,17 +395,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             ),
             if (saving) ...[
               field(l10n.productBrandLabel, _brand, ProductField.brand),
-              field(
-                l10n.productBarcodeLabel,
-                _barcode,
-                ProductField.barcode,
-                keyboardType: TextInputType.number,
-                trailing: IconButton(
-                  onPressed: _scanBarcode,
-                  tooltip: l10n.productScanBarcode,
-                  icon: Icon(Icons.photo_camera_outlined, color: palette.muted),
-                ),
-              ),
+              _barcodeSection(l10n, palette),
             ],
             Wrap(
               spacing: 8,
