@@ -5,7 +5,7 @@ AuthSettings settingsFor(String provider) => AuthSettings(
   provider: provider,
   url: 'http://10.0.2.2:54321',
   publicKey: 'public-key',
-  callbackUrl: 'io.github.example.leantracker://auth-callback',
+  callbackUrl: 'io.github.makuchpatryk.leantracker://auth-callback',
 );
 
 void main() {

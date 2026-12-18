@@ -293,7 +293,7 @@ When the emulator and the phone are connected at the same time, always pass `-d`
 
 Locally, all emails (sign-up confirmation, password reset) go to Mailpit at `http://127.0.0.1:8025`, reachable only from
 the laptop. Open links on the laptop. The browser will show an error when redirecting to
-`io.github.example.leantracker://auth-callback`, but the account is already confirmed.
+`io.github.makuchpatryk.leantracker://auth-callback`, but the account is already confirmed.
 
 ## Common problems
 

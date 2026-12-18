@@ -43,7 +43,7 @@ void main() {
   test('auth callback URL is the registered deep link (PRD D-72)', () {
     expect(
       AppConfig.authCallbackUrl,
-      'io.github.example.leantracker://auth-callback',
+      'io.github.makuchpatryk.leantracker://auth-callback',
     );
   });
 }

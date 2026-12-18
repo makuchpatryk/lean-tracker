@@ -1,4 +1,4 @@
-package io.github.example.leantracker
+package io.github.makuchpatryk.leantracker
 
 import io.flutter.embedding.android.FlutterActivity
 

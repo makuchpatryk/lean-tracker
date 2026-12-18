@@ -15,7 +15,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.example.leantracker"
+    namespace = "io.github.makuchpatryk.leantracker"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "io.github.example.leantracker"
+        applicationId = "io.github.makuchpatryk.leantracker"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29
