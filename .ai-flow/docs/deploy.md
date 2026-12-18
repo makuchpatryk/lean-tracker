@@ -11,7 +11,7 @@ Claude (and any script in the repo) never deploys, never uploads to a store and 
 | Environment | API | Database and auth | Mobile |
 | --- | --- | --- | --- |
 | local | `make run-api` (Docker, port 8080) | `make up` / `make db-migrate` (`supabase/postgres`, local GoTrue) | `--dart-define-from-file=env/local.json` |
-| `test` | Cloud Run service `CLOUD_RUN_SERVICE` | one hosted Supabase project (Free plan) | TestFlight and Google Play internal testing |
+| `test` | Cloud Run service `CLOUD_RUN_SERVICE` | one hosted Supabase project (Free plan) | signed APK in a GitHub Release (Google Play and TestFlight later) |
 
 ## Pipelines
 
@@ -19,7 +19,7 @@ Claude (and any script in the repo) never deploys, never uploads to a store and 
 | --- | --- | --- |
 | `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test, and the same migrations and Go DB tests on plain `postgres:17`: `make test-portable-schema`) |
 | `deploy-api.yml` | manual (`workflow_dispatch`), on `main` | `test` -> `migrate` -> `build-push` -> `deploy` (each job `needs` the previous one; one deploy at a time) |
-| `build-mobile.yml` | manual, on `main` | job `android` (app bundle -> Google Play internal) and job `ios` (ipa -> TestFlight); the build number is the run number |
+| `build-mobile.yml` | manual, on `main` | job `android`: signed APK -> GitHub Release `build-<run number>`; the build number is the run number. The Google Play and TestFlight jobs were removed for now (restore them from the git history of the file) |
 
 Make the CI jobs block merging: GitHub -> Settings -> Branches -> rule for `main` -> require status checks `contract`, `secrets`, `lint`, `test`, `test-db`. This is a repository setting, not code.
 
@@ -50,13 +50,13 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 | `AUTH_URL` | `build-mobile` | supabase: the project URL `https://<ref>.supabase.co` |
 | `AUTH_PUBLIC_KEY` | `build-mobile` | supabase: the anon (publishable) key; public by design but kept here with the rest. |
 | `GCP_SA_KEY` | `deploy-api` | JSON key of the deploy service account (roles below). |
-| `ANDROID_KEYSTORE_BASE64` | `build-mobile` | upload keystore, `base64 -w0 upload.jks` |
+| `ANDROID_KEYSTORE_BASE64` | `build-mobile` | signing keystore, `base64 -w0 upload.jks` (create it with the `keytool` command in step 6.2; keep the file, a new key means users must uninstall the app first) |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-mobile` | keystore passwords and key alias |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | `build-mobile` | JSON key of the Play service account |
-| `IOS_CERT_P12_BASE64` | `build-mobile` | Apple Distribution certificate with its private key, `base64 -i cert.p12` |
-| `IOS_CERT_PASSWORD` | `build-mobile` | password of that `.p12` |
-| `IOS_PROFILE_BASE64` | `build-mobile` | App Store provisioning profile for the bundle id, `base64 -i profile.mobileprovision` |
-| `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID`, `APP_STORE_API_KEY_P8` | `build-mobile` | App Store Connect API key (role App Manager) used for the TestFlight upload |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | none for now | JSON key of the Play service account (only when the Google Play job is restored) |
+| `IOS_CERT_P12_BASE64` | none for now | Apple Distribution certificate with its private key, `base64 -i cert.p12` (only when the TestFlight job is restored) |
+| `IOS_CERT_PASSWORD` | none for now | password of that `.p12` |
+| `IOS_PROFILE_BASE64` | none for now | App Store provisioning profile for the bundle id, `base64 -i profile.mobileprovision` |
+| `APP_STORE_API_KEY_ID`, `APP_STORE_API_ISSUER_ID`, `APP_STORE_API_KEY_P8` | none for now | App Store Connect API key (role App Manager) used for the TestFlight upload |
 
 ### Variables (not secret)
 
@@ -108,7 +108,9 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 
 See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `main`.
 
-### 5. Apple (TestFlight)
+### 5. Apple (TestFlight) - postponed
+
+Not needed now: the mobile workflow builds only the Android APK.
 
 1. Apple Developer Program membership.
 2. Register the App ID (bundle id from step 1) and create the app in App Store Connect.
@@ -118,7 +120,9 @@ See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `ma
 6. Privacy policy: publish `.ai-flow/docs/privacy-policy.md` (fill `{{CONTACT_NAME}}`, `{{CONTACT_EMAIL}}`, `{{DATE}}` first) at a public URL, for example GitHub Pages, and enter the URL in App Store Connect.
 7. External testers (friends outside your team): add a TestFlight group; the first build of a version goes through Apple's beta review, which can take a day or more.
 
-### 6. Google Play (internal testing)
+### 6. Android signing key (Google Play postponed)
+
+For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for Google Play later.
 
 1. Play Console developer account; create the app with the package name from step 1.
 2. Generate the upload key: `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`; keep the file and passwords safe (a password manager), never in the repo. Store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Use Play App Signing.
@@ -147,12 +151,12 @@ See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `ma
 
 1. Make sure the API is deployed and `API_BASE_URL` is set.
 2. Actions -> **Build mobile** -> Run workflow on `main`.
-3. Android lands in Google Play internal testing, iOS in TestFlight (processing in App Store Connect takes some minutes). Invite testers in each store.
+3. The workflow builds a signed APK and publishes it as the GitHub Release `build-<run number>` (asset `lean-tracker-<run number>.apk`). On the phone: open the release page, download the APK and install it (allow "install unknown apps" for the browser once). The repository is public, so the APK is downloadable by anyone with the link; it holds only the public anon key and the API URL. An update installs over the previous build only when it is signed with the same keystore.
 
 ### Rollback
 
 - **API:** run **Deploy API** with `image_tag` = a previous commit SHA that is in Artifact Registry (`gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repository>`). Tests, migrations and the build are skipped; only that image is deployed. The database stays on the newer schema (hence backward-compatible migrations).
-- **Mobile:** upload a newer build; stores do not roll back. Remove a bad build from the testing track in the store console.
+- **Mobile:** run **Build mobile** again (a newer build); an older APK cannot be installed over a newer one. Delete a bad build from GitHub -> Releases.
 
 ## Open Food Facts import
 
