@@ -14,7 +14,7 @@ abstract final class AppConfig {
   /// Deep link the identity service redirects to after an email link or OAuth (PRD D-72). Registered in
   /// the Android manifest and in Info.plist, and allowed in the Auth redirect URLs.
   static const authCallbackUrl =
-      'io.github.example.leantracker://auth-callback';
+      'io.github.makuchpatryk.leantracker://auth-callback';
 
   /// Names of the keys that are not set. Never contains values.
   static List<String> get missingKeys => missingConfigKeys({

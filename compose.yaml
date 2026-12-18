@@ -43,8 +43,8 @@ services:
       API_EXTERNAL_URL: http://127.0.0.1:${AUTH_GATEWAY_PORT:-54321}/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres?search_path=auth # local only, not a secret
-      GOTRUE_SITE_URL: ${AUTH_REDIRECT_URL:-io.github.example.leantracker://auth-callback}
-      GOTRUE_URI_ALLOW_LIST: ${AUTH_REDIRECT_URL:-io.github.example.leantracker://auth-callback}
+      GOTRUE_SITE_URL: ${AUTH_REDIRECT_URL:-io.github.makuchpatryk.leantracker://auth-callback}
+      GOTRUE_URI_ALLOW_LIST: ${AUTH_REDIRECT_URL:-io.github.makuchpatryk.leantracker://auth-callback}
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "8"

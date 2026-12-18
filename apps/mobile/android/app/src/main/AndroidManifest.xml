@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="io.github.example.leantracker" android:host="auth-callback"/>
+                <data android:scheme="io.github.makuchpatryk.leantracker" android:host="auth-callback"/>
             </intent-filter>
         </activity>
         <!-- flutter_local_notifications: shows the scheduled reminders and reschedules them after boot or an app update. -->

@@ -88,7 +88,7 @@ flowchart TD
 
 - The guard runs again whenever the auth status or the goals status changes, so the right screen follows the state
   by itself (sign-in, sign-out, email link, goals saved).
-- Links in confirmation and reset emails open the app through the deep link `io.github.example.leantracker://auth-callback`.
+- Links in confirmation and reset emails open the app through the deep link `io.github.makuchpatryk.leantracker://auth-callback`.
   The auth SDK exchanges the code and the guard picks the screen.
 - If the goals cannot be loaded (for example a fresh install with no network), the Start screen shows
   "no connection" and a Retry button. Retry runs a sync, because the first pull brings the goals.
