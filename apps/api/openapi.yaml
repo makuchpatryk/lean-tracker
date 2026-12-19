@@ -91,7 +91,7 @@ paths:
       operationId: deleteAccount
       summary: Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
       description: >
-        Deletes the user's rows (own products, diary entries, favorites, recents, settings) and marks the account
+        Deletes the user's rows (own products, diary entries, meals, favorites, recents, settings) and marks the account
         deleted in one transaction, then deletes the user at the auth provider. From then on every other operation
         answers 401 ACCOUNT_DELETED for the user's tokens; this one stays open, so repeating it finishes a deletion
         that stopped half way: no rows left and an auth user already gone both count as success. The caller is the
