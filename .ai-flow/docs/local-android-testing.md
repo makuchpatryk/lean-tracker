@@ -67,8 +67,8 @@ flowchart TD
 ## What happens when you use the app
 
 The app is offline-first: diary entries are first saved to the local database on the device (Drift/SQLite), and sync
-sends them to the server later. The API does not call Open Food Facts at runtime. Products are already in the `products`
-table (imported with `offsync`).
+sends them to the server later. The API asks Open Food Facts live for name search and barcodes (it stores nothing from it; the phone keeps a cache).
+Without network access to Open Food Facts the search shows own and shared products and a notice.
 
 ### 1. Sign-up and sign-in
 
@@ -233,8 +233,8 @@ Or sign up in the app and open the link from Mailpit (`http://127.0.0.1:8025`).
 
 ### 6. Open Food Facts products (optional)
 
-The `products` table starts empty. The import is run by hand with `offsync`, see
-`.ai-flow/docs/deploy.md`, section *Open Food Facts import*. The full dump is about 14 GB; a sample is enough for testing.
+No import is needed: the API asks Open Food Facts live (see `.ai-flow/docs/deploy.md`, section *Open Food Facts (live lookup)*).
+To test the cache offline, search or scan once while online, then switch the network off.
 
 ## Daily start: emulator
 
