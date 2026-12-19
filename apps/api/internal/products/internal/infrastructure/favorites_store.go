@@ -26,6 +26,7 @@ type FavoritesStore struct{}
 func NewFavoritesStore() *FavoritesStore { return &FavoritesStore{} }
 
 var _ sync.Store = (*FavoritesStore)(nil)
+var _ sync.Counter = (*FavoritesStore)(nil)
 
 // Collection implements sync.Store.
 func (*FavoritesStore) Collection() sync.Collection { return sync.Favorites }
@@ -76,6 +77,15 @@ where user_id = $1 and product_key = any($2::text[])`, userID, keys)
 		out[rec.Key] = rec
 	}
 	return out, rows.Err()
+}
+
+// Count implements sync.Counter: the favorites of the user, deleted rows included (SEC1).
+func (*FavoritesStore) Count(ctx context.Context, q sync.Querier, userID string) (int, error) {
+	var n int
+	if err := q.QueryRow(ctx, `select count(*) from public.favorites where user_id = $1`, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("products: count favorites: %w", err)
+	}
+	return n, nil
 }
 
 // Put implements sync.Store. The conflict target is the key; the stored id stays. An id that already

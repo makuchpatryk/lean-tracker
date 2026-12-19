@@ -3,6 +3,7 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,7 @@ import (
 // DB is what the repository needs from the database; *pgxpool.Pool satisfies it.
 type DB interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // UserData implements application.UserData on Postgres.
@@ -46,6 +48,19 @@ var deletes = []string{
 // a user the registry has not seen yet.
 const tombstoneSQL = `insert into public.users (id, deleted_at) values ($1::uuid, now())
   on conflict (id) do update set deleted_at = coalesce(public.users.deleted_at, excluded.deleted_at)`
+
+// IsDeleted implements application.UserData. A user the registry has not seen is not deleted.
+func (u *UserData) IsDeleted(ctx context.Context, userID string) (bool, error) {
+	var deleted bool
+	err := u.db.QueryRow(ctx, `select deleted_at is not null from public.users where id = $1::uuid`, userID).Scan(&deleted)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read account state: %w", err)
+	}
+	return deleted, nil
+}
 
 // DeleteAll implements application.UserData: the lock, every delete and the tombstone run in one
 // transaction.

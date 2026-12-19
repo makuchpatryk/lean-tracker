@@ -9,14 +9,24 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
       interval: 2s
       retries: 30
+  # Per-user rate limits (SEC1, SEC2). Hosted, the API uses Upstash; locally this stands in for it. Local only: no
+  # password, bound to localhost so nothing else on the network can reach it.
+  redis:
+    image: redis:7.4.2-alpine
+    ports: ["127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
   api:
     profiles: ["app"]
     build: ./apps/api
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
     ports: ["${PORT:-8080}:${PORT:-8080}"]
     environment:
       PORT: ${PORT:-8080}
       DATABASE_URL: postgres://postgres:postgres@db:5432/postgres?sslmode=disable
+      REDIS_URL: redis://redis:6379
       # The local auth provider is Supabase Auth (GoTrue) behind the gateway (profile `auth`). With profile `app`
       # alone this host does not resolve: the API still starts and rejects every token.
       AUTH_PROVIDER: ${AUTH_PROVIDER:-supabase}

@@ -224,3 +224,37 @@ func TestDeleteAllOfAUserWithoutARowMarksTheAccountDeleted(t *testing.T) {
 		t.Fatal("deleted_at is null, want the account marked deleted")
 	}
 }
+
+func TestIsDeletedFollowsTheAccountState(t *testing.T) { // SEC3: a deleted account finishes without a fresh sign-in
+	pool := freshDatabase(t)
+	user := newUser(t, pool)
+	data := infrastructure.NewUserData(pool)
+
+	before, err := data.IsDeleted(context.Background(), user)
+	if err != nil || before {
+		t.Fatalf("live account: IsDeleted() = %v, %v; want false", before, err)
+	}
+	if err := data.DeleteAll(context.Background(), user); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := data.IsDeleted(context.Background(), user)
+
+	if err != nil || !after {
+		t.Fatalf("deleted account: IsDeleted() = %v, %v; want true", after, err)
+	}
+}
+
+func TestIsDeletedIsFalseForAUserTheRegistryHasNotSeen(t *testing.T) {
+	pool := freshDatabase(t)
+	var user string
+	if err := pool.QueryRow(context.Background(), `select gen_random_uuid()::text`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := infrastructure.NewUserData(pool).IsDeleted(context.Background(), user)
+
+	if err != nil || got {
+		t.Fatalf("IsDeleted() = %v, %v; want false, nil", got, err)
+	}
+}

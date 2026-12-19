@@ -10,18 +10,24 @@ Claude (and any script in the repo) never deploys, never uploads to a store and 
 
 | Environment | API | Database and auth | Mobile |
 | --- | --- | --- | --- |
-| local | `make run-api` (Docker, port 8080) | `make up` / `make db-migrate` (`supabase/postgres`, local GoTrue) | `--dart-define-from-file=env/local.json` |
+| local | `make run-api` (Docker, port 8080) | `make up` / `make db-migrate` (`supabase/postgres`, local GoTrue, local Redis) | `--dart-define-from-file=env/local.json` |
 | `test` | Cloud Run service `CLOUD_RUN_SERVICE` | one hosted Supabase project (Free plan) | signed APK in a GitHub Release (Google Play and TestFlight later) |
 
 ## Pipelines
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test, and the same migrations and Go DB tests on plain `postgres:17`: `make test-portable-schema`) |
+| `ci.yml` | every push to `main` and every pull request | jobs `contract`, `secrets` (gitleaks over the whole history), `vuln` (`govulncheck` and `osv-scanner`, see "Dependency scan"), `lint`, `test`, `test-db` (migrated Postgres, Go DB tests, migration runner test, and the same migrations and Go DB tests on plain `postgres:17`: `make test-portable-schema`) |
 | `deploy-api.yml` | manual (`workflow_dispatch`), on `main` | `test` -> `migrate` -> `build-push` -> `deploy` (each job `needs` the previous one; one deploy at a time) |
 | `build-mobile.yml` | manual, on `main` | job `android`: signed APK -> GitHub Release `build-<run number>`; the build number is the run number. The Google Play and TestFlight jobs were removed for now (restore them from the git history of the file) |
 
-Make the CI jobs block merging: GitHub -> Settings -> Branches -> rule for `main` -> require status checks `contract`, `secrets`, `lint`, `test`, `test-db`. This is a repository setting, not code.
+Make the CI jobs block merging: GitHub -> Settings -> Branches -> rule for `main` -> require status checks `contract`, `secrets`, `vuln`, `lint`, `test`, `test-db`. This is a repository setting, not code.
+
+### Dependency scan and updates
+
+`make vuln` checks the dependencies for known vulnerabilities: `govulncheck` (version `GOVULNCHECK_VERSION` in the `Makefile`, run inside `GO_IMAGE`) on the Go module, and `osv-scanner` (image `OSV_SCANNER_IMAGE`) on `apps/mobile/pubspec.lock`. It needs the network and fails the CI job `vuln` on a finding. `govulncheck` reports only vulnerable code the API can reach; a finding in `osv-scanner` is a package version, so read it before deciding.
+
+`.github/dependabot.yml` opens weekly pull requests for the Go module (`apps/api`), the Dart packages (`apps/mobile`), the GitHub Actions and the Docker base image (`apps/api/Dockerfile`). Every action is pinned to a full commit SHA with its version in a comment; Dependabot updates both. A Dependabot bump of the `golang` tag in the `Dockerfile` must be matched by `GO_IMAGE` in the `Makefile` and `go.mod` (they follow each other), so do it by hand in one commit. Each update goes through the same CI as any pull request.
 
 ### Secret scan
 
@@ -42,6 +48,7 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 | Name | Used by | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | `deploy-api` (migrations and the Cloud Run env) | Supabase **pooler** URL in **session mode** (port 5432): `postgres://postgres.<ref>:<db password>@<pooler host>:5432/postgres`. GitHub runners have only IPv4, the direct host is IPv6 only. |
+| `REDIS_URL` | `deploy-api` (Cloud Run env) | Upstash Redis URL of the per-user rate limits (SEC1, SEC2): `rediss://default:<password>@<host>:6379`. Holds a password, so it is a secret. The API does not start without it. Create it before the next run of **Deploy API** (step 3b). |
 | `AUTH_PROVIDER` | `deploy-api`, `build-mobile` | `supabase` (the only provider with adapters today; not secret, kept with the rest). |
 | `AUTH_JWKS_URL` | `deploy-api` (Cloud Run env) | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_AUDIENCE` | `deploy-api` (Cloud Run env) | Optional: the required `aud` of access tokens. Not set: `authenticated` (Supabase). |
@@ -107,9 +114,18 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
 5. Set the variables from the table above. The service is created by the first run of `deploy-api`.
 
+### 3b. Upstash (Redis)
+
+The API counts pushes and Open Food Facts calls per user in a shared Redis (AD13, AD16). Free of a fixed cost: the Upstash pay-as-you-go plan.
+
+1. Create a Redis database at Upstash in an EU region (the privacy policy names Upstash as a processor with a region in the EU). TLS on.
+2. Copy the `rediss://` connection URL (it holds the password) into the GitHub secret `REDIS_URL`.
+3. Set a monthly budget in the Upstash dashboard, so an attack on the push route costs at most that (20 pushes a minute per account is about 5 USD a month at pay-as-you-go).
+4. If Upstash does not answer, a push is refused with 503 and the phone retries later; a search or scan still answers from own and shared products with `off_unavailable = true`.
+
 ### 4. Branch protection
 
-See "Pipelines": require `contract`, `secrets`, `lint`, `test`, `test-db` on `main`.
+See "Pipelines": require `contract`, `secrets`, `vuln`, `lint`, `test`, `test-db` on `main`.
 
 ### 5. Apple (TestFlight) - postponed
 
@@ -167,7 +183,7 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 
 The API asks Open Food Facts live and stores none of its products (ARCHITECTURE AD13). There is no import, so the hosted database starts with own and shared products only and nothing has to be loaded by hand.
 
-- **Limits.** The API keeps an in-memory cache and a brake towards Open Food Facts; their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs a shared brake first (a separate task).
+- **Limits.** The API keeps an in-memory cache and a global brake towards Open Food Facts (30 searches and 80 codes a minute); their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs the cache and the global brake in the shared Redis first (a separate task). On top of the brake each user has a budget of 15 searches and 30 codes a minute, counted in Redis (`REDIS_URL`), so one account cannot use up the brake. **Check the limits with Open Food Facts before the first public use**: they document 10 searches and 100 product reads a minute per IP, and the search brake is above that.
 - **Contact.** Optional repository variable `OFF_CONTACT` (for example an email address): it goes into the User-Agent of the calls (`LeanTracker/1.0 (<contact>)`). Empty leaves the parentheses out. Open Food Facts asks every client to name itself, so set it before the first public use.
 - **Migration `0009`** deletes the Open Food Facts rows the old import wrote (none on a fresh hosted database) and drops their unique index.
 
@@ -198,11 +214,12 @@ Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one
 
 - **Database.** Any Postgres 13+ with the `pg_trgm` extension (the migrations create it; the role needs the right to). Point `DATABASE_URL` at it and run the migrations (`make db-migrate-remote`). The guarded `revoke` blocks skip the Supabase roles where they do not exist. `make test-portable-schema` proves the schema on plain Postgres.
 - **Auth provider.** The provider must issue JWTs signed with ES256 or RS256, published as a JWKS, with a UUID `sub`. Then:
+  0. Tokens: the account deletion asks for a recent sign-in, so the provider's access token must carry the sign-in time as an `auth_time` claim (seconds since the epoch) or as `amr` entries with a `timestamp` (what Supabase issues). A provider with neither makes `DELETE /v1/account` answer 403 `REAUTH_REQUIRED` for every user.
   1. API: a new adapter of `application.AuthAdmin` in `apps/api/internal/account/internal/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`.
   2. Mobile: a new `AuthAdapter` and a new `AuthProvider` value with its cases in `initAuth` and `createAuthGateway` (`apps/mobile/lib/auth/infrastructure/auth_factory.dart`); set `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_PUBLIC_KEY` in the build.
   3. Users: the user ids are the provider's `sub`; existing rows in `public.users` keep working only if the new provider keeps the same ids. Otherwise the users start empty.
 
 ## What Claude may run
 
-- Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `test-portable-schema`, `secret-scan`), and the scripts above against local services.
+- Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `test-portable-schema`, `secret-scan`, `vuln`), and the scripts above against local services.
 - Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and any Open Food Facts import tool against a hosted database.

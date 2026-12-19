@@ -38,6 +38,15 @@ abstract final class Limits {
   static const int syncPushMax = 500;
   static const int syncPageMax = 500;
 
+  /// Per-user caps the API enforces on sync (SEC1): rows one user may hold (deleted rows counted) and pushes
+  /// per minute; held equal to `x-user-limits` of the SyncPush schema. The app does not enforce them: a refused
+  /// push keeps its pending rows.
+  static const int syncEntriesMax = 10000;
+  static const int syncOwnProductsMax = 2000;
+  static const int syncFavoritesMax = 2000;
+  static const int syncMealsMax = 100;
+  static const int syncPushPerMinute = 20;
+
   /// Meals of a user (BR-005): 1 to 10 live meals, a name of 1 to 40 characters, a meal id of 1 to 64
   /// characters and a position 0-999; the id, name and position are held equal to the SyncMeal schema.
   static const int mealsMin = 1;

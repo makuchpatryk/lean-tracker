@@ -243,3 +243,29 @@ func TestEntriesInRangeRejectsMalformedKeyset(t *testing.T) {
 		t.Fatalf("got %v; want ErrInvalidRequest", err)
 	}
 }
+
+func TestCountIncludesTombstonesAndNeverOtherUsersRows(t *testing.T) {
+	ctx := context.Background()
+	pool := openDB(t)
+	store := infrastructure.NewEntriesStore()
+	me, other := newUser(t, pool), newUser(t, pool)
+	deleted := at
+	for _, step := range []struct {
+		user    string
+		payload json.RawMessage
+	}{
+		{me, entryJSON(newID(t, pool), "2026-12-10", at, nil)},
+		{me, entryJSON(newID(t, pool), "2026-12-10", at, &deleted)},
+		{other, entryJSON(newID(t, pool), "2026-12-10", at, nil)},
+	} {
+		if err := put(t, pool, store, step.user, step.payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := store.Count(ctx, sync.NewQuerier(pool), me)
+
+	if err != nil || got != 2 {
+		t.Fatalf("Count = %d, %v; want 2 (one live, one tombstone)", got, err)
+	}
+}

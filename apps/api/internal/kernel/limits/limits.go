@@ -47,6 +47,16 @@ const (
 	SyncPushBodyMaxBytes = 1 << 20
 )
 
+// Per-user caps on sync (SEC1): the rows one user may hold, deleted rows (tombstones) counted, and the pushes
+// one user may send in a minute. Held equal to x-user-limits of the SyncPush schema.
+const (
+	SyncEntriesMax     = 10000
+	SyncOwnProductsMax = 2000
+	SyncFavoritesMax   = 2000
+	SyncMealsMax       = 100
+	SyncPushPerMinute  = 20
+)
+
 // Meals (BR-005, FR-013): a meal id is 1-64 characters, a name 1-40, a position 0-999. The app keeps 1 to 10
 // live meals; the server does not count them.
 const (

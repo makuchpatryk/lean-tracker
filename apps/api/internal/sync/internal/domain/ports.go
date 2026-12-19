@@ -54,6 +54,19 @@ type AfterPusher interface {
 	AfterPush(ctx context.Context, q Querier, userID string) error
 }
 
+// Counter is an optional part of a Store: it counts the rows a user holds in the collection, deleted rows
+// (tombstones) included, so a push can hold the per-user cap of the collection (SEC1). A Store without it
+// has no cap (recents are trimmed to 20, the goals are one row).
+type Counter interface {
+	Count(ctx context.Context, q Querier, userID string) (int, error)
+}
+
+// RateLimiter counts calls per key and says whether a call is within limit calls per window (SEC1). It only
+// counts; which key and which limit apply is decided by the use case. An error means it could not count.
+type RateLimiter interface {
+	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
+}
+
 // EntryPage is a page of diary entries of a date range, newest first.
 type EntryPage struct {
 	Items []Record

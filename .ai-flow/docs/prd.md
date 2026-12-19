@@ -533,7 +533,8 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 ## 15. Integrations
 | Service | Purpose | Data exchanged | Failure handling |
 |---------|---------|----------------|------------------|
-| Open Food Facts | Product data for barcode lookup and name search | Asked live by the API (Search-a-licious for names, the product API for codes), with an in-memory cache (search 1 h, code 24 h) and a brake (8 searches and 80 codes a minute, 5 min pause after HTTP 429) (FR-007, D-79) | The API answers 200 with `off_unavailable = true` when Open Food Facts fails, times out or is braked; the app never calls Open Food Facts |
+| Open Food Facts | Product data for barcode lookup and name search | Asked live by the API (Search-a-licious for names, the product API for codes), with an in-memory cache (search 1 h, code 24 h), a global brake (30 searches and 80 codes a minute, 5 min pause after HTTP 429) and a budget per user (15 searches and 30 codes a minute, counted in a shared Redis) (FR-007, D-79, security task 13) | The API answers 200 with `off_unavailable = true` when Open Food Facts fails, times out, is braked or the user's budget is used up; the app never calls Open Food Facts |
+| Upstash Redis | Per-user rate limits: sync pushes (20 a minute) and the Open Food Facts budget | Account identifier and a counter that expires within a minute | A push is refused with 503 and the phone retries; Open Food Facts is skipped with `off_unavailable = true` |
 | Supabase Auth | Sign-in, tokens, deletion | Credentials, JWT, admin delete | Errors displayed per UF-001 |
 | Google and Apple sign-in | Social login | OAuth tokens via Supabase | Error "Sign-in failed. Try again." |
 

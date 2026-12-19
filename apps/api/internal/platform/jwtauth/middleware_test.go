@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"example.com/lean-tracker/apps/api/internal/kernel/requestuser"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
@@ -12,15 +13,16 @@ import (
 
 type fakeVerifier struct {
 	validToken string
+	authTime   time.Time
 	called     bool
 }
 
-func (f *fakeVerifier) Verify(token string) (string, error) {
+func (f *fakeVerifier) Verify(token string) (jwtauth.Claims, error) {
 	f.called = true
 	if token == f.validToken {
-		return userID, nil
+		return jwtauth.Claims{UserID: userID, AuthTime: f.authTime}, nil
 	}
-	return "", jwtauth.ErrInvalidToken
+	return jwtauth.Claims{}, jwtauth.ErrInvalidToken
 }
 
 func serve(t *testing.T, v *fakeVerifier, req *http.Request) (rec *httptest.ResponseRecorder, nextCalled bool, gotUser string) {
@@ -98,5 +100,37 @@ func TestMiddlewareValidTokenCallsNextWithUserID(t *testing.T) { // PRD §14: us
 
 	if rec.Code != http.StatusNoContent || !nextCalled || gotUser != userID {
 		t.Fatalf("status %d, next called %v, user %q; want 204, true, %q", rec.Code, nextCalled, gotUser, userID)
+	}
+}
+
+// authTimeSeenBy runs one authenticated request and returns the sign-in time the handler behind the middleware saw.
+func authTimeSeenBy(t *testing.T, v *fakeVerifier) (time.Time, bool) {
+	t.Helper()
+	var (
+		at time.Time
+		ok bool
+	)
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { at, ok = requestuser.AuthTime(r.Context()) })
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/private", nil)
+	req.Header.Set("Authorization", "Bearer good")
+
+	jwtauth.Middleware(v, func(*http.Request) bool { return false }, next).ServeHTTP(httptest.NewRecorder(), req)
+
+	return at, ok
+}
+
+func TestMiddlewarePassesTheSignInTimeOnWhenTheTokenHasOne(t *testing.T) { // SEC3
+	want := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+
+	got, ok := authTimeSeenBy(t, &fakeVerifier{validToken: "good", authTime: want})
+
+	if !ok || !got.Equal(want) {
+		t.Fatalf("auth time = %v, %v; want %v, true", got, ok, want)
+	}
+}
+
+func TestMiddlewareLeavesTheSignInTimeOutWhenTheTokenHasNone(t *testing.T) { // SEC3
+	if got, ok := authTimeSeenBy(t, &fakeVerifier{validToken: "good"}); ok {
+		t.Fatalf("auth time = %v; want none", got)
 	}
 }

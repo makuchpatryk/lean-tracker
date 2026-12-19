@@ -48,8 +48,52 @@ func TestVerifyAcceptsValidTokenAndReturnsSub(t *testing.T) { // PRD §14, NFR-0
 
 	got, err := newVerifier(t, jwksURL).Verify(sign(claims(nil)))
 
-	if err != nil || got != userID {
-		t.Fatalf("Verify() = %q, %v; want %q, nil", got, err, userID)
+	if err != nil || got.UserID != userID {
+		t.Fatalf("Verify() = %q, %v; want %q, nil", got.UserID, err, userID)
+	}
+}
+
+func TestVerifyReadsTheSignInTime(t *testing.T) { // SEC3: account deletion needs a recent sign-in
+	const (
+		authTime = int64(1_766_000_000)
+		older    = int64(1_765_000_000)
+		newer    = int64(1_765_500_000)
+	)
+	jwksURL, sign := jwttest.NewIssuer(t)
+	v := newVerifier(t, jwksURL)
+	amr := func(stamps ...int64) []map[string]any {
+		methods := make([]map[string]any, 0, len(stamps))
+		for _, s := range stamps {
+			methods = append(methods, map[string]any{"method": "password", "timestamp": s})
+		}
+		return methods
+	}
+	tests := []struct {
+		name   string
+		mutate func(jwt.MapClaims)
+		want   time.Time
+	}{
+		{"auth_time", func(c jwt.MapClaims) { c["auth_time"] = authTime }, time.Unix(authTime, 0)},
+		{"auth_time wins over amr", func(c jwt.MapClaims) { c["auth_time"] = authTime; c["amr"] = amr(newer) }, time.Unix(authTime, 0)},
+		{"amr alone", func(c jwt.MapClaims) { c["amr"] = amr(older) }, time.Unix(older, 0)},
+		{"newest of several amr entries", func(c jwt.MapClaims) { c["amr"] = amr(older, newer, older) }, time.Unix(newer, 0)},
+		{"neither", nil, time.Time{}},
+		{"amr as plain method names", func(c jwt.MapClaims) { c["amr"] = []string{"pwd", "otp"} }, time.Time{}},
+		{"auth_time that is not a number", func(c jwt.MapClaims) { c["auth_time"] = "yesterday" }, time.Time{}},
+		{"auth_time zero falls back to amr", func(c jwt.MapClaims) { c["auth_time"] = 0; c["amr"] = amr(older) }, time.Unix(older, 0)},
+		{"amr entry without a timestamp", func(c jwt.MapClaims) { c["amr"] = []map[string]any{{"method": "password"}} }, time.Time{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := v.Verify(sign(claims(tt.mutate)))
+
+			if err != nil || got.UserID != userID {
+				t.Fatalf("Verify() = %+v, %v; want the token accepted whatever its sign-in claims look like", got, err)
+			}
+			if !got.AuthTime.Equal(tt.want) {
+				t.Fatalf("AuthTime = %v, want %v", got.AuthTime, tt.want)
+			}
+		})
 	}
 }
 
@@ -97,8 +141,8 @@ func TestVerifyRejectsInvalidTokens(t *testing.T) { // NFR-004
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := v.Verify(tt.token)
 
-			if !errors.Is(err, jwtauth.ErrInvalidToken) || got != "" {
-				t.Fatalf("Verify() = %q, %v; want empty sub and ErrInvalidToken", got, err)
+			if !errors.Is(err, jwtauth.ErrInvalidToken) || got != (jwtauth.Claims{}) {
+				t.Fatalf("Verify() = %+v, %v; want no claims and ErrInvalidToken", got, err)
 			}
 		})
 	}

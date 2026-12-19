@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .cache
           key: tools-test-${{ hashFiles('apps/api/go.sum', 'apps/mobile/pubspec.lock') }}
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Apply migrations to the hosted database
         env:
           # Supabase pooler URL in session mode: the runner has IPv4 only, the direct host is IPv6.
@@ -58,8 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
       - name: Log in to Artifact Registry
@@ -76,15 +76,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
       # --max-instances 1: the cache and the brake towards Open Food Facts live in the memory of the API (AD13),
       # so they are global only with one instance.
       - name: Deploy to Cloud Run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
           AUTH_PROVIDER: ${{ secrets.AUTH_PROVIDER }}
           AUTH_JWKS_URL: ${{ secrets.AUTH_JWKS_URL }}
           AUTH_AUDIENCE: ${{ secrets.AUTH_AUDIENCE }}
@@ -95,7 +96,7 @@ jobs:
           # An env file keeps the values off the command line and handles commas in URLs. GitHub masks the secrets in the log.
           envfile="$RUNNER_TEMP/cloudrun-env.json"
           # An empty value (AUTH_AUDIENCE or OFF_CONTACT not set in GitHub) is left out, so the API uses its default.
-          jq -n 'env | {DATABASE_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY, OFF_CONTACT} | with_entries(select(.value != ""))' > "$envfile"
+          jq -n 'env | {DATABASE_URL, REDIS_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY, OFF_CONTACT} | with_entries(select(.value != ""))' > "$envfile"
           gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE }}" \
             --image "$IMAGE" \
             --region "${{ vars.GCP_REGION }}" \

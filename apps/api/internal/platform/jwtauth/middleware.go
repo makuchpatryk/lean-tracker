@@ -10,14 +10,15 @@ import (
 	"example.com/lean-tracker/apps/api/internal/kernel/requestuser"
 )
 
-// TokenVerifier checks an access token and returns the user id (the JWT sub).
+// TokenVerifier checks an access token and returns the user id (the JWT sub) and the sign-in time.
 type TokenVerifier interface {
-	Verify(token string) (string, error)
+	Verify(token string) (Claims, error)
 }
 
 // Middleware lets requests for which isPublic returns true through untouched; every other request needs
 // "Authorization: Bearer <jwt>". Failure: 401, WWW-Authenticate: Bearer, JSON {"code":"UNAUTHORIZED","message":...}.
-// Success: next runs with requestuser.WithUserID(ctx, sub). Tokens and headers are never logged.
+// Success: next runs with requestuser.WithUserID(ctx, sub) and, when the token has one, the sign-in time in
+// requestuser.WithAuthTime. Tokens and headers are never logged.
 func Middleware(v TokenVerifier, isPublic func(*http.Request) bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isPublic(r) {
@@ -29,12 +30,16 @@ func Middleware(v TokenVerifier, isPublic func(*http.Request) bool, next http.Ha
 			unauthorized(w, r)
 			return
 		}
-		userID, err := v.Verify(token)
+		claims, err := v.Verify(token)
 		if err != nil {
 			unauthorized(w, r)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(requestuser.WithUserID(r.Context(), userID)))
+		ctx := requestuser.WithUserID(r.Context(), claims.UserID)
+		if !claims.AuthTime.IsZero() {
+			ctx = requestuser.WithAuthTime(ctx, claims.AuthTime)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

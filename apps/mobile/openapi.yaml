@@ -46,13 +46,21 @@ paths:
         clock is clamped to now. Accepted records are not echoed; server_versions holds the records for which
         the server kept its own version (lost conflict, rejection with an existing record, clamped time).
         The caller is the user in the token; a record id of another user is rejected with FORBIDDEN.
+        A user may hold at most 10000 entries, 2000 own products, 2000 favorites and 100 meals, deleted rows
+        (tombstones) counted (x-user-limits on SyncPush); a push that would pass one is refused as a whole with
+        409 QUOTA_EXCEEDED and nothing in it is stored. A user may push at most 20 times a minute (429
+        RATE_LIMITED); when the limiter is not available the push is refused with 503 SERVICE_UNAVAILABLE. The
+        client keeps its pending rows and retries later.
       tags: [sync]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SyncPush' } } } }
       responses:
         '200': { description: Batch processed; rejected records are listed per record, content: { application/json: { schema: { $ref: '#/components/schemas/SyncPushResult' } } } }
         '400': { description: Malformed body, more than 500 records or a body over 1 MB (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: The push would take the user past a per-collection row limit (QUOTA_EXCEEDED); nothing was stored, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: More than 20 pushes in a minute (RATE_LIMITED), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { description: The rate limiter could not be asked (SERVICE_UNAVAILABLE); nothing was stored, retry later, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /v1/sync/pull:
     get:
       operationId: syncPull
@@ -95,11 +103,14 @@ paths:
         deleted in one transaction, then deletes the user at the auth provider. From then on every other operation
         answers 401 ACCOUNT_DELETED for the user's tokens; this one stays open, so repeating it finishes a deletion
         that stopped half way: no rows left and an auth user already gone both count as success. The caller is the
-        user in the token.
+        user in the token. The token must come from a sign-in of the last 10 minutes (auth_time, or the newest amr
+        timestamp), otherwise 403 REAUTH_REQUIRED; a token without either value is refused too. An account already
+        marked deleted skips this check, so a half-done deletion can be finished.
       tags: [account]
       responses:
         '204': { description: Account and data deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: The token is not from a sign-in of the last 10 minutes (REAUTH_REQUIRED); sign in again and repeat, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '502': { description: Rows deleted but the Auth user could not be (ACCOUNT_DELETE_FAILED); repeat the call, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
 components:
@@ -123,7 +134,7 @@ components:
         status: { type: string, enum: [ok, unavailable] }
     ErrorCode:
       type: string
-      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR, ACCOUNT_DELETED, ACCOUNT_DELETE_FAILED] # closed list; later milestones append codes
+      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR, ACCOUNT_DELETED, ACCOUNT_DELETE_FAILED, QUOTA_EXCEEDED, RATE_LIMITED, REAUTH_REQUIRED, SERVICE_UNAVAILABLE] # closed list; later milestones append codes
     BaseUnit:
       type: string
       enum: [g, ml]
@@ -234,6 +245,9 @@ components:
     SyncPush:
       type: object
       description: Changed records per collection; at most 500 records in total.
+      # Per-user caps (SEC1), held equal to kernel/limits by a test (AD6). Not a schema keyword: the number of rows a
+      # user holds is the state of the server, not a property of one body.
+      x-user-limits: { entries: 10000, products: 2000, favorites: 2000, meals: 100, pushes_per_minute: 20 }
       properties:
         entries:   { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncEntry' } }
         products:  { type: array, maxItems: 500, items: { $ref: '#/components/schemas/SyncOwnProduct' } }

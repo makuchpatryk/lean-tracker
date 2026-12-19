@@ -20,6 +20,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/database"
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/platform/jwtauth"
+	"example.com/lean-tracker/apps/api/internal/platform/ratelimit"
 	"example.com/lean-tracker/apps/api/internal/platform/userregistry"
 	"example.com/lean-tracker/apps/api/internal/products"
 	"example.com/lean-tracker/apps/api/internal/settings"
@@ -49,6 +50,11 @@ func run(getenv func(string) string) error {
 		return err
 	}
 	defer pool.Close()
+	limiter, err := ratelimit.Open(cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = limiter.Close() }()
 	authAdmin, err := account.NewAuthAdmin(cfg.AuthProvider, cfg.AuthAdminURL, cfg.AuthAdminKey)
 	if err != nil {
 		return err
@@ -65,9 +71,9 @@ func run(getenv func(string) string) error {
 
 	api := apiServer{
 		HealthServer:   httpapi.NewHealthServer(pool),
-		ProductHandler: products.New(pool, &http.Client{}, clock.System{}, cfg.OFFContact),
-		Handler:        sync.New(pool, clock.System{}, entries, stores...),
-		AccountHandler: account.New(pool, authAdmin),
+		ProductHandler: products.New(pool, &http.Client{}, clock.System{}, limiter, cfg.OFFContact),
+		Handler:        sync.New(pool, clock.System{}, limiter, entries, stores...),
+		AccountHandler: account.New(pool, authAdmin, clock.System{}),
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

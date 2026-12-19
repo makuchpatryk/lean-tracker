@@ -47,3 +47,16 @@ var ErrAccountGone = errors.New("sync: account no longer exists")
 // ErrInvalidRequest means the caller asked for something malformed (a bad range or keyset); transport
 // maps it to 400 VALIDATION_ERROR.
 var ErrInvalidRequest = errors.New("sync: invalid request")
+
+// ErrQuotaExceeded means the push would take the user past the row cap of a collection (SEC1, limits.Sync*Max).
+// Nothing of the push is stored; transport maps it to 409 QUOTA_EXCEEDED, which the phone treats as a failed
+// push (it keeps its pending rows), not as a rejection of single records.
+var ErrQuotaExceeded = errors.New("sync: per-user row limit reached")
+
+// ErrRateLimited means the user pushed more often than limits.SyncPushPerMinute allows; transport maps it to
+// 429 RATE_LIMITED.
+var ErrRateLimited = errors.New("sync: too many pushes")
+
+// ErrRateLimiterUnavailable means the rate limiter could not count, so the push is refused rather than let
+// through unlimited (fail closed); transport maps it to 503 SERVICE_UNAVAILABLE and the phone retries later.
+var ErrRateLimiterUnavailable = errors.New("sync: rate limiter unavailable")

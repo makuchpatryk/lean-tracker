@@ -43,6 +43,10 @@ const (
 	ErrorCodeFORBIDDEN           ErrorCode = "FORBIDDEN"
 	ErrorCodeINTERNALERROR       ErrorCode = "INTERNAL_ERROR"
 	ErrorCodePRODUCTNOTFOUND     ErrorCode = "PRODUCT_NOT_FOUND"
+	ErrorCodeQUOTAEXCEEDED       ErrorCode = "QUOTA_EXCEEDED"
+	ErrorCodeRATELIMITED         ErrorCode = "RATE_LIMITED"
+	ErrorCodeREAUTHREQUIRED      ErrorCode = "REAUTH_REQUIRED"
+	ErrorCodeSERVICEUNAVAILABLE  ErrorCode = "SERVICE_UNAVAILABLE"
 	ErrorCodeUNAUTHORIZED        ErrorCode = "UNAUTHORIZED"
 	ErrorCodeVALIDATIONERROR     ErrorCode = "VALIDATION_ERROR"
 )
@@ -61,6 +65,14 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeINTERNALERROR:
 		return true
 	case ErrorCodePRODUCTNOTFOUND:
+		return true
+	case ErrorCodeQUOTAEXCEEDED:
+		return true
+	case ErrorCodeRATELIMITED:
+		return true
+	case ErrorCodeREAUTHREQUIRED:
+		return true
+	case ErrorCodeSERVICEUNAVAILABLE:
 		return true
 	case ErrorCodeUNAUTHORIZED:
 		return true
@@ -821,6 +833,20 @@ func (response DeleteAccount401JSONResponse) VisitDeleteAccountResponse(w http.R
 	return err
 }
 
+type DeleteAccount403JSONResponse Error
+
+func (response DeleteAccount403JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteAccount500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
@@ -1190,6 +1216,34 @@ func (response SyncPush401JSONResponse) VisitSyncPushResponse(w http.ResponseWri
 	return err
 }
 
+type SyncPush409JSONResponse Error
+
+func (response SyncPush409JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPush429JSONResponse Error
+
+func (response SyncPush429JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SyncPush500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response SyncPush500JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
@@ -1200,6 +1254,20 @@ func (response SyncPush500JSONResponse) VisitSyncPushResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncPush503JSONResponse Error
+
+func (response SyncPush503JSONResponse) VisitSyncPushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

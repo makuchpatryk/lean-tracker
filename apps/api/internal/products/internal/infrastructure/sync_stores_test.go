@@ -338,3 +338,56 @@ func TestRecentsDecodeRefusesInvalidRecents(t *testing.T) {
 		})
 	}
 }
+
+func TestOwnProductsCountIncludesTombstonesAndSkipsOFFRowsAndOtherUsers(t *testing.T) {
+	ctx := context.Background()
+	pool := freshDatabase(t, "")
+	store := infrastructure.NewOwnProductsStore()
+	me, other := newUser(t, pool), newUser(t, pool)
+	mustInsertOFFRow(t, pool, "Cola", "5900000000001")
+	deleted := at
+	for _, step := range []struct {
+		user    string
+		payload json.RawMessage
+	}{
+		{me, ownJSON(newID(t, pool), "Mine", "", at, nil)},
+		{me, ownJSON(newID(t, pool), "Gone", "", at, &deleted)},
+		{other, ownJSON(newID(t, pool), "Theirs", "", at, nil)},
+	} {
+		if err := putRecord(t, pool, store, step.user, step.payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := store.Count(ctx, sync.NewQuerier(pool), me)
+
+	if err != nil || got != 2 {
+		t.Fatalf("Count = %d, %v; want 2", got, err)
+	}
+}
+
+func TestFavoritesCountIncludesTombstonesAndNeverOtherUsersRows(t *testing.T) {
+	ctx := context.Background()
+	pool := freshDatabase(t, "")
+	store := infrastructure.NewFavoritesStore()
+	me, other := newUser(t, pool), newUser(t, pool)
+	deleted := at
+	for _, step := range []struct {
+		user    string
+		payload json.RawMessage
+	}{
+		{me, favoriteJSON(newID(t, pool), "off:5900000000001", at, nil)},
+		{me, favoriteJSON(newID(t, pool), "off:5900000000002", at, &deleted)},
+		{other, favoriteJSON(newID(t, pool), "off:5900000000003", at, nil)},
+	} {
+		if err := putRecord(t, pool, store, step.user, step.payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := store.Count(ctx, sync.NewQuerier(pool), me)
+
+	if err != nil || got != 2 {
+		t.Fatalf("Count = %d, %v; want 2", got, err)
+	}
+}

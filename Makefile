@@ -4,6 +4,9 @@ GO_IMAGE       ?= golang:1.27.4-bookworm
 GOLANGCI_IMAGE ?= golangci/golangci-lint:v2.15.0
 FLUTTER_IMAGE  ?= ghcr.io/cirruslabs/flutter:3.44.0
 GITLEAKS_IMAGE ?= ghcr.io/gitleaks/gitleaks:v8.30.1
+# Known-vulnerability scan of the dependencies (target vuln): govulncheck runs inside GO_IMAGE, osv-scanner reads pubspec.lock.
+GOVULNCHECK_VERSION ?= v1.11.0
+OSV_SCANNER_IMAGE   ?= ghcr.io/google/osv-scanner:v2.8.0
 # psql for the migration runner: the image of the local database in compose.yaml.
 PSQL_IMAGE     ?= supabase/postgres:17.12.0.005
 # Plain Postgres for the portability check (test-portable-schema): no Supabase roles, schemas or extras.
@@ -17,6 +20,7 @@ UID_GID        := $(shell id -u):$(shell id -g)
 env-file-value = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1)
 DB_HOST_PORT     := $(or $(DB_HOST_PORT),$(call env-file-value,DB_HOST_PORT),54322)
 PORTABLE_PG_PORT := $(or $(PORTABLE_PG_PORT),$(call env-file-value,PORTABLE_PG_PORT),54323)
+REDIS_HOST_PORT  := $(or $(REDIS_HOST_PORT),$(call env-file-value,REDIS_HOST_PORT),6379)
 
 # Go tools run as the host user; caches live in the gitignored .cache/.
 GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
@@ -27,7 +31,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
+.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan vuln db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -55,6 +59,12 @@ check-contract:
 # The repo is mounted read-only; in CI the checkout needs `fetch-depth: 0`, or only the last commit is scanned.
 secret-scan:
 	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(GITLEAKS_IMAGE) git --config .gitleaks.toml --redact --no-banner .
+
+# Known vulnerabilities in the dependencies (SEC5): govulncheck on the Go module (it fails only for a vulnerable
+# function the code can reach) and osv-scanner on the Dart lockfile. Needs the network; the CI job `vuln` runs it.
+vuln:
+	$(GO_RUN) $(GO_IMAGE) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	docker run --rm -v $(CURDIR)/apps/mobile/pubspec.lock:/pubspec.lock:ro $(OSV_SCANNER_IMAGE) scan source --lockfile /pubspec.lock
 
 gen-go:
 	$(GO_RUN) $(GO_IMAGE) go generate ./internal/gen/...
@@ -105,7 +115,7 @@ service-role-key: auth-keys
 	$(GO_RUN) $(GO_IMAGE) go run ./cmd/devjwk -keys /work/.cache/auth/jwt-keys.json -service-role /work/.cache/auth/service-role.jwt
 
 up: auth-keys
-	docker compose --profile auth up -d --wait db auth auth-gateway mailpit
+	docker compose --profile auth up -d --wait db redis auth auth-gateway mailpit
 
 down:
 	docker compose --profile app --profile auth down
@@ -116,7 +126,7 @@ apply-migrations = for f in apps/api/db/migrations/*.sql; do echo "apply $$f"; $
 # Start an empty Postgres and apply every migration in order. It fails on a database that already has them
 # (`create sequence`), so locally run `make db-reset` first or `docker compose down -v`; in CI the database is always fresh.
 db-migrate:
-	docker compose up -d --wait db
+	docker compose up -d --wait db redis
 	$(call apply-migrations,docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f -)
 
 # Hosted database (Supabase): apply apps/api/db/migrations through scripts/migrate-remote.sh. DATABASE_URL comes from the
@@ -147,7 +157,7 @@ db-reset:
 # database into a failure instead of a skip. --network host reaches the published port, so this needs Linux (CI and a Linux dev
 # host), not Docker Desktop. The password is the local one from compose.yaml, not a secret.
 test-go-db:
-	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(DB_HOST_PORT)/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
+	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(DB_HOST_PORT)/postgres?sslmode=disable' -e 'TEST_REDIS_URL=redis://localhost:$(REDIS_HOST_PORT)' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
 # Portability check (AD19): every migration and the Go DB tests on the official Postgres image, which has none of
 # Supabase's roles, schemas or extras (pg_trgm ships with it). A throwaway container on its own port, removed at the end
@@ -155,13 +165,14 @@ test-go-db:
 PORTABLE_PG_NAME := lean-tracker-portable-pg
 
 test-portable-schema:
+	docker compose up -d --wait redis
 	@docker rm -f $(PORTABLE_PG_NAME) >/dev/null 2>&1 || true
 	set -e; trap 'docker rm -f $(PORTABLE_PG_NAME) >/dev/null' EXIT; \
 	docker run -d --name $(PORTABLE_PG_NAME) -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:$(PORTABLE_PG_PORT):5432 $(PORTABLE_PG_IMAGE) >/dev/null; \
 	ready=0; for i in $$(seq 60); do docker exec $(PORTABLE_PG_NAME) pg_isready -q -U postgres -h localhost && { ready=1; break; }; sleep 1; done; \
 	[ $$ready = 1 ] || { echo "postgres did not start"; exit 1; }; \
 	$(call apply-migrations,docker exec -i $(PORTABLE_PG_NAME) psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -f -); \
-	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(PORTABLE_PG_PORT)/postgres?sslmode=disable' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
+	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(PORTABLE_PG_PORT)/postgres?sslmode=disable' -e 'TEST_REDIS_URL=redis://localhost:$(REDIS_HOST_PORT)' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
 # The API needs the auth admin key: an exported AUTH_ADMIN_KEY wins, otherwise the local service-role token is used.
 run-api: service-role-key

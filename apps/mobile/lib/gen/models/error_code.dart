@@ -22,6 +22,14 @@ enum ErrorCode {
   accountDeleted('ACCOUNT_DELETED'),
   @JsonValue('ACCOUNT_DELETE_FAILED')
   accountDeleteFailed('ACCOUNT_DELETE_FAILED'),
+  @JsonValue('QUOTA_EXCEEDED')
+  quotaExceeded('QUOTA_EXCEEDED'),
+  @JsonValue('RATE_LIMITED')
+  rateLimited('RATE_LIMITED'),
+  @JsonValue('REAUTH_REQUIRED')
+  reauthRequired('REAUTH_REQUIRED'),
+  @JsonValue('SERVICE_UNAVAILABLE')
+  serviceUnavailable('SERVICE_UNAVAILABLE'),
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);
 

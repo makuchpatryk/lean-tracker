@@ -12,6 +12,15 @@ import (
 	"example.com/lean-tracker/apps/api/internal/sync/internal/domain"
 )
 
+// quotas is the most rows one user may hold per collection, deleted rows counted (SEC1). A collection that
+// is not listed has no cap: recents are trimmed to 20 and the goals are one row.
+var quotas = map[domain.Collection]int{
+	domain.Entries:   limits.SyncEntriesMax,
+	domain.Products:  limits.SyncOwnProductsMax,
+	domain.Favorites: limits.SyncFavoritesMax,
+	domain.Meals:     limits.SyncMealsMax,
+}
+
 // PushInput is the batch of one push: the raw contract JSON of each record, per collection.
 type PushInput map[domain.Collection][]json.RawMessage
 
@@ -58,7 +67,8 @@ func NewPush(uow UnitOfWork, clk clock.Clock, users domain.Users, stores []domai
 // stored stamp, lets Resolve decide (last writer wins) and writes the winners in a savepoint of their
 // own: a refused record rolls back alone, the rest goes on. Any other error aborts the whole batch.
 // A batch over limits.SyncPushMax records is domain.ErrInvalidRequest; a caller that no longer exists
-// is domain.ErrAccountGone.
+// is domain.ErrAccountGone. A batch that would take the user past the row cap of a collection is
+// domain.ErrQuotaExceeded, and nothing of it is stored; a change of a row the user already has never counts.
 func (p *Push) Execute(ctx context.Context, userID string, in PushInput) (PushResult, error) {
 	if in.Total() > limits.SyncPushMax {
 		return PushResult{}, fmt.Errorf("%w: more than %d records", domain.ErrInvalidRequest, limits.SyncPushMax)
@@ -102,6 +112,9 @@ func (p *Push) pushCollection(ctx context.Context, tx Tx, userID string, store d
 	if err != nil {
 		return err
 	}
+	if err := checkQuota(ctx, tx, userID, store, valid, stored); err != nil {
+		return err
+	}
 	var versionKeys []string
 	record := func(key string, o domain.Outcome) {
 		if o.Rejected != "" {
@@ -142,6 +155,34 @@ func (p *Push) pushCollection(ctx context.Context, tx Tx, userID string, store d
 		}
 	}
 	return p.collectVersions(ctx, tx, userID, store, versionKeys, result)
+}
+
+// checkQuota refuses the batch when its new rows (keys the user does not hold yet) would pass the cap of the
+// collection. It is a bound, not an exact count: a new record the store later refuses is still counted. It runs
+// under the user's advisory lock, so two pushes cannot both pass at the edge.
+func checkQuota(ctx context.Context, tx Tx, userID string, store domain.Store, valid []incoming, stored map[string]domain.Record) error {
+	limit, capped := quotas[store.Collection()]
+	counter, counts := store.(domain.Counter)
+	if !capped || !counts {
+		return nil
+	}
+	fresh := 0
+	for _, in := range valid {
+		if _, held := stored[in.rec.Key]; !held {
+			fresh++
+		}
+	}
+	if fresh == 0 {
+		return nil
+	}
+	held, err := counter.Count(ctx, tx, userID)
+	if err != nil {
+		return fmt.Errorf("sync: count %s: %w", store.Collection(), err)
+	}
+	if held+fresh > limit {
+		return fmt.Errorf("%w: %s", domain.ErrQuotaExceeded, store.Collection())
+	}
+	return nil
 }
 
 // collectVersions reads the records of keys as they are stored now, after this batch was written, and
