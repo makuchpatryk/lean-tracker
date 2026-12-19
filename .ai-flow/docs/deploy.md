@@ -165,18 +165,7 @@ The API asks Open Food Facts live and stores none of its products (ARCHITECTURE 
 
 - **Limits.** The API keeps an in-memory cache and a brake towards Open Food Facts; their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs a shared brake first (a separate task).
 - **Contact.** Optional repository variable `OFF_CONTACT` (for example an email address): it goes into the User-Agent of the calls (`LeanTracker/1.0 (<contact>)`). Empty leaves the parentheses out. Open Food Facts asks every client to name itself, so set it before the first public use.
-- **Migration `0009`** deletes the Open Food Facts rows the old import wrote and drops their unique index. A `DELETE` does not shrink the table file, so after the first **Deploy API** that runs `0009`, in the Supabase SQL editor:
-
-  ```sql
-  VACUUM FULL public.products;
-  select pg_size_pretty(pg_total_relation_size('public.products'));
-  ```
-
-  Record the size in the table below. This is a user action; Claude does not run it.
-
-| Measure | Date | Result | Decision |
-| --- | --- | --- | --- |
-| `public.products` size after `0009` and `VACUUM FULL` |  |  |  |
+- **Migration `0009`** deletes the Open Food Facts rows the old import wrote (none on a fresh hosted database) and drops their unique index.
 
 ## NFR verification
 
