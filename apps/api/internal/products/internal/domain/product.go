@@ -1,9 +1,9 @@
 // Package domain holds the products rules: the product model and its limits (FR-008), the Open Food
-// Facts mapping and order (FR-007), visibility (BR-009) and the order of barcode candidates (FR-005).
+// Facts mapping and order (FR-007) and the order of barcode candidates (FR-005). Who may see a product
+// (BR-001, BR-009) is decided in SQL by the repository.
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"time"
 	"unicode/utf8"
@@ -90,9 +90,6 @@ type Product struct {
 	DeletedAt *time.Time
 }
 
-// ErrNotFound means the product asked for does not exist.
-var ErrNotFound = errors.New("products: not found")
-
 // ValidationError reports the first field of an own product that breaks its limit (FR-008).
 type ValidationError struct {
 	Field  Field
@@ -172,9 +169,3 @@ func IsBarcode(s string) bool {
 
 // inRange is written so that NaN fails it.
 func inRange(v, lo, hi float64) bool { return v >= lo && v <= hi }
-
-// Visible reports whether userID may see p: any OFF product, the user's own products and other
-// users' shared products (BR-001, BR-009). Deleted products are filtered by the repository.
-func Visible(p Product, userID string) bool {
-	return p.Source == SourceOff || p.OwnerID == userID || p.IsShared
-}

@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -59,6 +60,32 @@ func TestMapOFFMissingMacrosAreZero(t *testing.T) {
 	f, _ := domain.MapOFF(r)
 	if f.Protein != 0 || f.Fat != 0 || f.Carbs != 0 || !f.Complete() {
 		t.Errorf("fields = %+v, want zero macros and complete", f)
+	}
+}
+
+func TestMapOFFRoundsValuesToOneDecimal(t *testing.T) {
+	// The server stores the snapshot of an entry with one decimal, so the API returns the same precision.
+	r := record()
+	r.Kcal, r.Protein, r.Fat, r.Carbs, r.ServingQuantity = ptr(52.38), ptr(3.45), ptr(0.2), ptr(100.04), ptr(33.33)
+	f, _ := domain.MapOFF(r)
+	if f.Kcal == nil || *f.Kcal != 52.4 || f.Protein != 3.5 || f.Fat != 0.2 || f.Carbs != 100 {
+		t.Errorf("values = %+v, want kcal 52.4, protein 3.5, fat 0.2, carbs 100", f)
+	}
+	if f.ServingSize == nil || *f.ServingSize != 33.3 {
+		t.Errorf("serving = %v, want 33.3", f.ServingSize)
+	}
+}
+
+func TestMapOFFChecksRangesAfterRounding(t *testing.T) {
+	// 9999.96 rounds to 10000, out of range: no kcal. -0.04 rounds to 0, in range: carbs 0, not "-0".
+	r := record()
+	r.Kcal, r.Carbs = ptr(9999.96), ptr(-0.04)
+	f, _ := domain.MapOFF(r)
+	if f.Kcal != nil || f.Complete() {
+		t.Errorf("kcal = %v, want none and incomplete", f.Kcal)
+	}
+	if f.Carbs != 0 || math.Signbit(f.Carbs) {
+		t.Errorf("carbs = %v, want +0", f.Carbs)
 	}
 }
 
