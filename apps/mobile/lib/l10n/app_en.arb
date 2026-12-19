@@ -325,6 +325,14 @@
   "@mealsNotSaved": {
     "description": "Shown when a change to the list of meals could not be stored."
   },
+  "mealsHistoryUnavailable": "Could not load your whole history, so the meal was not deleted. Check your connection and try again.",
+  "@mealsHistoryUnavailable": {
+    "description": "Shown when deleting a meal needs the whole history on the phone and it could not be fetched (no network)."
+  },
+  "mealsFetchingHistory": "Loading your history\u2026",
+  "@mealsFetchingHistory": {
+    "description": "Shown in a progress dialog while a meal is deleted and the whole history is fetched first."
+  },
   "mealDeleteTitle": "Delete {meal}?",
   "@mealDeleteTitle": {
     "description": "Title of the dialog that deletes a meal; {meal} is its name.",
@@ -537,6 +545,10 @@
   "productsOffUnavailable": "Results from Open Food Facts are temporarily unavailable.",
   "@productsOffUnavailable": {
     "description": "Note above the results when the API answered but could not ask Open Food Facts (AD13)."
+  },
+  "productsSearchingOnline": "Searching online\u2026",
+  "@productsSearchingOnline": {
+    "description": "Screen-reader label of the progress bar while the API has not answered the name search yet; the device's products are already listed."
   },
   "productsMine": "Your product",
   "@productsMine": {

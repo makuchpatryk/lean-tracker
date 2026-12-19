@@ -273,7 +273,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                             context.push<ProductSnapshot>(
                               '${Routes.diaryEntry}/$entryId/product/$productId',
                             ),
-                        productExists: (productId) async =>
+                        productDeleted: (productId) => ref
+                            .read(localProductsProvider)
+                            .isDeletedOwn(productId),
+                        ownProductExists: (productId) async =>
                             await ref
                                 .read(localProductsProvider)
                                 .findOwn(productId) !=

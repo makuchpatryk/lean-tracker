@@ -15,6 +15,10 @@ abstract interface class LocalProducts {
   /// The user's live own product [id], or null.
   Future<Product?> findOwn(String id);
 
+  /// Whether this device holds the user's own product [id] as deleted. False for a product it does not
+  /// hold at all, such as another user's shared product (R1: such an entry must not be detached).
+  Future<bool> isDeletedOwn(String id);
+
   /// The user's live own products with that barcode (at most one, D-68).
   Future<List<Product>> ownWithBarcode(String code);
 

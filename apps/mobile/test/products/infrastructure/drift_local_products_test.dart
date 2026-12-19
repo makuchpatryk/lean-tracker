@@ -77,6 +77,36 @@ void main() {
   });
 
   test(
+    'a favorite own product shows the values of the device, not its snapshot (R3)',
+    () async {
+      final old = ownProduct(name: 'Old skyr');
+      await addFavorite('user-a', old);
+      await repository.saveOwn(old.copyWith(name: 'New skyr', kcalPer100: 99));
+
+      final byName = await repository.search('new');
+      final byOld = await repository.search('old');
+
+      expect(byName.single.name, 'New skyr');
+      expect(byName.single.kcalPer100, 99);
+      expect(byName.single.isMine, isTrue);
+      expect(byOld, isEmpty);
+    },
+  );
+
+  test(
+    'isDeletedOwn is true only for the user\'s own deleted product',
+    () async {
+      await repository.saveOwn(ownProduct(id: 'gone', deletedAt: at));
+      await repository.saveOwn(ownProduct(id: 'alive'));
+
+      expect(await repository.isDeletedOwn('gone'), isTrue);
+      expect(await repository.isDeletedOwn('alive'), isFalse);
+      // Another user's shared product is not on this device at all (R1).
+      expect(await repository.isDeletedOwn('theirs'), isFalse);
+    },
+  );
+
+  test(
     'another user\'s products are invisible and cannot be overwritten (BR-001)',
     () async {
       final other = DriftLocalProducts(db, 'user-b');

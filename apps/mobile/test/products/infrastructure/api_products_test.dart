@@ -45,7 +45,7 @@ class FakeClient implements ProductsClient {
   });
 
   ProductList list;
-  DioException? error;
+  Object? error;
 
   @override
   Future<ProductList> searchProducts({required String q}) async {
@@ -112,6 +112,23 @@ void main() {
         FakeClient(error: dioError(DioExceptionType.badResponse, status: 500)),
       );
       expect(await failing.search('milk'), isA<RemoteFailed<RemoteProducts>>());
+    },
+  );
+
+  test(
+    'an answer that is not the contract is a failure, not an exception',
+    () async {
+      for (final error in <Object>[
+        const FormatException('bad body'),
+        TypeError(),
+      ]) {
+        final api = ApiProducts(FakeClient(error: error));
+        expect(await api.search('milk'), isA<RemoteFailed<RemoteProducts>>());
+        expect(
+          await api.byBarcode('12345678'),
+          isA<RemoteFailed<RemoteProducts>>(),
+        );
+      }
     },
   );
 

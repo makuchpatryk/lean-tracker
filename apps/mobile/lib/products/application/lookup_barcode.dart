@@ -1,5 +1,6 @@
 import '../../kernel/clock.dart';
 import '../domain/product.dart';
+import 'merge_products.dart';
 import 'product_ports.dart';
 
 /// Result of [LookupBarcode].
@@ -50,7 +51,7 @@ class LookupBarcode {
             if (p.source == ProductSource.off) p,
         ];
         await _cache.saveAll(off, now: _clock.now().toUtc());
-        final candidates = _merge(local, value.items);
+        final candidates = mergeProducts(local, value.items);
         if (value.offUnavailable) {
           return _withCache(barcode, candidates);
         }
@@ -62,19 +63,6 @@ class LookupBarcode {
     }
   }
 
-  /// [local] in its order with the values of the fresher product of the same key, then the products the
-  /// API returned that are not in it.
-  List<Product> _merge(List<Product> local, List<Product> remote) {
-    final fresh = {for (final p in remote) p.key: p};
-    final listed = [for (final p in local) fresh[p.key] ?? p];
-    final seen = {for (final p in listed) p.key};
-    return [
-      ...listed,
-      for (final p in remote)
-        if (seen.add(p.key)) p,
-    ];
-  }
-
   /// [candidates] completed with the cached product of the barcode; nothing at all means the barcode
   /// cannot be told without the network.
   Future<BarcodeLookup> _withCache(
@@ -82,7 +70,9 @@ class LookupBarcode {
     List<Product> candidates,
   ) async {
     final cached = await _cache.byBarcode(barcode);
-    final all = cached == null ? candidates : _merge(candidates, [cached]);
+    final all = cached == null
+        ? candidates
+        : mergeProducts(candidates, [cached]);
     return all.isEmpty ? OfflineLookupUnavailable(barcode) : BarcodeFound(all);
   }
 }

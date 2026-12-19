@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -123,10 +125,21 @@ class MealsScreen extends ConsumerWidget {
       builder: (_) => _DeleteDialog(meal: meal, list: list),
     );
     if (target == null || !context.mounted) return;
-    final result = await ref.read(deleteMealProvider)(
-      meal.meal,
-      moveTo: target,
+    // The whole history is fetched first, which can take a moment on a new phone: say so.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _FetchingHistoryDialog(),
+      ),
     );
+    final MealResult result;
+    try {
+      result = await ref.read(deleteMealProvider)(meal.meal, moveTo: target);
+    } finally {
+      navigator.pop();
+    }
     if (context.mounted) _report(context, result);
   }
 
@@ -137,9 +150,29 @@ class MealsScreen extends ConsumerWidget {
     final text = switch (result) {
       MealLimitReached() => l10n.mealsLimit,
       MealNameRejected() => l10n.mealNameError,
+      MealHistoryUnavailable() => l10n.mealsHistoryUnavailable,
       MealDone() || MealRefused() || MealNotSaved() => l10n.mealsNotSaved,
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+/// A progress dialog without buttons, shown while the history is fetched for a deletion (R10).
+class _FetchingHistoryDialog extends StatelessWidget {
+  const _FetchingHistoryDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      content: Row(
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(width: 16),
+          Expanded(child: Text(l10n.mealsFetchingHistory)),
+        ],
+      ),
+    );
   }
 }
 

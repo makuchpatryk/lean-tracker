@@ -81,6 +81,9 @@ class FakeLocalProducts implements LocalProducts {
   }
 
   @override
+  Future<bool> isDeletedOwn(String id) async => own[id]?.deletedAt != null;
+
+  @override
   Future<List<Product>> ownWithBarcode(String code) async => [
     for (final p in own.values)
       if (p.barcode == code && p.deletedAt == null) p,
@@ -101,8 +104,14 @@ class FakeProductsApi implements ProductsApi {
     this.searchResult = const RemoteOk([]),
     this.barcodeResult = const RemoteOk([]),
     this.offUnavailable = false,
+    this.error,
   });
 
+  /// When set, a search waits for it: the API has not answered yet.
+  Completer<void>? gate;
+
+  /// When set, every call throws it (an adapter that broke the rule of AD5).
+  Object? error;
   RemoteResult<List<Product>> searchResult;
   RemoteResult<List<Product>> barcodeResult;
   bool offUnavailable;
@@ -111,12 +120,16 @@ class FakeProductsApi implements ProductsApi {
   @override
   Future<RemoteResult<RemoteProducts>> search(String query) async {
     queries.add(query);
+    await gate?.future;
+    if (error != null) throw error!;
     return _answer(searchResult);
   }
 
   @override
-  Future<RemoteResult<RemoteProducts>> byBarcode(String code) async =>
-      _answer(barcodeResult);
+  Future<RemoteResult<RemoteProducts>> byBarcode(String code) async {
+    if (error != null) throw error!;
+    return _answer(barcodeResult);
+  }
 
   RemoteResult<RemoteProducts> _answer(RemoteResult<List<Product>> result) =>
       switch (result) {

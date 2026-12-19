@@ -46,14 +46,16 @@ class EntryFormScreen extends ConsumerWidget {
   }) : entryId = null,
        onEditProduct = null,
        onEditValues = null,
-       productExists = null;
+       productDeleted = null,
+       ownProductExists = null;
 
   const EntryFormScreen.edit({
     required String this.entryId,
     this.favoriteStar,
     this.onEditProduct,
     this.onEditValues,
-    this.productExists,
+    this.productDeleted,
+    this.ownProductExists,
     super.key,
   }) : onAdded = null,
        snapshot = null,
@@ -83,9 +85,14 @@ class EntryFormScreen extends ConsumerWidget {
   final Future<ProductSnapshot?> Function(ProductSnapshot current)?
   onEditValues;
 
-  /// Whether the own product with this id still exists. An entry whose product is gone is turned into an
-  /// entry typed in by hand when it is opened, so its values can be changed (BR-007).
-  final Future<bool> Function(String productId)? productExists;
+  /// Whether this device holds the user's own product with this id as deleted. Such an entry is turned
+  /// into an entry typed in by hand when it is opened, so its values can be changed (BR-007). A product
+  /// this device does not hold (another user's shared product) is not deleted: the entry is left alone.
+  final Future<bool> Function(String productId)? productDeleted;
+
+  /// Whether the user's own live product with this id exists. Only then the entry offers to edit the
+  /// product; a shared product of someone else cannot be edited here (FR-008).
+  final Future<bool> Function(String productId)? ownProductExists;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,7 +138,8 @@ class EntryFormScreen extends ConsumerWidget {
                   favoriteStar: favoriteStar,
                   onEditProduct: onEditProduct,
                   onEditValues: onEditValues,
-                  productExists: productExists,
+                  productDeleted: productDeleted,
+                  ownProductExists: ownProductExists,
                 ),
         );
   }
@@ -182,7 +190,8 @@ class _EntryForm extends ConsumerStatefulWidget {
     this.onAdded,
     this.onEditProduct,
     this.onEditValues,
-    this.productExists,
+    this.productDeleted,
+    this.ownProductExists,
     this.entryId,
   });
 
@@ -198,7 +207,8 @@ class _EntryForm extends ConsumerStatefulWidget {
   final Future<ProductSnapshot?> Function(String productId)? onEditProduct;
   final Future<ProductSnapshot?> Function(ProductSnapshot current)?
   onEditValues;
-  final Future<bool> Function(String productId)? productExists;
+  final Future<bool> Function(String productId)? productDeleted;
+  final Future<bool> Function(String productId)? ownProductExists;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -216,6 +226,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   late final LocalDate _date = widget.date;
   bool _busy = false;
 
+  /// False once it is known that the product of this entry is not one the user can edit.
+  bool _productEditable = true;
+
   bool get _editing => widget.entryId != null;
 
   @override
@@ -225,32 +238,39 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   /// An entry of an own product that was deleted (here or on another phone) is no longer tied to anything:
-  /// it becomes an entry typed in by hand, with the same name and values, and can be edited as one.
+  /// it becomes an entry typed in by hand, with the same name and values, and can be edited as one. A
+  /// product that is simply not the user's (someone else's shared product) leaves the entry as it is.
   Future<void> _letGoOfMissingProduct() async {
     final productId = widget.snapshot.sourceRef;
-    final exists = widget.productExists;
     if (!_editing ||
         widget.snapshot.source != EntrySource.own ||
-        productId == null ||
-        exists == null ||
-        await exists(productId)) {
+        productId == null) {
       return;
     }
-    await ref.read(detachProductProvider)(productId);
-    if (!mounted) return;
-    setState(() {
-      final s = _snapshot;
-      _snapshot = ProductSnapshot(
-        name: s.name,
-        baseUnit: s.baseUnit,
-        kcalPer100: s.kcalPer100,
-        proteinPer100: s.proteinPer100,
-        fatPer100: s.fatPer100,
-        carbsPer100: s.carbsPer100,
-        servingSize: s.servingSize,
-        source: EntrySource.manual,
-      );
-    });
+    final deleted = widget.productDeleted;
+    if (deleted != null && await deleted(productId)) {
+      await ref.read(detachProductProvider)(productId);
+      if (!mounted) return;
+      setState(() {
+        final s = _snapshot;
+        _snapshot = ProductSnapshot(
+          name: s.name,
+          baseUnit: s.baseUnit,
+          kcalPer100: s.kcalPer100,
+          proteinPer100: s.proteinPer100,
+          fatPer100: s.fatPer100,
+          carbsPer100: s.carbsPer100,
+          servingSize: s.servingSize,
+          source: EntrySource.manual,
+        );
+      });
+      return;
+    }
+    final exists = widget.ownProductExists;
+    if (exists != null && !await exists(productId)) {
+      if (!mounted) return;
+      setState(() => _productEditable = false);
+    }
   }
 
   @override
@@ -491,6 +511,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               onPressed: quantity == null || _busy ? null : _save,
             ),
             if (_editing &&
+                _productEditable &&
                 snapshot.source == EntrySource.own &&
                 snapshot.sourceRef != null &&
                 widget.onEditProduct != null) ...[

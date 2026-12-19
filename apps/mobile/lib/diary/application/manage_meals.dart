@@ -4,6 +4,7 @@ import '../../kernel/uuid.dart';
 import '../domain/meal.dart';
 import '../domain/meal_list.dart';
 import 'entry_repository.dart';
+import 'meal_history.dart';
 import 'meal_repository.dart';
 
 /// Result of [AddMeal], [RenameMeal], [ReorderMeals] and [DeleteMeal]. Failures are values (AD5).
@@ -29,6 +30,12 @@ final class MealLimitReached extends MealResult {
 /// itself or not in the list.
 final class MealRefused extends MealResult {
   const MealRefused();
+}
+
+/// The whole history could not be brought to the device, so the entries of the meal could not all be moved;
+/// nothing changed (R10). Only deleting a meal needs it.
+final class MealHistoryUnavailable extends MealResult {
+  const MealHistoryUnavailable();
 }
 
 /// The change could not be written; nothing changed.
@@ -115,12 +122,14 @@ class ReorderMeals {
 }
 
 /// Deletes a meal and moves its entries to [moveTo], so nothing is lost (BR-005). The last meal cannot be
-/// deleted.
+/// deleted. Every entry of the meal moves, also those of days the phone has not fetched yet: the history
+/// is completed first, and a phone that cannot complete it deletes nothing (R10).
 class DeleteMeal {
-  const DeleteMeal(this._repository, this._clock);
+  const DeleteMeal(this._repository, this._clock, this._history);
 
   final MealRepository _repository;
   final Clock _clock;
+  final MealHistory _history;
 
   Future<MealResult> call(Meal meal, {required Meal moveTo}) async {
     final meals = await _repository.meals();
@@ -131,6 +140,7 @@ class DeleteMeal {
         !known.contains(moveTo)) {
       return const MealRefused();
     }
+    if (!await _history.ensureComplete()) return const MealHistoryUnavailable();
     return _written(
       await _repository.delete(
         meal: meal,
