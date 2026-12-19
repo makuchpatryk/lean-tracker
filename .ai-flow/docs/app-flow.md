@@ -307,7 +307,7 @@ flowchart TD
 | App goes to the background | Retry timer cancelled, no sync until it comes back |
 | Failed cycle (offline, server error) | Retry after 2, 4, 8, 16, then 20 s, only in the foreground |
 | 401 from the API | Engine stops, user must sign in again |
-| 401 `ACCOUNT_DELETED` from any API call | The account was deleted on another device: the API's user middleware refuses every route but `DELETE /v1/account`; the phone wipes its local data, cancels the reminders and signs out, without a dialog (FR-016) |
+| 401 `ACCOUNT_DELETED` from any API call | The account was deleted on another device: the API's user middleware refuses every route but `DELETE /v1/account`. The phone first calls `DELETE /v1/account` once, best effort: it finishes a deletion that stopped after the rows were gone but before the user was deleted at the auth provider (502 `ACCOUNT_DELETE_FAILED`), and answers as deleted for an account deleted in full. Then, whatever it answered, the phone wipes its local data, cancels the reminders and signs out, without a dialog; a deletion still not finished is tried again at the next sign-in (FR-016) |
 | "Sync now" in Settings | Full cycle, joins a running one |
 | Reminder time | Local notification from the system, no app or server code runs |
 | Sign-up | Auth sends the confirmation email, the app waits on the check-email screen |
