@@ -161,6 +161,8 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 
 ## Open Food Facts (live lookup)
 
+> **Status: not deployed yet.** The hosted Supabase project and the API are not connected yet, so this section describes the target state. When the first **Deploy API** runs (with migration `0009`), update this note and confirm that the hosted database is in the state described below.
+
 The API asks Open Food Facts live and stores none of its products (ARCHITECTURE AD13). There is no import, so the hosted database starts with own and shared products only and nothing has to be loaded by hand.
 
 - **Limits.** The API keeps an in-memory cache and a brake towards Open Food Facts; their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs a shared brake first (a separate task).
