@@ -3,6 +3,7 @@ package domain
 import (
 	"crypto/sha256"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -13,6 +14,11 @@ import (
 
 // PolandTag is the countries_tags value of Poland: products sold there come first in a search (Q18).
 const PolandTag = "en:poland"
+
+// valueDecimals is the precision of the values the API returns for an OFF product: the scale of the
+// numeric(…,1) columns that store the snapshot of a diary entry, so an entry has the same values on
+// every device after sync.
+const valueDecimals = 1
 
 // OFFRecord is the part of one live Open Food Facts record that FR-007 maps. A nil number means the
 // record does not carry it.
@@ -43,8 +49,10 @@ func (r OFFRecord) InCountry(tag string) bool {
 // barcode, because the barcode is the product's key. Otherwise the fields come back even when
 // incomplete: a missing name or kcal shows in Fields.Missing.
 //
-// Values outside the limits of FR-008 count as missing, since OFF data is untrusted: a bad kcal makes
-// the product incomplete, a bad protein, fat or carbs value becomes 0 like an absent one.
+// Values are rounded to valueDecimals first, then checked against the limits of FR-008, so the range is
+// tested on the number the API returns. Values outside the limits count as missing, since OFF data is
+// untrusted: a bad kcal makes the product incomplete, a bad protein, fat or carbs value becomes 0 like
+// an absent one.
 func MapOFF(r OFFRecord) (Fields, bool) {
 	if !IsBarcode(r.Code) {
 		return Fields{}, false
@@ -54,11 +62,11 @@ func MapOFF(r OFFRecord) (Fields, bool) {
 		Brand:       truncate(firstBrand(r.Brands), limits.ProductBrandMax),
 		Barcode:     r.Code,
 		BaseUnit:    UnitGram,
-		Kcal:        withinRange(r.Kcal, limits.ProductKcalMin, limits.ProductKcalMax),
-		Protein:     zeroIfMissing(r.Protein, limits.ProductMacroMin, limits.ProductMacroMax),
-		Fat:         zeroIfMissing(r.Fat, limits.ProductMacroMin, limits.ProductMacroMax),
-		Carbs:       zeroIfMissing(r.Carbs, limits.ProductMacroMin, limits.ProductMacroMax),
-		ServingSize: withinRange(r.ServingQuantity, limits.ServingSizeMin, limits.ServingSizeMax),
+		Kcal:        withinRange(rounded(r.Kcal), limits.ProductKcalMin, limits.ProductKcalMax),
+		Protein:     zeroIfMissing(rounded(r.Protein), limits.ProductMacroMin, limits.ProductMacroMax),
+		Fat:         zeroIfMissing(rounded(r.Fat), limits.ProductMacroMin, limits.ProductMacroMax),
+		Carbs:       zeroIfMissing(rounded(r.Carbs), limits.ProductMacroMin, limits.ProductMacroMax),
+		ServingSize: withinRange(rounded(r.ServingQuantity), limits.ServingSizeMin, limits.ServingSizeMax),
 	}
 	if u := strings.ToLower(strings.TrimSpace(r.QuantityUnit)); u == "ml" || u == "l" {
 		f.BaseUnit = UnitMillilitre
@@ -106,6 +114,20 @@ func truncate(s string, maxRunes int) string {
 		return s
 	}
 	return string([]rune(s)[:maxRunes])
+}
+
+// rounded returns v rounded half away from zero to valueDecimals decimals, like Postgres numeric; nil
+// stays nil. A NaN or infinite value is never passed in: the OFF client reads it as missing.
+func rounded(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	scale := math.Pow(10, valueDecimals)
+	r := math.Round(*v*scale) / scale
+	if r == 0 {
+		r = 0 // a small negative value rounds to -0, which would print as "-0"
+	}
+	return &r
 }
 
 func withinRange(v *float64, lo, hi float64) *float64 {
