@@ -65,7 +65,7 @@ func run(getenv func(string) string) error {
 
 	api := apiServer{
 		HealthServer:   httpapi.NewHealthServer(pool),
-		ProductHandler: products.New(pool),
+		ProductHandler: products.New(pool, &http.Client{}, clock.System{}, cfg.OFFContact),
 		Handler:        sync.New(pool, clock.System{}, entries, stores...),
 		AccountHandler: account.New(pool, authAdmin),
 	}

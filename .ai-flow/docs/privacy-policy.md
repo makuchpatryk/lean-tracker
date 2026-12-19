@@ -29,11 +29,12 @@ The app is a private project of **{{CONTACT_NAME}}**, who decides why and how yo
 | Barcode scans | To find a product | The camera image is processed on the phone and is **not stored or sent**. Only the barcode number is sent to the server to look the product up. |
 | Technical data of requests (IP address, time) | To run and protect the service | Logs of the hosting providers (Google Cloud, Supabase) for a limited time |
 
-The app has **no analytics, no advertising, no tracking and no third-party SDKs that collect data**. Product data comes from Open Food Facts (open database, ODbL); the app does not send your data to Open Food Facts, because the database is copied to our server.
+The app has **no analytics, no advertising, no tracking and no third-party SDKs that collect data**. Product data comes from Open Food Facts (open database, ODbL). When you search by name or scan a barcode, our server asks Open Food Facts for it: the server sends the words you typed (from 3 characters on) and the barcode, and nothing that identifies you or your account; the request leaves our server, not your phone. Products the server gets back are kept on your phone, in a cache of up to 10 000 products, for offline use; the server does not store them. The cache is deleted when you sign out or delete your account.
 
 ### Who processes the data
 
 - **Supabase** (database and sign-in), **Google Cloud Run** (the API), **Google** or **Apple** if you choose to sign in with them.
+- **Open Food Facts** (a non-profit open food database) receives the search words and barcodes you look up, from our server, without your identity.
 - Data is not sold and not given to anyone else.
 
 ### How long we keep it
@@ -69,11 +70,12 @@ Aplikacja jest prywatnym projektem: **{{CONTACT_NAME}}** decyduje, po co i jak p
 | Skany kodów kreskowych | Znalezienie produktu | Obraz z kamery jest przetwarzany na telefonie i **nie jest zapisywany ani wysyłany**. Na serwer trafia tylko numer kodu, aby wyszukać produkt. |
 | Dane techniczne żądań (adres IP, czas) | Działanie i ochrona usługi | Logi dostawców hostingu (Google Cloud, Supabase) przez ograniczony czas |
 
-Aplikacja **nie ma analityki, reklam, śledzenia ani zewnętrznych SDK zbierających dane**. Dane o produktach pochodzą z Open Food Facts (otwarta baza, licencja ODbL); aplikacja nie wysyła Twoich danych do Open Food Facts, bo baza jest skopiowana na nasz serwer.
+Aplikacja **nie ma analityki, reklam, śledzenia ani zewnętrznych SDK zbierających dane**. Dane o produktach pochodzą z Open Food Facts (otwarta baza, licencja ODbL). Gdy szukasz po nazwie albo skanujesz kod kreskowy, nasz serwer pyta o nie Open Food Facts: wysyła wpisane przez Ciebie słowa (od 3 znaków) i kod kreskowy, bez niczego, co identyfikuje Ciebie lub Twoje konto; zapytanie wychodzi z naszego serwera, nie z telefonu. Produkty, które serwer dostanie z powrotem, zostają na telefonie w pamięci podręcznej do 10 000 produktów, do pracy offline; serwer ich nie przechowuje. Pamięć podręczna jest usuwana, gdy się wylogujesz lub usuniesz konto.
 
 ### Kto przetwarza dane
 
 - **Supabase** (baza danych i logowanie), **Google Cloud Run** (API), a po wybraniu logowania także **Google** lub **Apple**.
+- **Open Food Facts** (otwarta baza produktów spożywczych, fundacja non-profit) otrzymuje od naszego serwera wpisane przez Ciebie frazy i kody kreskowe, bez Twojej tożsamości.
 - Dane nie są sprzedawane ani przekazywane nikomu innemu.
 
 ### Jak długo je przechowujemy

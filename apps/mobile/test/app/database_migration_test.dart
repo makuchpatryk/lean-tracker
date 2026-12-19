@@ -7,6 +7,7 @@ import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
 import 'generated_migrations/schema_v4.dart' as v4;
+import 'generated_migrations/schema_v5.dart' as v5;
 
 // The migration from the M5 database (v2) to the sync database (v3, D-77), and on to the reminders (v4). The data below is what an M5
 // phone holds: entries, own products, favorites (with duplicates, since v2 had no unique key), recents
@@ -243,6 +244,25 @@ void main() {
       expect(await rows(db, 'SELECT meal FROM diary_entries'), [
         {'meal': 'lunch'},
       ]);
+    },
+  );
+
+  test(
+    'v5 to v6 adds the empty Open Food Facts cache and keeps the own products (AD13)',
+    () async {
+      final schema = await verifier.schemaAt(5);
+      final old = v5.DatabaseAtV5(schema.newConnection());
+      await old.customStatement(product);
+      await old.close();
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 6);
+
+      expect(await rows(db, 'SELECT name FROM own_products'), [
+        {'name': 'Skyr'},
+      ]);
+      expect(await rows(db, 'SELECT barcode FROM off_products'), isEmpty);
     },
   );
 }

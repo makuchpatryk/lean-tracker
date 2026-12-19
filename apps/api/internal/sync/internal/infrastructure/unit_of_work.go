@@ -25,7 +25,7 @@ func NewUnitOfWork(pool Pool) *UnitOfWork { return &UnitOfWork{pool: pool} }
 var _ application.UnitOfWork = (*UnitOfWork)(nil)
 
 // lockSQL takes the per-user advisory lock until the transaction ends. The first key names sync, so
-// the lock cannot collide with the single-key advisory lock of offsync.
+// the lock cannot collide with the advisory locks of other features.
 const lockSQL = `select pg_advisory_xact_lock(hashtext('lean-tracker/sync'), hashtext($1))`
 
 // Write implements application.UnitOfWork: one read-committed transaction that first takes the user's

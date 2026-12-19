@@ -12,11 +12,16 @@ part 'product_list.g.dart';
 class ProductList {
   const ProductList({
     required this.items,
+    required this.offUnavailable,
   });
   
   factory ProductList.fromJson(Map<String, Object?> json) => _$ProductListFromJson(json);
   
   final List<Product> items;
+
+  /// True when Open Food Facts could not be asked or did not answer; items then hold own and shared products only.
+  @JsonKey(name: 'off_unavailable')
+  final bool offUnavailable;
 
   Map<String, Object?> toJson() => _$ProductListToJson(this);
 }

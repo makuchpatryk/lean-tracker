@@ -534,6 +534,10 @@
   "@productsOfflineResults": {
     "description": "Note above the results when the API cannot be reached (BR-014)."
   },
+  "productsOffUnavailable": "Results from Open Food Facts are temporarily unavailable.",
+  "@productsOffUnavailable": {
+    "description": "Note above the results when the API answered but could not ask Open Food Facts (AD13)."
+  },
   "productsMine": "Your product",
   "@productsMine": {
     "description": "Tag on the user's own product in a list."

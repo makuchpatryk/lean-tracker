@@ -12,6 +12,7 @@ import '../reminders/reminders.dart';
 import '../settings/settings.dart';
 import '../summary/summary.dart';
 import '../sync/sync.dart';
+import 'local_user_data.dart';
 import 'manual_sign_out.dart';
 import 'product_adapters.dart';
 import 'providers.dart';
@@ -343,11 +344,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                     prepare: ref.read(prepareSignOutProvider).call,
                     confirm: (unsent) =>
                         showUnsentChangesDialog(context, count: unsent),
-                    // Sign-out forgets the reminders too: the next user of the phone starts clean (FR-012).
-                    wipe: () async {
-                      await ref.read(wipeUserDataProvider).call();
-                      await ref.read(clearRemindersProvider)();
-                    },
+                    // Sign-out forgets the reminders and the product cache too: the next user of the phone
+                    // starts clean (FR-012).
+                    wipe: () => ref.read(clearLocalUserDataProvider)(),
                     signOut: () async {
                       await ref.read(signOutProvider)();
                     },

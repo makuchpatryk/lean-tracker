@@ -1,10 +1,14 @@
 // Package products is the public entry of the products module: name search and barcode lookup
-// (GET /v1/products/search, GET /v1/products/barcode/{code}; FR-005, FR-006), the sync stores of own
-// products, favorites and recents (FR-008, FR-009, FR-010, FR-013) and the Open Food Facts import
-// tools (offsync). Own products reach the server only through sync.
+// (GET /v1/products/search, GET /v1/products/barcode/{code}; FR-005, FR-006), which read own and shared
+// products from the database and ask Open Food Facts live, and the sync stores of own products, favorites
+// and recents (FR-008, FR-009, FR-010, FR-013). The API stores no Open Food Facts product (AD13). Own
+// products reach the server only through sync.
 package products
 
 import (
+	"net/http"
+
+	"example.com/lean-tracker/apps/api/internal/kernel/clock"
 	"example.com/lean-tracker/apps/api/internal/products/internal/application"
 	"example.com/lean-tracker/apps/api/internal/products/internal/infrastructure"
 	"example.com/lean-tracker/apps/api/internal/products/internal/transport"
@@ -18,12 +22,15 @@ type ProductHandler = transport.Handler
 // DB is what the module needs from the database; *pgxpool.Pool satisfies it.
 type DB = infrastructure.DB
 
-// New builds the module from a database handle. The module builds its own Postgres adapter because
-// Go's internal/ rule hides products/internal/infrastructure from cmd/api, which stays the composition
-// root by creating the pool and passing it in (ARCHITECTURE AD11).
-func New(db DB) *ProductHandler {
+// New builds the module from a database handle, an HTTP client for Open Food Facts, a clock and the
+// optional contact for the User-Agent. The module builds its own adapters (Postgres, the Open Food Facts
+// client behind a cache and a brake) because Go's internal/ rule hides products/internal/infrastructure
+// from cmd/api, which stays the composition root by creating the pool, the client and the clock and
+// passing them in (ARCHITECTURE AD11).
+func New(db DB, httpClient *http.Client, clk clock.Clock, offContact string) *ProductHandler {
 	repo := infrastructure.NewRepository(db)
-	return transport.NewHandler(application.NewSearch(repo), application.NewLookupBarcode(repo))
+	off := infrastructure.NewOFFGuard(infrastructure.NewOFFClient(httpClient, clk, offContact), clk)
+	return transport.NewHandler(application.NewSearch(repo, off), application.NewLookupBarcode(repo, off))
 }
 
 // NewSyncStores builds the sync stores of the module: own products, favorites and recents. They need no

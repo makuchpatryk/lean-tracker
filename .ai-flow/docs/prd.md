@@ -111,7 +111,7 @@
 ### BP-001: Add product by barcode
 1. User opens the add-entry screen and taps scan.
 2. App scans the barcode.
-3. App looks up the barcode in local storage, then through the API (own and shared products, then Open Food Facts).
+3. App looks up the barcode through the API (own and shared products, then Open Food Facts, asked live) and in local storage (own products, favorites, recents and the cache of Open Food Facts products, which also answers when the API or Open Food Facts does not).
 4. App shows product with default quantity and a preselected meal.
 5. User confirms quantity, unit, meal and date.
 6. App saves the entry (BR-007) and updates recents (BR-010).
@@ -121,7 +121,7 @@
 
 ### BP-002: Add product by name search
 1. User types at least 2 characters.
-2. App shows local products (favorites and recents first), then API results (own, shared, Open Food Facts).
+2. App shows local products (favorites and recents first), then API results (own, shared, Open Food Facts); every Open Food Facts result is cached on the phone.
 3. User selects product and continues as in BP-001 step 5.
 - **Exceptions:** no results → option to add own product; offline → only local results.
 - **Related rules:** BR-009, BR-010, BR-014.
@@ -183,7 +183,7 @@
 - **Scale:** the author and friends, about 50 users at most.
 - **Distribution:** internal testing only (TestFlight, Google Play internal testing). No public store release.
 - **Legal:** the app processes email and nutrition diary data; GDPR applies. Account deletion in app (BR-017) is required.
-- **Existing systems to reuse:** Open Food Facts data (imported dump), Supabase Auth and Postgres.
+- **Existing systems to reuse:** Open Food Facts data (asked live through the API, D-79), Supabase Auth and Postgres.
 
 # Part II — Product
 
@@ -314,30 +314,33 @@
 
 ### FR-005: Barcode scan
 - **Implements:** BP-001, BR-008, goal
-- **Description:** The system must scan EAN-13, EAN-8, UPC-A and UPC-E barcodes with the device camera and look up the product in this order: local storage, own products, shared products, Open Food Facts.
+- **Description:** The system must scan EAN-13, EAN-8, UPC-A and UPC-E barcodes with the device camera and look up the product in this order: own and shared products and Open Food Facts (asked live by the API), completed by the local storage (own products, favorites, recents, the Open Food Facts cache) when the network or Open Food Facts does not answer (D-79).
 - **Inputs / validation:** barcode string of 8–13 digits.
 - **Edge cases:** camera permission denied; product found in several sources — the order above decides.
 - **Acceptance criteria:**
   - Given a barcode present in Open Food Facts, when scanned online, then the product is shown with values per 100 g/ml.
   - Given a barcode absent everywhere, when scanned, then the own-product form opens with the barcode pre-filled.
-  - Given no network and a barcode not stored locally, when scanned, then the error `OFFLINE_LOOKUP_UNAVAILABLE` message is shown.
+  - Given no network and a barcode not stored locally or in the Open Food Facts cache, when scanned, then the error `OFFLINE_LOOKUP_UNAVAILABLE` message is shown.
+  - Given a barcode of an Open Food Facts product scanned once online, when scanned again without network, then the product is found in the cache.
+  - Given Open Food Facts does not answer (the API reports `off_unavailable`), when a barcode is scanned, then own and shared products and the cached product are offered with the notice `productsOffUnavailable`, and no own-product form opens.
 
 ### FR-006: Name search
 - **Implements:** BP-002, BR-009, BR-014
-- **Description:** The system must search by name in local products, own products, shared products and Open Food Facts, and return at most 30 results ordered: favorites, recents, own, shared, Open Food Facts.
+- **Description:** The system must search by name in local products, own products, shared products and Open Food Facts (asked live by the API for queries of 3 characters or more), and return at most 30 results ordered: favorites, recents, own, shared, Open Food Facts; the cache of Open Food Facts products on the phone completes the results offline and when Open Food Facts does not answer (D-79).
 - **Inputs / validation:** query of at least 2 characters.
-- **Edge cases:** offline returns only local products.
+- **Edge cases:** offline returns the local products and the cached Open Food Facts products; a 2-character query is not sent to Open Food Facts.
 - **Acceptance criteria:**
   - Given a favorite product "Skyr", when the user searches "sky", then "Skyr" appears first.
   - Given a private product of another user, when the user searches its name, then it is not returned.
 
 ### FR-007: Open Food Facts mapping
 - **Implements:** BR-003, BR-006
-- **Description:** The API must map Open Food Facts fields to the product model: `product_name` → name, `brands` → brand, `nutriments.energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g` → values per 100, `serving_quantity` → serving_size. Base unit must be `ml` when `product_quantity_unit` is `ml` or `l`, otherwise `g`. Products without name or without kcal value are not offered to users: the import stores them hidden and lists them in the gaps report until the author fixes them (D-76).
+- **Description:** The API must map Open Food Facts fields to the product model: `product_name` → name, `brands` → brand, `nutriments.energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g` → values per 100, `serving_quantity` → serving_size. Base unit must be `ml` when `product_quantity_unit` is `ml` or `l`, otherwise `g`. Products without name or without kcal value are not offered to users: the API drops them (D-79).
 - **Edge cases:** missing protein, fat or carbohydrate values map to 0.
 - **Acceptance criteria:**
   - Given an Open Food Facts product with `energy-kcal_100g = 52`, when mapped, then `kcal_per_100 = 52`.
   - Given an Open Food Facts product without kcal, when searching, then it is excluded from results.
+  - Given an Open Food Facts product with `energy-kcal_100g` 52 is found by the API, when the phone shows it, then its kcal is 52.
 
 ### FR-008: Own products
 - **Implements:** BR-008, BR-009, BR-003
@@ -438,7 +441,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | Field | Type | Required | Constraints | Notes |
 |-------|------|----------|-------------|-------|
 | id | uuid | yes | PK | |
-| owner_id | uuid | no | FK users | set for own products, null for Open Food Facts rows (`source = off`) |
+| owner_id | uuid | no | FK users | set for own products; null for the Open Food Facts rows removed by migration 0009 (D-79) |
 | name | text | yes | 1–120 chars | |
 | brand | text | no | ≤ 80 chars | |
 | barcode | text | no | 8–13 digits; unique per owner | |
@@ -451,12 +454,12 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | is_shared | boolean | yes | default false | |
 | updated_at | timestamptz | yes | | |
 | deleted_at | timestamptz | no | | |
-| source | text | yes | `off` or `own`, default `own` | `off` rows come from the Open Food Facts import (D-76); `source = own` exactly when `owner_id` is set |
-| manual_fields | jsonb | yes | array of field names, default `[]` | fields the author fixed by hand; the import never overwrites them |
+| source | text | yes | `off` or `own`, default `own` | the API writes only `own` rows since D-79 (the `off` rows of the import were deleted by migration 0009); `source = own` exactly when `owner_id` is set |
+| manual_fields | jsonb | yes | array of field names, default `[]` | kept for the previous API version; no code writes it since D-79 |
 | server_seq | bigint | yes | default `nextval('sync_seq')` | pull cursor, raised on every write (D-77) |
 - **Relations:** many per user.
 - **Retention / deletion:** deleted with the account; soft delete through `deleted_at`.
-- **Open Food Facts rows:** one live row per barcode; `name` and `kcal_per_100` may be null only for an OFF row that is hidden (`deleted_at` set) until the author fixes it.
+- **Open Food Facts rows:** none are stored since D-79 (migration 0009 deleted them and their unique index). The phone keeps its own cache of Open Food Facts products (`off_products`, Drift schema v6, at most 10 000 per user).
 
 ### diary_entries
 | Field | Type | Required | Constraints | Notes |
@@ -530,7 +533,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 ## 15. Integrations
 | Service | Purpose | Data exchanged | Failure handling |
 |---------|---------|----------------|------------------|
-| Open Food Facts dump | Product data for barcode lookup and name search | JSONL dump → `products` rows via `offsync` (FR-007) | Run by hand; the app and API never call Open Food Facts at runtime, so there is no OFF failure at request time |
+| Open Food Facts | Product data for barcode lookup and name search | Asked live by the API (Search-a-licious for names, the product API for codes), with an in-memory cache (search 1 h, code 24 h) and a brake (8 searches and 80 codes a minute, 5 min pause after HTTP 429) (FR-007, D-79) | The API answers 200 with `off_unavailable = true` when Open Food Facts fails, times out or is braked; the app never calls Open Food Facts |
 | Supabase Auth | Sign-in, tokens, deletion | Credentials, JWT, admin delete | Errors displayed per UF-001 |
 | Google and Apple sign-in | Social login | OAuth tokens via Supabase | Error "Sign-in failed. Try again." |
 
@@ -623,7 +626,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 - **Definition of done:** entries can be created, edited, deleted offline; totals match the FR-003 criterion.
 
 ### M4: Products, scan, search
-- **Includes:** FR-005, FR-006, FR-007, FR-008, UF-004, BP-001, BP-002; API endpoints for products and the `offsync` import tool.
+- **Includes:** FR-005, FR-006, FR-007, FR-008, UF-004, BP-001, BP-002; API endpoints for products (live Open Food Facts lookup, D-79).
 - **Depends on:** M3.
 - **Definition of done:** acceptance criteria of FR-005–FR-008 pass on a physical device; NFR-001 measured.
 
@@ -727,9 +730,10 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 | D-73 | Superseded by D-77. In M2 the goals are stored only through the API (`GET` and `PUT /v1/settings`, one `Settings` schema without `updated_at`); there is no local cache until Drift arrives in M3; the error codes `VALIDATION_ERROR`, `SETTINGS_NOT_FOUND` and `INTERNAL_ERROR` are generic and reused by later routes | Local cache now (throwaway before Drift); route-specific codes; separate input and output schemas | User choice |
 | D-74 | The session is kept with `flutter_secure_storage` (PRD §14), `yaml` is a dev dependency for the AD6 limits test, and `API_BASE_URL` is a non-secret `--dart-define` next to `SUPABASE_URL` and `SUPABASE_ANON_KEY` | The `supabase_flutter` default (SharedPreferences) | Owner-approved 2026-11-27; §14 requires secure storage |
 | D-75 | Superseded by D-77 for the goals (they are edited offline and synced). M3 local data choices: the goals are cached in Drift per user and read when the API is unreachable, while goal edits stay online-only until sync (M6); one device database with `user_id` on every row and one repository per user scope; numbers stored as REAL; entries come from debug-only seed products behind a `ProductSource` port until M4; delete is a soft delete (`deleted_at`) after a confirmation dialog; `drift_flutter` is added to open the database (not in §18); the Diary has no 5-day strip and the quantity form no quick-amount chips | Goals through the API only (breaks BR-014); one database file per user; integer tenths for numbers; a manual product form in M3; a hard delete; `drift` with `path_provider` | User choice; owner-approved `drift_flutter` 2026-11-27 |
-| D-76 | M4 products: Open Food Facts is imported into our Postgres `products` table by `apps/api/cmd/offsync` (JSONL dump, run by hand), in one table with `source` (`off`/`own`) and `manual_fields`, OFF rows have `owner_id` null; a product without name or kcal is stored hidden, listed by `offsync --report` and completed with `offsync --fix`, which protects the field from later imports; a product gone from OFF is soft-deleted; search is one SQL statement ordered own, shared, OFF with a `pg_trgm` index and a statement timeout; the device stores only own products, favorites and recents (Drift schema v2); the full OFF import may exceed the 500 MB Supabase Free limit (D-3, D-4), accepted by the owner and measured before the first hosted import; `mobile_scanner` scans and `app_settings` opens the system settings when the camera is denied; the ODbL attribution is in Settings > About | Live Open Food Facts API (D-49); a separate OFF table; a system user for OFF rows; a scheduled sync; no settings link | Owner choice in M4 planning; `app_settings` approved 2026-12-08 |
+| D-76 | Superseded by D-79 for the Open Food Facts import (the rest of the row still holds: own products, favorites, recents and the sync of them). M4 products: Open Food Facts is imported into our Postgres `products` table by `apps/api/cmd/offsync` (JSONL dump, run by hand), in one table with `source` (`off`/`own`) and `manual_fields`, OFF rows have `owner_id` null; a product without name or kcal is stored hidden, listed by `offsync --report` and completed with `offsync --fix`, which protects the field from later imports; a product gone from OFF is soft-deleted; search is one SQL statement ordered own, shared, OFF with a `pg_trgm` index and a statement timeout; the device stores only own products, favorites and recents (Drift schema v2); the full OFF import may exceed the 500 MB Supabase Free limit (D-3, D-4), accepted by the owner and measured before the first hosted import; `mobile_scanner` scans and `app_settings` opens the system settings when the camera is denied; the ODbL attribution is in Settings > About | Live Open Food Facts API (D-49); a separate OFF table; a system user for OFF rows; a scheduled sync; no settings link | Owner choice in M4 planning; `app_settings` approved 2026-12-08 |
 | D-77 | M6 sync: the phone stays local-first and syncs through one generic protocol, `POST /v1/sync/push` (per-record result), `GET /v1/sync/pull?cursor=` (pages of 500 by `server_seq`) and `GET /v1/sync/entries` (older diary history by date range); a record carries `updated_at`, the later one wins as a whole record (recents by `last_used_at`), a time later than the server clock is clamped to now, a tie keeps the server row; a favorite is identified by `(user_id, product_key)`, the server keeps the 20 newest recents; goals live in Drift and travel as one more collection, so `GET`/`PUT /v1/settings` and `POST`/`PUT`/`DELETE /v1/products` are removed (own products are written through sync only); a new device first pulls the last 7 days and backfills older history in the background; manual sign-out syncs, warns about unsent changes and deletes the local data; dates in the contract are `yyyy-MM-dd` strings | Per-resource endpoints; keeping the goals API next to sync; time-of-arrival or field-level merge; a 7-day window after the update | User choice |
 | D-78 | Custom meals (task 07): the user's meals are a list of 1 to 10 with five defaults (Breakfast, Second breakfast, Lunch, Afternoon snack, Dinner), editable (add, rename, reorder, delete); an entry holds the meal id; the list is the synchronized collection `meals`; deleting a meal moves its entries to a chosen meal; reverses BR-005 and D-12 | Fixed four categories; an enum of meals; an id by position | User choice |
+| D-79 | Open Food Facts is asked live and not stored on the server: the API's `products` module proxies search and barcode lookup, reads own and shared products from Postgres and asks Open Food Facts at the same time (Search-a-licious for names from 3 characters, the product API for codes); the answer is 200 with `off_unavailable = true` when Open Food Facts does not answer, and the phone is told with a notice; the API caches (search 1 h, code 24 h, 2000 entries) and brakes (8 searches and 80 codes a minute, 5 min after HTTP 429) in memory, so the API runs on one Cloud Run instance; the phone keeps a cache of the Open Food Facts products the API returned (`off_products`, at most 10 000 per user, the oldest go first except logged products and live favorites and recents), used offline and when Open Food Facts does not answer, not synced and wiped with the local data; migration 0009 deletes the stored OFF rows and `cmd/offsync` is removed; the User-Agent names the app and the optional `OFF_CONTACT` | The import of D-76 (its size against the 500 MB limit), the phone calling Open Food Facts directly (per-user limits, privacy policy change, AD13 of the earlier design) | Owner decision for the live lookup; the limits and the cache size are the values of the adapters and the phone, to be observed |
 
 ## 21. Open Questions
 None.

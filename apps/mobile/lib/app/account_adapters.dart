@@ -1,7 +1,5 @@
 import '../auth/auth.dart';
 import '../account/account.dart';
-import '../reminders/reminders.dart';
-import '../sync/sync.dart';
 
 /// The adapters of the account module over the identity service and the local data (AD9). The account
 /// module imports neither `auth` nor `sync`; this file converts between their types.
@@ -64,17 +62,12 @@ class GatewaySession implements LocalSession {
   }
 }
 
-/// The local data of the signed-in user and its reminders (FR-012, FR-016): the sync wipe, then the
-/// reminders are cancelled and forgotten.
+/// The local data of the signed-in user (FR-012, FR-016): everything [clearLocalUserDataProvider] forgets.
 class LocalUserWipe implements LocalDataCleaner {
-  const LocalUserWipe(this._wipe, this._clearReminders);
+  const LocalUserWipe(this._clear);
 
-  final WipeUserData _wipe;
-  final ClearReminders _clearReminders;
+  final Future<void> Function() _clear;
 
   @override
-  Future<void> wipe() async {
-    await _wipe();
-    await _clearReminders();
-  }
+  Future<void> wipe() => _clear();
 }

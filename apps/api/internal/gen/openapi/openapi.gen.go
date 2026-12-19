@@ -222,6 +222,9 @@ type Product struct {
 // ProductList defines model for ProductList.
 type ProductList struct {
 	Items []Product `json:"items"`
+
+	// OffUnavailable True when Open Food Facts could not be asked or did not answer; items then hold own and shared products only.
+	OffUnavailable bool `json:"off_unavailable"`
 }
 
 // ProductSource defines model for ProductSource.
@@ -422,10 +425,10 @@ type ServerInterface interface {
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// GetProductsByBarcode Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
+	// GetProductsByBarcode Candidates for a barcode - own, then shared, then live Open Food Facts (FR-005).
 	// (GET /v1/products/barcode/{code})
 	GetProductsByBarcode(w http.ResponseWriter, r *http.Request, code string)
-	// SearchProducts Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
+	// SearchProducts Name search over own, shared and live Open Food Facts products, at most 30, in that order (FR-006).
 	// (GET /v1/products/search)
 	SearchProducts(w http.ResponseWriter, r *http.Request, params SearchProductsParams)
 	// SyncEntries Diary entries of a date range, newest first, for older history and days not yet on the device (FR-013).
@@ -1209,10 +1212,10 @@ type StrictServerInterface interface {
 	// GetHealth Liveness and database ping. The only public route.
 	// (GET /v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
-	// GetProductsByBarcode Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
+	// GetProductsByBarcode Candidates for a barcode - own, then shared, then live Open Food Facts (FR-005).
 	// (GET /v1/products/barcode/{code})
 	GetProductsByBarcode(ctx context.Context, request GetProductsByBarcodeRequestObject) (GetProductsByBarcodeResponseObject, error)
-	// SearchProducts Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
+	// SearchProducts Name search over own, shared and live Open Food Facts products, at most 30, in that order (FR-006).
 	// (GET /v1/products/search)
 	SearchProducts(ctx context.Context, request SearchProductsRequestObject) (SearchProductsResponseObject, error)
 	// SyncEntries Diary entries of a date range, newest first, for older history and days not yet on the device (FR-013).

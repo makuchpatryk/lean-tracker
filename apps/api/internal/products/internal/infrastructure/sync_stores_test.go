@@ -104,16 +104,14 @@ func TestOwnProductsPutRefusesIdOfAnotherUsersProduct(t *testing.T) {
 
 func TestOwnProductsPutRefusesIdOfAnOFFProduct(t *testing.T) {
 	pool := freshDatabase(t, "")
-	repo := infrastructure.NewRepository(pool)
 	store := infrastructure.NewOwnProductsStore()
 	user := newUser(t, pool)
-	offProduct := off("Cola", "5900000000001")
-	mustSaveOFF(t, repo, offProduct)
+	offID := mustInsertOFFRow(t, pool, "Cola", "5900000000001")
 
-	err := putRecord(t, pool, store, user, ownJSON(offProduct.ID, "Mine now", "", at, nil))
+	err := putRecord(t, pool, store, user, ownJSON(offID, "Mine now", "", at, nil))
 
 	wantRejection(t, err, sync.CodeForbidden)
-	if name, source := ownRow(t, pool, offProduct.ID); name != "Cola" || source != "off" {
+	if name, source := ownRow(t, pool, offID); name != "Cola" || source != "off" {
 		t.Fatalf("OFF row changed: %q %q", name, source)
 	}
 }
@@ -143,11 +141,10 @@ func TestOwnProductsDuplicateBarcodeOfTheSameOwnerIsRejectedButDeletedOnesDoNotC
 func TestOwnProductsChangesListsOnlyOwnRowsOfTheUserWithTombstones(t *testing.T) {
 	ctx := context.Background()
 	pool := freshDatabase(t, "")
-	repo := infrastructure.NewRepository(pool)
 	store := infrastructure.NewOwnProductsStore()
 	me, other := newUser(t, pool), newUser(t, pool)
 	mine, theirs, gone := newID(t, pool), newID(t, pool), newID(t, pool)
-	mustSaveOFF(t, repo, off("Cola", "5900000000001"))
+	mustInsertOFFRow(t, pool, "Cola", "5900000000001")
 	deleted := at
 	for _, step := range []struct {
 		user    string

@@ -1,6 +1,5 @@
 // Package domain holds the products rules: the product model and its limits (FR-008), the Open Food
-// Facts mapping (FR-007), the per-field merge that protects manual fixes, visibility (BR-009) and the
-// order of barcode candidates (FR-005).
+// Facts mapping and order (FR-007), visibility (BR-009) and the order of barcode candidates (FR-005).
 package domain
 
 import (
@@ -12,7 +11,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 )
 
-// Source says where a product comes from: the Open Food Facts import or a user's own product.
+// Source says where a product comes from: live Open Food Facts (never stored by the API) or a user's own product.
 type Source string
 
 // Product sources, named as in the contract.
@@ -30,7 +29,7 @@ const (
 	UnitMillilitre BaseUnit = "ml"
 )
 
-// Field names a product field as the contract, the database and offsync --fix spell it.
+// Field names a product field as the contract and the database spell it.
 type Field string
 
 // Product fields. The manual_fields column stores these names.
@@ -48,10 +47,10 @@ const (
 	FieldQuery Field = "q"
 )
 
-// Fields is the data of a product that a user or the OFF import supplies.
+// Fields is the data of a product that a user or Open Food Facts supplies.
 //
-// Name is empty and Kcal is nil only for an incomplete OFF product, which stays hidden until an author
-// fixes it (see Missing). An own product is always complete (ValidateOwn).
+// Name is empty and Kcal is nil only for an incomplete OFF record, which the API drops (see Missing). An
+// own product is always complete (ValidateOwn).
 type Fields struct {
 	Name        string
 	Brand       string // empty when unknown
@@ -81,15 +80,13 @@ func (f Fields) Missing() []Field {
 
 // Product is a stored product.
 type Product struct {
-	ID           string
-	Source       Source
-	OwnerID      string // empty for an OFF product
-	Fields       Fields
-	IsShared     bool
-	ManualFields []Field // fields an author fixed by hand; the OFF sync leaves them alone
-	UpdatedAt    time.Time
-	// DeletedAt is set for a deleted own product and for an OFF product that is hidden: gone from OFF
-	// or incomplete (no name or kcal). A product with DeletedAt set is invisible to users.
+	ID        string
+	Source    Source
+	OwnerID   string // empty for an OFF product
+	Fields    Fields
+	IsShared  bool
+	UpdatedAt time.Time
+	// DeletedAt is set for a deleted own product; such a product is invisible to users.
 	DeletedAt *time.Time
 }
 

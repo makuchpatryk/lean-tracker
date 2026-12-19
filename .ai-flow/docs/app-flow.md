@@ -10,7 +10,8 @@ The diagrams use Mermaid: they render on GitHub and in Markdown previews.
 ## 1. Services and who talks to whom
 
 The app is **local first**: the phone keeps its own database and works without a network. The server is used for
-sign-in, for product data (Open Food Facts and shared products) and to keep several devices in step.
+sign-in, for product data (own and shared products, and Open Food Facts, which the API asks live) and to keep several
+devices in step.
 
 ```mermaid
 flowchart LR
@@ -32,13 +33,15 @@ flowchart LR
     GW["Auth gateway<br/>/auth/v1/...<br/>(today Supabase)"]
     Auth["Auth provider<br/>(Supabase Auth, GoTrue)"]
     API["Go API<br/>/v1/..."]
-    PG[("Postgres<br/>users, diary, goals,<br/>products incl. Open Food Facts")]
+    PG[("Postgres<br/>users, diary, goals,<br/>own and shared products")]
     Mail["Email sender<br/>(Mailpit locally)"]
     GW --> Auth
     Auth --> PG
     Auth --> Mail
     API --> PG
     API -.->|"JWKS: verify tokens"| GW
+    OFF["Open Food Facts<br/>(asked live, not stored)"]
+    API -->|"search, code (cache and brake)"| OFF
   end
 
   UC -->|"sign in, sign up, reset"| GW
@@ -56,10 +59,11 @@ flowchart LR
 | Secure storage | Keeps the auth session (PKCE flow) | App start, sign-in, sign-out |
 | Sync engine | Sends local changes, fetches server changes | Start, change, resume, "Sync now" |
 | Auth provider (Supabase Auth, chosen by `AUTH_PROVIDER`) | Accounts, passwords, confirmation and reset emails, JWTs | Sign-up, sign-in, reset, session refresh |
-| Go API | Product search and barcode, sync push/pull, account deletion | Whenever the app is online and needs it |
+| Go API | Product search and barcode (own and shared products from Postgres, Open Food Facts live), sync push/pull, account deletion | Whenever the app is online and needs it |
+| Open Food Facts | Product catalogue; asked live by the API only, never stored on the server | Search by name (3 characters or more) and barcode lookups, through the API's cache and brake |
 | Postgres | Server copy of the data and the product catalogue; the API's own `users` table (deleted accounts stay as tombstones) | Behind Auth and the API |
 | Local notifications | Up to three daily reminders, no server involved | At the set times, rescheduled on changes |
-| Open Food Facts dump | Product catalogue imported by hand into `products` | Never at runtime: the API does not call OFF |
+| Device cache of Open Food Facts products | The products the API returned for this user, at most 10 000, kept for offline search and scan | Written on every online search and scan; read offline and when Open Food Facts does not answer |
 
 On the hosted environment the backend is Supabase (database, Auth) and Cloud Run (API). Locally it is Docker
 (`make up`, `make run-api`). Neither side depends on Supabase in code: the schema runs on any Postgres and the auth
@@ -127,8 +131,11 @@ flowchart TD
 
 ## 4. Adding a product to the diary
 
-Search and barcode look at the device first, then at the API. Everything the user logs is copied into the entry as a
-snapshot of the product (name, values per 100, unit), so an entry does not change when the product changes later.
+Search and barcode ask the API and the device at the same time. The device answers first from favorites, recents and
+own products; the API adds own, shared and live Open Food Facts products. Every Open Food Facts product the API returns
+goes into the device cache, which serves the offline case and stands in when Open Food Facts does not answer.
+Everything the user logs is copied into the entry as a snapshot of the product (name, values per 100, unit), so an
+entry does not change when the product changes later.
 
 ```mermaid
 flowchart TD
@@ -139,17 +146,22 @@ flowchart TD
 
   S --> L1["On the device first:<br/>favorites, recents, own products"]
   L1 --> R1{"API reachable?"}
-  R1 -->|"yes"| R2["Add own, shared and Open Food Facts<br/>results that are not already local"]
-  R1 -->|"no"| R3["Only local results<br/>notice: online results are missing"]
-  R2 --> Found
+  R1 -->|"yes"| R2["Add own, shared and Open Food Facts<br/>results that are not already local;<br/>every Open Food Facts result is cached"]
+  R1 -->|"no"| R3["Add the cached Open Food Facts products<br/>notice: online results are missing"]
+  R2 --> R4{"Open Food Facts answered?"}
+  R4 -->|"no (API flag)"| R5["Add the cached products<br/>notice: Open Food Facts results unavailable"]
+  R4 -->|"yes"| Found
+  R5 --> Found
   R3 --> Found
 
   Sc --> L2{"Barcode on the device?"}
   L2 -->|"yes"| Found
   L2 -->|"no"| A2{"API answer"}
   A2 -->|"found"| Found["Pick a product<br/>(own, shared, Open Food Facts)"]
-  A2 -->|"not found"| NF["Own-product form<br/>with the barcode filled in"]
-  A2 -->|"offline or failed"| OFF["Lookup unavailable offline<br/>search local products or add your own"]
+  A2 -->|"not found, Open Food Facts answered"| NF["Own-product form<br/>with the barcode filled in"]
+  A2 -->|"Open Food Facts did not answer"| R5b["Own and shared candidates + cache<br/>notice: Open Food Facts unavailable"]
+  R5b --> Found
+  A2 -->|"offline or failed"| OFF["Cached product of the barcode, if any<br/>else: lookup unavailable offline<br/>search local products or add your own"]
 
   Found --> Q["Quantity and unit"]
   Q --> Save
@@ -166,8 +178,9 @@ Order of results (PRD FR-005): own, shared, Open Food Facts. When several produc
 ### What gets synced
 
 Collections moved by sync: diary entries, meals (the user's list), own products, favorites, recents and goals. Each module that owns such rows
-plugs a `SyncSource` into the generic `sync` module. Products from Open Food Facts are **not** synced: they stay on
-the server and the app reads them through search and barcode requests.
+plugs a `SyncSource` into the generic `sync` module. Products from Open Food Facts are **not** synced: the server never
+stores them, and the device cache of them (`off_products`) stays on each phone, is not shared between devices, and is
+wiped with the other local data on sign-out and account deletion.
 
 ### When the engine runs
 
@@ -245,9 +258,10 @@ flowchart TD
 | Diary for recent days | Works from the device. |
 | Diary for an old day not on the device | Shows a message instead of rows and sums. A partial total would be wrong. |
 | Summary (last 7 days) | Works if all 7 days are on the device. Otherwise a message replaces the chart. |
-| Search by name | Local results only (favorites, recents, own products) with a notice that online results are missing. |
-| Barcode scan | Works if the product is on the device. Otherwise "lookup unavailable": search local products or add your own. |
+| Search by name | Local results and the cached Open Food Facts products (favorites, recents, own products, cache) with a notice that online results are missing. |
+| Barcode scan | Works if the product is on the device or in the Open Food Facts cache. Otherwise "lookup unavailable": search local products or add your own. |
 | Own products, favorites, recents | Work. They are synced later. |
+| Open Food Facts cache | Written by online searches and scans; the oldest entries go first when it holds more than 10 000 (logged products and live favorites and recents stay). Wiped on sign-out and account deletion. |
 | Goals | Read from the local cache. A fresh install with no goals and no network shows "no connection" and Retry. |
 | Reminders | Work. They are local notifications. |
 | Sign-in, sign-up, password reset | Need the network (Supabase Auth). A stored session restores at start. |

@@ -27,6 +27,7 @@ services:
       # a hosted project. `make run-api` fills it with the local key from .cache/auth/ unless it is already exported.
       AUTH_ADMIN_URL: ${AUTH_ADMIN_URL:-http://auth-gateway}
       AUTH_ADMIN_KEY: ${AUTH_ADMIN_KEY:-}
+      OFF_CONTACT: ${OFF_CONTACT:-} # optional: contact in the User-Agent of calls to Open Food Facts
   # Local Supabase Auth (PRD D-71): GoTrue on our database, behind an nginx gateway that serves the
   # same /auth/v1 paths as a hosted project, with Mailpit catching the confirmation and reset mails.
   # Start with `make up`. Every password and key below is local only, not a secret.

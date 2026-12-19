@@ -42,17 +42,20 @@ class ProductHarness {
   ProductHarness({
     FakeLocalProducts? local,
     FakeProductsApi? api,
+    FakeOffProductCache? cache,
     FakeFavoritesStore? favorites,
     FakeRecentsStore? recents,
     this.scanner,
     this.openedSettings,
   }) : local = local ?? FakeLocalProducts(),
        api = api ?? FakeProductsApi(),
+       cache = cache ?? FakeOffProductCache(),
        favorites = favorites ?? FakeFavoritesStore(),
        recents = recents ?? FakeRecentsStore();
 
   final FakeLocalProducts local;
   final FakeProductsApi api;
+  final FakeOffProductCache cache;
   final FakeFavoritesStore favorites;
   final FakeRecentsStore recents;
   final ScannerViewBuilder? scanner;
@@ -78,6 +81,7 @@ Future<ProductHarness> pumpProductScreen(
       overrides: [
         localProductsProvider.overrideWithValue(h.local),
         productsApiProvider.overrideWithValue(h.api),
+        offProductCacheProvider.overrideWithValue(h.cache),
         favoritesStoreProvider.overrideWithValue(h.favorites),
         recentsStoreProvider.overrideWithValue(h.recents),
         productsClockProvider.overrideWithValue(FakeClock()),

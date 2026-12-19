@@ -32,6 +32,10 @@ type Config struct {
 	AuthAdminURL string // AUTH_ADMIN_URL, required, absolute http(s) URL
 	// AuthAdminKey authorises account deletion at the provider. A secret: only from the environment, never logged.
 	AuthAdminKey string // AUTH_ADMIN_KEY, required
+
+	// OFFContact is put into the User-Agent of the calls to Open Food Facts, which asks every client to say
+	// who it is. Optional: empty leaves it out.
+	OFFContact string // OFF_CONTACT, optional
 }
 
 // Load reads the configuration through getenv. The error names every missing or invalid variable and
@@ -47,6 +51,8 @@ func Load(getenv func(string) string) (Config, error) {
 		AuthIssuer:   getenv("AUTH_ISSUER"),
 		AuthAdminURL: getenv("AUTH_ADMIN_URL"),
 		AuthAdminKey: getenv("AUTH_ADMIN_KEY"),
+
+		OFFContact: getenv("OFF_CONTACT"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = defaultPort
@@ -85,16 +91,6 @@ func appendURLProblem(problems []error, name, value string) []error {
 		return append(problems, fmt.Errorf("%s must be an absolute http(s) URL", name))
 	}
 	return problems
-}
-
-// LoadDatabaseURL reads only DATABASE_URL, for command line tools such as offsync that need the
-// database and nothing else of the API's environment. The error never echoes the value.
-func LoadDatabaseURL(getenv func(string) string) (string, error) {
-	url := getenv("DATABASE_URL")
-	if url == "" {
-		return "", errors.New("config: DATABASE_URL is required")
-	}
-	return url, nil
 }
 
 func isAbsoluteHTTPURL(raw string) bool {

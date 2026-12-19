@@ -31,11 +31,11 @@ QueryExecutor _v1Database() => NativeDatabase.memory(
 );
 
 void main() {
-  test('schema is version 5', () async {
+  test('schema is version 6', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 5);
+    expect(db.schemaVersion, 6);
   });
 
   test('upgrading v1 adds the product tables and keeps the old rows', () async {

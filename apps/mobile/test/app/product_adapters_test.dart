@@ -70,7 +70,9 @@ void main() {
 
     setUp(() {
       store = FakeRecentsStore();
-      recorder = ProductsUsageRecorder(RecordRecent(store, FakeClock()));
+      recorder = ProductsUsageRecorder(
+        RecordRecent(store, FakeClock(), FakeOffProductCache()),
+      );
     });
 
     test('an own product comes back with its id and key', () async {

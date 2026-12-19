@@ -115,6 +115,7 @@
   "productsNoResults": "Nie znaleziono produktów",
   "productsAddOwn": "Dodaj produkt",
   "productsOfflineResults": "Brak połączenia: widać tylko produkty zapisane na tym telefonie.",
+  "productsOffUnavailable": "Wyniki z Open Food Facts są chwilowo niedostępne.",
   "productsMine": "Twój produkt",
   "productsShared": "Udostępniony",
   "productsEditProduct": "Edytuj produkt",

@@ -4,22 +4,18 @@ import (
 	"context"
 	"sort"
 	"strings"
-	"time"
+	"sync"
 
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 )
 
-type fixedClock struct{ now time.Time }
-
-func (c fixedClock) Now() time.Time { return c.now }
-
 func ptr(v float64) *float64 { return &v }
 
-// fakeStore is an in-memory Repository and SyncStore that behaves like the real one: it filters by
-// visibility and deletion, and it stores OFF products by id.
+// fakeStore is an in-memory Repository that behaves like the real one: it filters by visibility and
+// deletion and holds no OFF products.
 type fakeStore struct {
 	products map[string]domain.Product
-	saves    [][]domain.Product // every SaveOFF call, to see batching
+	err      error
 }
 
 func newFakeStore(ps ...domain.Product) *fakeStore {
@@ -42,6 +38,9 @@ func (s *fakeStore) visibleTo(userID string) []domain.Product {
 }
 
 func (s *fakeStore) Search(_ context.Context, userID, query string) ([]domain.Product, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
 	var out []domain.Product
 	for _, p := range s.visibleTo(userID) {
 		if strings.Contains(strings.ToLower(p.Fields.Name), strings.ToLower(query)) {
@@ -52,6 +51,9 @@ func (s *fakeStore) Search(_ context.Context, userID, query string) ([]domain.Pr
 }
 
 func (s *fakeStore) ByBarcode(_ context.Context, userID, barcode string) ([]domain.Product, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
 	var out []domain.Product
 	for _, p := range s.visibleTo(userID) {
 		if p.Fields.Barcode == barcode {
@@ -61,86 +63,33 @@ func (s *fakeStore) ByBarcode(_ context.Context, userID, barcode string) ([]doma
 	return out, nil
 }
 
-func (s *fakeStore) OFFByBarcodes(_ context.Context, barcodes []string) (map[string]domain.Product, error) {
-	out := map[string]domain.Product{}
-	for _, p := range s.products {
-		for _, code := range barcodes {
-			if p.Source == domain.SourceOff && p.Fields.Barcode == code {
-				out[code] = p
-			}
+// fakeOFF is an OFFCatalog with a fixed answer; it records what it was asked.
+type fakeOFF struct {
+	mu       sync.Mutex
+	products []domain.Product
+	err      error
+	queries  []string
+	codes    []string
+}
+
+func (o *fakeOFF) Search(_ context.Context, query string) ([]domain.Product, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.queries = append(o.queries, query)
+	return o.products, o.err
+}
+
+func (o *fakeOFF) ByBarcode(_ context.Context, code string) (*domain.Product, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.codes = append(o.codes, code)
+	if o.err != nil {
+		return nil, o.err
+	}
+	for _, p := range o.products {
+		if p.Fields.Barcode == code {
+			return &p, nil
 		}
 	}
-	return out, nil
-}
-
-func (s *fakeStore) SaveOFF(_ context.Context, ps []domain.Product) error {
-	s.saves = append(s.saves, ps)
-	for _, p := range ps {
-		s.products[p.ID] = p
-	}
-	return nil
-}
-
-func (s *fakeStore) HideUnseenOFF(_ context.Context, cutoff, at time.Time) (int, error) {
-	n := 0
-	for id, p := range s.products {
-		if p.Source == domain.SourceOff && p.DeletedAt == nil && p.UpdatedAt.Before(cutoff) {
-			p.DeletedAt = &at
-			s.products[id] = p
-			n++
-		}
-	}
-	return n, nil
-}
-
-func (s *fakeStore) EachIncompleteOFF(_ context.Context, fn func(domain.Product) error) error {
-	var barcodes []string
-	for _, p := range s.products {
-		if p.Source == domain.SourceOff && !p.Fields.Complete() {
-			barcodes = append(barcodes, p.Fields.Barcode)
-		}
-	}
-	sort.Strings(barcodes)
-	for _, code := range barcodes {
-		for _, p := range s.products {
-			if p.Source == domain.SourceOff && p.Fields.Barcode == code {
-				if err := fn(p); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
-}
-
-// fakeLocker is a Locker that is free or held by someone else.
-type fakeLocker struct {
-	held     bool
-	unlocked int
-}
-
-func (l *fakeLocker) TryLock(context.Context) (func(), bool, error) {
-	if l.held {
-		return nil, false, nil
-	}
-	return func() { l.unlocked++ }, true, nil
-}
-
-// fakeSource is a dump held in memory.
-type fakeSource struct{ records []domain.OFFRecord }
-
-func (s fakeSource) Each(ctx context.Context, fn func(domain.OFFRecord) error) error {
-	for _, r := range s.records {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := fn(r); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func offRecord(code, name string, kcal *float64) domain.OFFRecord {
-	return domain.OFFRecord{Code: code, Name: name, Kcal: kcal, Protein: ptr(1), Fat: ptr(2), Carbs: ptr(3)}
+	return nil, nil
 }

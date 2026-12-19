@@ -87,12 +87,46 @@ final class RecentNotSaved extends RecentSave {
   const RecentNotSaved();
 }
 
-/// The products API: search and lookup across own, shared and Open Food Facts products. Own products
-/// reach the server only through sync (FR-013).
-abstract interface class ProductsApi {
-  Future<RemoteResult<List<Product>>> search(String query);
+/// The Open Food Facts products the API returned, kept on the device for offline use and for when Open
+/// Food Facts does not answer (AD13). A cache, not user data: it is not synced. One instance serves one
+/// signed-in user (BR-001). Failures never cross outward (AD5): a write that fails is lost, a read that
+/// fails finds nothing.
+abstract interface class OffProductCache {
+  /// Stores [products] (all from Open Food Facts) as used at [now], replacing earlier rows of the same
+  /// barcode, then drops the oldest beyond [offCacheLimit] except logged products and live favorites and
+  /// recents.
+  Future<void> saveAll(List<Product> products, {required DateTime now});
 
-  Future<RemoteResult<List<Product>>> byBarcode(String code);
+  /// Stores [product] like [saveAll] and protects it from the limit for good: an entry was logged from it.
+  Future<void> markLogged(Product product, {required DateTime now});
+
+  /// Cached products whose name or brand contains [query], at most 30, the most recently used first (FR-006).
+  Future<List<Product>> search(String query);
+
+  /// The cached product with that barcode, or null.
+  Future<Product?> byBarcode(String code);
+
+  /// Forgets every cached product of the user (sign-out with wipe, account deletion).
+  Future<void> clear();
+}
+
+/// The products API: search and lookup across own, shared and live Open Food Facts products. Own
+/// products reach the server only through sync (FR-013).
+abstract interface class ProductsApi {
+  Future<RemoteResult<RemoteProducts>> search(String query);
+
+  Future<RemoteResult<RemoteProducts>> byBarcode(String code);
+}
+
+/// The answer of a [ProductsApi] call.
+final class RemoteProducts {
+  const RemoteProducts(this.items, {required this.offUnavailable});
+
+  /// Own, shared, then Open Food Facts products, in the order of the API.
+  final List<Product> items;
+
+  /// True when the API could not ask Open Food Facts: [items] hold only own and shared products.
+  final bool offUnavailable;
 }
 
 /// Result of a call to [ProductsApi].

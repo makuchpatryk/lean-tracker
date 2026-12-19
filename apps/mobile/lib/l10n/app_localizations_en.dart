@@ -387,6 +387,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No connection: showing only products stored on this device.';
 
   @override
+  String get productsOffUnavailable =>
+      'Results from Open Food Facts are temporarily unavailable.';
+
+  @override
   String get productsMine => 'Your product';
 
   @override

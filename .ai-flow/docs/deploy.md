@@ -67,6 +67,7 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 | `GCP_AR_REPOSITORY` | `lean-tracker` | `deploy-api` (Artifact Registry repository name) |
 | `CLOUD_RUN_SERVICE` | `lean-tracker-api` | `deploy-api` |
 | `API_BASE_URL` | `https://lean-tracker-api-xxxx.a.run.app` | `build-mobile` (the URL the app calls; known after the first API deploy) |
+| `OFF_CONTACT` | `owner@example.com` (optional) | `deploy-api` (contact in the User-Agent of the Open Food Facts calls; empty: none) |
 
 ## Owner setup (once, in this order)
 
@@ -158,23 +159,15 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 - **API:** run **Deploy API** with `image_tag` = a previous commit SHA that is in Artifact Registry (`gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repository>`). Tests, migrations and the build are skipped; only that image is deployed. The database stays on the newer schema (hence backward-compatible migrations).
 - **Mobile:** run **Build mobile** again (a newer build); an older APK cannot be installed over a newer one. Delete a bad build from GitHub -> Releases.
 
-## Open Food Facts import
+## Open Food Facts (live lookup)
 
-The hosted database starts without products: scan and search find nothing until the owner imports. The import is a manual step, not part of the pipelines.
+> **Status: not deployed yet.** The hosted Supabase project and the API are not connected yet, so this section describes the target state. When the first **Deploy API** runs (with migration `0009`), update this note and confirm that the hosted database is in the state described below.
 
-1. Download the dump: `https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz` (several GB).
-2. **Measure before importing to the hosted project** (Free plan limit: 500 MB). On a local Postgres (`make db-reset`), run the import twice into separate databases or one after another with `make db-reset` between them:
-   - full: `cd apps/api && DATABASE_URL=postgres://postgres:postgres@localhost:54322/postgres?sslmode=disable go run ./cmd/offsync <dump.jsonl.gz>`
-   - Poland only: the same with `--country poland`
-   - size: `select pg_size_pretty(pg_total_relation_size('public.products'));` (table with its indexes, including the trigram index)
-3. Decide against the 500 MB limit: full, a country (`--country`), or a paid plan. Note the decision in the table below.
-4. Import into the hosted database with `DATABASE_URL` = the session pooler URL. A long import can be interrupted and repeated: the upsert is idempotent.
-5. `--country` takes an Open Food Facts country name (`poland`, `united-states`) and keeps only products that list it in `countries_tags`. **Products without any country are dropped** with the flag; without the flag the import is unchanged. Re-importing with a different country hides the stored OFF products that are not in the new set.
+The API asks Open Food Facts live and stores none of its products (ARCHITECTURE AD13). There is no import, so the hosted database starts with own and shared products only and nothing has to be loaded by hand.
 
-| Measure | Date | Result | Decision |
-| --- | --- | --- | --- |
-| Full import size |  |  |  |
-| `--country poland` size |  |  |  |
+- **Limits.** The API keeps an in-memory cache and a brake towards Open Food Facts; their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs a shared brake first (a separate task).
+- **Contact.** Optional repository variable `OFF_CONTACT` (for example an email address): it goes into the User-Agent of the calls (`LeanTracker/1.0 (<contact>)`). Empty leaves the parentheses out. Open Food Facts asks every client to name itself, so set it before the first public use.
+- **Migration `0009`** deletes the Open Food Facts rows the old import wrote (none on a fresh hosted database) and drops their unique index.
 
 ## NFR verification
 
@@ -210,4 +203,4 @@ Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one
 ## What Claude may run
 
 - Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `test-portable-schema`, `secret-scan`), and the scripts above against local services.
-- Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and `offsync` against a hosted database.
+- Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and any Open Food Facts import tool against a hosted database.
