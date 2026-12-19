@@ -40,10 +40,16 @@ func newRepo(ps ...domain.Product) *fakeRepo {
 	return r
 }
 
+// canSee is the visibility rule of BR-001 and BR-009 for the fakes: an OFF product, the user's own products
+// and other users' shared ones. The real rule is the SQL of the repository, tested against Postgres.
+func canSee(p domain.Product, userID string) bool {
+	return p.Source == domain.SourceOff || p.OwnerID == userID || p.IsShared
+}
+
 func (r *fakeRepo) visible(userID string) []domain.Product {
 	var out []domain.Product
 	for _, p := range r.products {
-		if p.DeletedAt == nil && domain.Visible(p, userID) {
+		if p.DeletedAt == nil && canSee(p, userID) {
 			out = append(out, p)
 		}
 	}

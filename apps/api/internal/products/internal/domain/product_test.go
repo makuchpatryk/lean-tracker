@@ -73,29 +73,6 @@ func TestValidateOwnLimits(t *testing.T) {
 	}
 }
 
-func TestVisible(t *testing.T) {
-	// BR-001, BR-009: private own products are visible only to the author; shared ones to everyone.
-	const me, other = "user-me", "user-other"
-	tests := []struct {
-		name    string
-		product domain.Product
-		visible bool
-	}{
-		{"off product", domain.Product{Source: domain.SourceOff}, true},
-		{"my private product", domain.Product{Source: domain.SourceOwn, OwnerID: me}, true},
-		{"my shared product", domain.Product{Source: domain.SourceOwn, OwnerID: me, IsShared: true}, true},
-		{"other's private product", domain.Product{Source: domain.SourceOwn, OwnerID: other}, false},
-		{"other's shared product", domain.Product{Source: domain.SourceOwn, OwnerID: other, IsShared: true}, true},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := domain.Visible(tc.product, me); got != tc.visible {
-				t.Errorf("Visible = %v, want %v", got, tc.visible)
-			}
-		})
-	}
-}
-
 func TestMissingListsNameAndKcal(t *testing.T) {
 	f := domain.Fields{}
 	got := f.Missing()
