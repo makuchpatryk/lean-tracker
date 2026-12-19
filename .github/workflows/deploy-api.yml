@@ -80,6 +80,8 @@ jobs:
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
       - uses: google-github-actions/setup-gcloud@v2
+      # --max-instances 1: the cache and the brake towards Open Food Facts live in the memory of the API (AD13),
+      # so they are global only with one instance.
       - name: Deploy to Cloud Run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -88,17 +90,19 @@ jobs:
           AUTH_AUDIENCE: ${{ secrets.AUTH_AUDIENCE }}
           AUTH_ADMIN_URL: ${{ secrets.AUTH_ADMIN_URL }}
           AUTH_ADMIN_KEY: ${{ secrets.AUTH_ADMIN_KEY }}
+          OFF_CONTACT: ${{ vars.OFF_CONTACT }}
         run: |
           # An env file keeps the values off the command line and handles commas in URLs. GitHub masks the secrets in the log.
           envfile="$RUNNER_TEMP/cloudrun-env.json"
-          # An empty value (AUTH_AUDIENCE not set in GitHub) is left out, so the API uses its default.
-          jq -n 'env | {DATABASE_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY} | with_entries(select(.value != ""))' > "$envfile"
+          # An empty value (AUTH_AUDIENCE or OFF_CONTACT not set in GitHub) is left out, so the API uses its default.
+          jq -n 'env | {DATABASE_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY, OFF_CONTACT} | with_entries(select(.value != ""))' > "$envfile"
           gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE }}" \
             --image "$IMAGE" \
             --region "${{ vars.GCP_REGION }}" \
             --project "${{ vars.GCP_PROJECT_ID }}" \
             --allow-unauthenticated \
             --min-instances 0 \
+            --max-instances 1 \
             --env-vars-file "$envfile"
           rm -f "$envfile"
       - name: Check health

@@ -14,24 +14,26 @@ paths:
   /v1/products/search:
     get:
       operationId: searchProducts
-      summary: Name search over own, shared and Open Food Facts products, at most 30, in that order (FR-006).
+      summary: Name search over own, shared and live Open Food Facts products, at most 30, in that order (FR-006).
+      description: Open Food Facts is asked live for queries of 3 or more characters; a 2-character query is answered from own and shared products only. When Open Food Facts does not answer (error, timeout, rate limit of this API) the call still succeeds with own and shared products and off_unavailable = true.
       tags: [products]
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 30 } }
       responses:
-        '200': { description: Matching products (empty when none or when the search timed out), content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
+        '200': { description: Matching products (empty when none or when the search timed out); off_unavailable is true when Open Food Facts could not be asked, content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
         '400': { description: Query shorter than 2 or longer than 30 characters (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
   /v1/products/barcode/{code}:
     get:
       operationId: getProductsByBarcode
-      summary: Candidates for a barcode - own, then shared, then Open Food Facts (FR-005).
+      summary: Candidates for a barcode - own, then shared, then live Open Food Facts (FR-005).
+      description: Open Food Facts is asked live by the code. When it does not answer (error, timeout, rate limit of this API) the call still succeeds with own and shared candidates and off_unavailable = true.
       tags: [products]
       parameters:
         - { name: code, in: path, required: true, schema: { type: string, minLength: 8, maxLength: 13, pattern: '^[0-9]+$' } }
       responses:
-        '200': { description: Candidates in priority order (empty when the barcode is unknown), content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
+        '200': { description: Candidates in priority order (empty when the barcode is unknown); off_unavailable is true when Open Food Facts could not be asked, content: { application/json: { schema: { $ref: '#/components/schemas/ProductList' } } } }
         '400': { description: Not 8-13 digits (VALIDATION_ERROR), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -148,9 +150,10 @@ components:
         updated_at:      { type: string, format: date-time }
     ProductList:
       type: object
-      required: [items]
+      required: [items, off_unavailable]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        off_unavailable: { type: boolean, description: True when Open Food Facts could not be asked or did not answer; items then hold own and shared products only. }
     SyncEntry:
       type: object
       required: [id, entry_date, meal, product_name, source, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100, quantity, unit, updated_at]

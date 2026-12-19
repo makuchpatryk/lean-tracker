@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 )
@@ -112,42 +113,6 @@ func TestMapOFFTruncatesLongText(t *testing.T) {
 	}
 }
 
-func TestMergeOFFKeepsManualFields(t *testing.T) {
-	// A manual fix survives a later sync per field; the other fields follow OFF.
-	current := domain.Fields{Name: "Skyr", Barcode: "5901234123457", BaseUnit: domain.UnitGram, Kcal: ptr(70), Protein: 10, Fat: 1, Carbs: 3}
-	incoming, _ := domain.MapOFF(record())
-	merged := domain.MergeOFF(current, incoming, []domain.Field{domain.FieldKcal, domain.FieldName})
-	if merged.Kcal == nil || *merged.Kcal != 70 || merged.Name != "Skyr" {
-		t.Errorf("manual fields changed: %+v", merged)
-	}
-	if merged.Protein != 11 || merged.Fat != 0.2 || merged.Carbs != 4 || merged.Brand != "Piątnica" {
-		t.Errorf("other fields did not follow OFF: %+v", merged)
-	}
-}
-
-func TestMergeOFFWithoutManualFieldsTakesIncoming(t *testing.T) {
-	current := domain.Fields{Name: "Old", Barcode: "5901234123457", BaseUnit: domain.UnitGram, Kcal: ptr(70)}
-	incoming, _ := domain.MapOFF(record())
-	merged := domain.MergeOFF(current, incoming, nil)
-	if merged.Name != incoming.Name || merged.Kcal == nil || *merged.Kcal != *incoming.Kcal {
-		t.Errorf("merged = %+v, want %+v", merged, incoming)
-	}
-}
-
-func TestMergeOFFLosingKcalMakesProductIncomplete(t *testing.T) {
-	// Q5: a product that lost its kcal in OFF becomes incomplete (hidden) unless the author fixed kcal.
-	current := domain.Fields{Name: "Skyr", Barcode: "5901234123457", BaseUnit: domain.UnitGram, Kcal: ptr(70)}
-	r := record()
-	r.Kcal = nil
-	incoming, _ := domain.MapOFF(r)
-	if merged := domain.MergeOFF(current, incoming, nil); merged.Complete() {
-		t.Error("product that lost its kcal must be incomplete")
-	}
-	if merged := domain.MergeOFF(current, incoming, []domain.Field{domain.FieldKcal}); !merged.Complete() {
-		t.Error("author-fixed kcal must keep the product complete")
-	}
-}
-
 func TestOFFIDIsStableUUID(t *testing.T) {
 	id := domain.OFFID("5901234123457")
 	if id != domain.OFFID("5901234123457") {
@@ -161,19 +126,6 @@ func TestOFFIDIsStableUUID(t *testing.T) {
 	}
 }
 
-func TestCountryTag(t *testing.T) {
-	// The operator types a country name; OFF lists tags like en:poland in countries_tags.
-	tests := map[string]string{
-		"poland": "en:poland", " Poland ": "en:poland", "en:poland": "en:poland",
-		"United States": "en:united-states", "": "", "   ": "", "en:": "",
-	}
-	for in, want := range tests {
-		if got := domain.CountryTag(in); got != want {
-			t.Errorf("CountryTag(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestOFFRecordInCountry(t *testing.T) {
 	r := record()
 	r.Countries = []string{"en:france", "en:poland"}
@@ -182,5 +134,47 @@ func TestOFFRecordInCountry(t *testing.T) {
 	}
 	if record().InCountry("en:poland") {
 		t.Error("a record without countries is in no country")
+	}
+}
+
+func TestOFFProductDropsIncompleteRecords(t *testing.T) {
+	// FR-007: a record without a usable barcode, name or kcal is dropped, not shown.
+	at := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	p, ok := domain.OFFProduct(record(), at)
+	if !ok || p.ID != domain.OFFID("5901234123457") || p.Source != domain.SourceOff || !p.UpdatedAt.Equal(at) || !p.Fields.Complete() {
+		t.Fatalf("complete record = %+v, %v", p, ok)
+	}
+	noKcal, noName, noCode := record(), record(), record()
+	noKcal.Kcal = nil
+	noName.Name = " "
+	noCode.Code = "12"
+	for name, r := range map[string]domain.OFFRecord{"no kcal": noKcal, "no name": noName, "bad code": noCode} {
+		if _, ok := domain.OFFProduct(r, at); ok {
+			t.Errorf("%s must be dropped", name)
+		}
+	}
+}
+
+func TestOrderOFFPutsPolandFirstAndKeepsOrderInGroups(t *testing.T) {
+	// Q18: products sold in Poland come first; inside each group Open Food Facts' order stays.
+	mk := func(code string, countries ...string) domain.OFFRecord {
+		r := record()
+		r.Code, r.Countries = code, countries
+		return r
+	}
+	in := []domain.OFFRecord{
+		mk("10000001", "en:france"), mk("10000002", "en:poland", "en:germany"), mk("10000003"),
+		mk("10000004", "en:poland"), mk("10000005", "en:germany"),
+	}
+	var got []string
+	for _, r := range domain.OrderOFF(in) {
+		got = append(got, r.Code)
+	}
+	want := []string{"10000002", "10000004", "10000001", "10000003", "10000005"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+	if in[0].Code != "10000001" {
+		t.Error("input must not be reordered in place")
 	}
 }

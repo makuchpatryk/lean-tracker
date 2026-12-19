@@ -3,13 +3,18 @@ package domain
 import (
 	"crypto/sha256"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 )
 
-// OFFRecord is the part of one Open Food Facts dump record that FR-007 maps. A nil number means the
+// PolandTag is the countries_tags value of Poland: products sold there come first in a search (Q18).
+const PolandTag = "en:poland"
+
+// OFFRecord is the part of one live Open Food Facts record that FR-007 maps. A nil number means the
 // record does not carry it.
 type OFFRecord struct {
 	Code            string
@@ -24,18 +29,7 @@ type OFFRecord struct {
 	Countries       []string // countries_tags, e.g. "en:poland"
 }
 
-// CountryTag turns a country name as the operator types it ("Poland", "united states", "en:poland") into the
-// tag Open Food Facts uses in countries_tags ("en:poland", "en:united-states"). It returns "" for a blank name.
-func CountryTag(name string) string {
-	name = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(name)), "en:")
-	name = strings.Join(strings.Fields(name), "-")
-	if name == "" {
-		return ""
-	}
-	return "en:" + name
-}
-
-// InCountry reports whether the record lists the country tag (see CountryTag) in its countries.
+// InCountry reports whether the record lists the country tag (for example PolandTag) in its countries.
 func (r OFFRecord) InCountry(tag string) bool {
 	for _, c := range r.Countries {
 		if c == tag {
@@ -47,7 +41,7 @@ func (r OFFRecord) InCountry(tag string) bool {
 
 // MapOFF maps an OFF record to product fields (FR-007). ok is false when the record has no usable
 // barcode, because the barcode is the product's key. Otherwise the fields come back even when
-// incomplete: a missing name or kcal shows in Fields.Missing and goes to the gaps report.
+// incomplete: a missing name or kcal shows in Fields.Missing.
 //
 // Values outside the limits of FR-008 count as missing, since OFF data is untrusted: a bad kcal makes
 // the product incomplete, a bad protein, fat or carbs value becomes 0 like an absent one.
@@ -72,45 +66,29 @@ func MapOFF(r OFFRecord) (Fields, bool) {
 	return f, true
 }
 
-// MergeOFF returns current updated with the OFF fields in incoming, except the fields in manual: an
-// author's fix is never overwritten by a later sync (per field, not per product). The barcode is the
-// product's key and never changes.
-func MergeOFF(current, incoming Fields, manual []Field) Fields {
-	skip := make(map[Field]bool, len(manual))
-	for _, f := range manual {
-		skip[f] = true
+// OFFProduct turns a live OFF record into a product stamped with the time of the lookup. ok is false when
+// the record has no usable barcode or lacks a name or kcal: such a record is dropped, like the incomplete
+// products of the old import were hidden (FR-007).
+func OFFProduct(r OFFRecord, at time.Time) (Product, bool) {
+	f, ok := MapOFF(r)
+	if !ok || !f.Complete() {
+		return Product{}, false
 	}
-	merged := incoming
-	merged.Barcode = current.Barcode
-	if skip[FieldName] {
-		merged.Name = current.Name
-	}
-	if skip[FieldBrand] {
-		merged.Brand = current.Brand
-	}
-	if skip[FieldBaseUnit] {
-		merged.BaseUnit = current.BaseUnit
-	}
-	if skip[FieldKcal] {
-		merged.Kcal = current.Kcal
-	}
-	if skip[FieldProtein] {
-		merged.Protein = current.Protein
-	}
-	if skip[FieldFat] {
-		merged.Fat = current.Fat
-	}
-	if skip[FieldCarbs] {
-		merged.Carbs = current.Carbs
-	}
-	if skip[FieldServingSize] {
-		merged.ServingSize = current.ServingSize
-	}
-	return merged
+	return Product{ID: OFFID(r.Code), Source: SourceOff, Fields: f, UpdatedAt: at}, true
 }
 
-// OFFID is the stable id of the OFF product with that barcode, a UUID derived from the barcode, so a
-// repeated sync updates the same row and a product that returns to OFF revives its old row.
+// OrderOFF returns the records with the ones sold in Poland first. The sort is stable, so Open Food Facts'
+// own relevance order holds inside each group (Q18).
+func OrderOFF(records []OFFRecord) []OFFRecord {
+	ordered := append([]OFFRecord(nil), records...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return ordered[i].InCountry(PolandTag) && !ordered[j].InCountry(PolandTag)
+	})
+	return ordered
+}
+
+// OFFID is the stable id of the OFF product with that barcode, a UUID derived from the barcode, so the
+// phone's cache, favorites and recents agree on one id for it.
 func OFFID(barcode string) string {
 	sum := sha256.Sum256([]byte("lean-tracker/off/" + barcode))
 	sum[6] = sum[6]&0x0f | 0x50 // version 5 layout

@@ -76,6 +76,28 @@ func (r *fakeRepo) ByBarcode(_ context.Context, userID, barcode string) ([]domai
 	return out, nil
 }
 
+// fakeOFF is an application.OFFCatalog with a fixed answer; err, when set, fails every call.
+type fakeOFF struct {
+	products []domain.Product
+	err      error
+}
+
+func (o *fakeOFF) Search(context.Context, string) ([]domain.Product, error) {
+	return o.products, o.err
+}
+
+func (o *fakeOFF) ByBarcode(_ context.Context, code string) (*domain.Product, error) {
+	if o.err != nil {
+		return nil, o.err
+	}
+	for _, p := range o.products {
+		if p.Fields.Barcode == code {
+			return &p, nil
+		}
+	}
+	return nil, nil
+}
+
 // notUnderTest holds a nil interface for every route this package does not test: a stray call panics and
 // fails the test, and a new route in the contract does not break compilation. It sits one level deeper
 // than the handler, so the handler's methods win the promotion.
@@ -89,8 +111,10 @@ type testAPI struct {
 
 // newServer serves the generated strict handler. A request with the X-Test-User header gets that user
 // id in its context, as the JWT middleware would set it; one without gets none.
-func newServer(repo *fakeRepo) http.Handler {
-	h := transport.NewHandler(application.NewSearch(repo), application.NewLookupBarcode(repo))
+func newServer(repo *fakeRepo) http.Handler { return newServerWithOFF(repo, &fakeOFF{}) }
+
+func newServerWithOFF(repo *fakeRepo, off *fakeOFF) http.Handler {
+	h := transport.NewHandler(application.NewSearch(repo, off), application.NewLookupBarcode(repo, off))
 	mux := http.NewServeMux()
 	openapi.HandlerWithOptions(openapi.NewStrictHandler(testAPI{Handler: h}, nil), openapi.StdHTTPServerOptions{BaseRouter: mux})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -197,23 +221,51 @@ func TestSearchShortQueryIsValidationError(t *testing.T) {
 
 func TestBarcodeReturnsCandidatesInOrder(t *testing.T) {
 	// Q16, FR-005: own first, then shared, then OFF; an OFF product maps ml and is not mine.
-	srv := newServer(newRepo(
-		offProduct("10000000-0000-4000-8000-0000000000a1", "Off", "12345678"),
+	srv := newServerWithOFF(newRepo(
 		ownProduct(idTheir, other, "Shared", "12345678", true),
 		ownProduct(idMine, me, "Mine", "12345678", false),
-	))
+	), &fakeOFF{products: []domain.Product{offProduct("10000000-0000-4000-8000-0000000000a1", "Off", "12345678")}})
 
 	rec := do(t, srv, http.MethodGet, "/v1/products/barcode/12345678", "", me)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	items := decodeList(t, rec).Items
+	list := decodeList(t, rec)
+	items := list.Items
 	if len(items) != 3 || items[0].Name != "Mine" || items[1].Name != "Shared" || items[2].Name != "Off" {
 		t.Fatalf("items = %+v", items)
 	}
 	if off := items[2]; off.Source != openapi.ProductSourceOff || off.IsMine || off.BaseUnit != openapi.BaseUnitMl {
 		t.Errorf("OFF item = %+v", off)
+	}
+	if list.OffUnavailable {
+		t.Error("off_unavailable must be false when OFF answered")
+	}
+}
+
+func TestOFFFailureKeepsOwnProductsAndRaisesTheFlag(t *testing.T) {
+	// Q3: OFF failing is a 200 with own and shared products and off_unavailable = true, not an error.
+	repo := newRepo(ownProduct(idMine, me, "Skyr mine", "12345678", false))
+	srv := newServerWithOFF(repo, &fakeOFF{err: application.ErrOFFUnavailable})
+	for _, path := range []string{"/v1/products/search?q=skyr", "/v1/products/barcode/12345678"} {
+		rec := do(t, srv, http.MethodGet, path, "", me)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want 200", path, rec.Code)
+		}
+		list := decodeList(t, rec)
+		if !list.OffUnavailable || len(list.Items) != 1 || list.Items[0].Name != "Skyr mine" {
+			t.Errorf("%s: list = %+v, want the own product and off_unavailable", path, list)
+		}
+	}
+}
+
+func TestSearchWithTwoCharactersDoesNotRaiseTheFlag(t *testing.T) {
+	// Q11: a 2-character query is answered from the database; OFF is not asked, so it cannot be unavailable.
+	srv := newServerWithOFF(newRepo(ownProduct(idMine, me, "Skyr mine", "", false)), &fakeOFF{err: application.ErrOFFUnavailable})
+	list := decodeList(t, do(t, srv, http.MethodGet, "/v1/products/search?q=sk", "", me))
+	if list.OffUnavailable || len(list.Items) != 1 {
+		t.Errorf("list = %+v", list)
 	}
 }
 
