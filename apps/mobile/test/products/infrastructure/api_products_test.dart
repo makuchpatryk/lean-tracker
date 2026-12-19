@@ -39,7 +39,10 @@ DioException dioError(DioExceptionType type, {int? status}) => DioException(
 
 /// A [ProductsClient] that returns [list] or throws [error].
 class FakeClient implements ProductsClient {
-  FakeClient({this.list = const ProductList(items: []), this.error});
+  FakeClient({
+    this.list = const ProductList(items: [], offUnavailable: false),
+    this.error,
+  });
 
   ProductList list;
   DioException? error;
@@ -59,11 +62,13 @@ class FakeClient implements ProductsClient {
 
 void main() {
   test('maps the wire product, including ml and the author flag', () async {
-    final client = FakeClient(list: ProductList(items: [wire()]));
+    final client = FakeClient(
+      list: ProductList(items: [wire()], offUnavailable: false),
+    );
 
     final result = await ApiProducts(client).search('milk');
 
-    final product = (result as RemoteOk<List<Product>>).value.single;
+    final product = (result as RemoteOk<RemoteProducts>).value.items.single;
     expect(product.source, ProductSource.off);
     expect(product.unit, ProductUnit.ml);
     expect(product.kcalPer100, 42);
@@ -78,12 +83,13 @@ void main() {
           wire(unit: api.BaseUnit.$unknown),
           wire(),
         ],
+        offUnavailable: false,
       ),
     );
 
     final result = await ApiProducts(client).byBarcode('12345678');
 
-    expect((result as RemoteOk<List<Product>>).value, hasLength(1));
+    expect((result as RemoteOk<RemoteProducts>).value.items, hasLength(1));
   });
 
   test(
@@ -98,14 +104,29 @@ void main() {
         final api = ApiProducts(FakeClient(error: dioError(type)));
         expect(
           await api.search('milk'),
-          isA<RemoteOffline<List<Product>>>(),
+          isA<RemoteOffline<RemoteProducts>>(),
           reason: '$type',
         );
       }
       final failing = ApiProducts(
         FakeClient(error: dioError(DioExceptionType.badResponse, status: 500)),
       );
-      expect(await failing.search('milk'), isA<RemoteFailed<List<Product>>>());
+      expect(await failing.search('milk'), isA<RemoteFailed<RemoteProducts>>());
     },
   );
+
+  test('the off_unavailable flag of the answer is kept', () async {
+    final client = FakeClient(
+      list: ProductList(
+        items: [wire(source: api.ProductSource.own)],
+        offUnavailable: true,
+      ),
+    );
+
+    final result = await ApiProducts(client).byBarcode('12345678');
+
+    final remote = (result as RemoteOk<RemoteProducts>).value;
+    expect(remote.offUnavailable, isTrue);
+    expect(remote.items.single.source, ProductSource.own);
+  });
 }

@@ -10,12 +10,14 @@ import '../product_fakes.dart';
 void main() {
   late FakeRecentsStore store;
   late FakeClock clock;
+  late FakeOffProductCache cache;
   late RecordRecent record;
 
   setUp(() {
     store = FakeRecentsStore();
     clock = FakeClock(DateTime(2026, 12, 9, 10));
-    record = RecordRecent(store, clock);
+    cache = FakeOffProductCache();
+    record = RecordRecent(store, clock, cache);
   });
 
   test('stores the product with its quantity and unit, now in UTC', () async {
@@ -75,5 +77,23 @@ void main() {
     final result = await record(ownProduct(), quantity: 1, unit: RecentUnit.g);
 
     expect(result, isA<RecentNotSaved>());
+  });
+
+  test(
+    'an Open Food Facts product is marked as logged in the cache (AD13)',
+    () async {
+      final product = offProduct(barcode: '11111111');
+
+      await record(product, quantity: 1, unit: RecentUnit.g);
+
+      expect(cache.logged.single.barcode, '11111111');
+      expect(store.records.single.product.key, 'off:11111111');
+    },
+  );
+
+  test('an own product is not written to the cache', () async {
+    await record(ownProduct(), quantity: 1, unit: RecentUnit.g);
+
+    expect(cache.logged, isEmpty);
   });
 }

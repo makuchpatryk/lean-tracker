@@ -2,14 +2,19 @@
 /// of the API contract, so it lives here and not in `kernel/limits`.
 const recentsLimit = 20;
 
+/// How many Open Food Facts products the device caches per user (AD13). Not a value of the API contract, so
+/// it lives here and not in `kernel/limits`.
+const offCacheLimit = 10000;
+
 /// Unit the values of a product are stated per 100 of (PRD §13 `base_unit`).
 enum ProductUnit { g, ml }
 
-/// Where a product comes from (PRD §13): the Open Food Facts import on the server, or a user's own.
+/// Where a product comes from (PRD §13): Open Food Facts, which the API asks live and the device caches,
+/// or a user's own.
 enum ProductSource { off, own }
 
-/// A product a user can log. The device stores only own products, favorites and recents; the rest of
-/// Open Food Facts stays on the server (M4).
+/// A product a user can log. The device stores own products, favorites, recents and a cache of the Open
+/// Food Facts products the API returned (AD13).
 final class Product {
   const Product({
     required this.id,

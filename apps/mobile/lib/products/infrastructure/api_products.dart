@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../gen/models/base_unit.dart' as api;
 import '../../gen/models/product.dart' as api;
+import '../../gen/models/product_list.dart' as api;
 import '../../gen/models/product_source.dart' as api;
 import '../../gen/products/products_client.dart';
 import '../application/product_ports.dart';
@@ -15,17 +16,19 @@ class ApiProducts implements ProductsApi {
   final ProductsClient _client;
 
   @override
-  Future<RemoteResult<List<Product>>> search(String query) => _guard(() async {
-    final list = await _client.searchProducts(q: query);
-    return [for (final p in list.items) ?_toProduct(p)];
+  Future<RemoteResult<RemoteProducts>> search(String query) => _guard(() async {
+    return _toRemote(await _client.searchProducts(q: query));
   });
 
   @override
-  Future<RemoteResult<List<Product>>> byBarcode(String code) =>
+  Future<RemoteResult<RemoteProducts>> byBarcode(String code) =>
       _guard(() async {
-        final list = await _client.getProductsByBarcode(code: code);
-        return [for (final p in list.items) ?_toProduct(p)];
+        return _toRemote(await _client.getProductsByBarcode(code: code));
       });
+
+  static RemoteProducts _toRemote(api.ProductList list) => RemoteProducts([
+    for (final p in list.items) ?_toProduct(p),
+  ], offUnavailable: list.offUnavailable);
 
   Future<RemoteResult<T>> _guard<T>(Future<T> Function() call) async {
     try {

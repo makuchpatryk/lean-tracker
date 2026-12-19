@@ -1,11 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth.dart';
-import '../reminders/reminders.dart';
-import '../sync/sync.dart';
+import 'local_user_data.dart';
 
 /// What the phone does when the account it is signed in to was deleted elsewhere (FR-016, analysis Q6):
-/// the local data is wiped without a dialog about unsent changes, the reminders are cancelled, the session
+/// the local data is wiped without a dialog about unsent changes (reminders and the Open Food Facts cache too), the session
 /// ends, and the sign-in screen says why. Reached from the gateway (a refresh found no user) and from sync
 /// (a 401 with ACCOUNT_DELETED). Only the first call does anything while it runs.
 class AccountGone {
@@ -22,8 +21,7 @@ class AccountGone {
       _ref
           .read(signInNoticeProvider.notifier)
           .show(SignInNotice.accountDeleted);
-      await _ref.read(wipeUserDataProvider).call();
-      await _ref.read(clearRemindersProvider)();
+      await _ref.read(clearLocalUserDataProvider)();
       await gateway.signOut();
     } finally {
       _running = false;

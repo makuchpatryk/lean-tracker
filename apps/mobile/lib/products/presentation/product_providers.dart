@@ -32,6 +32,14 @@ final recentsStoreProvider = Provider<RecentsStore>(
   ),
 );
 
+/// The device cache of Open Food Facts products (AD13). `app/` plugs in the Drift adapter of the signed-in
+/// user and clears it when the local data is wiped.
+final offProductCacheProvider = Provider<OffProductCache>(
+  (ref) => throw UnimplementedError(
+    'Override offProductCacheProvider in the ProviderScope.',
+  ),
+);
+
 final productsApiProvider = Provider<ProductsApi>(
   (ref) => throw UnimplementedError(
     'Override productsApiProvider in the ProviderScope.',
@@ -77,6 +85,8 @@ final searchProductsProvider = Provider(
   (ref) => SearchProducts(
     ref.watch(localProductsProvider),
     ref.watch(productsApiProvider),
+    ref.watch(offProductCacheProvider),
+    ref.watch(productsClockProvider),
   ),
 );
 
@@ -84,6 +94,8 @@ final lookupBarcodeProvider = Provider(
   (ref) => LookupBarcode(
     ref.watch(localProductsProvider),
     ref.watch(productsApiProvider),
+    ref.watch(offProductCacheProvider),
+    ref.watch(productsClockProvider),
   ),
 );
 
@@ -134,6 +146,7 @@ final recordRecentProvider = Provider(
   (ref) => RecordRecent(
     ref.watch(recentsStoreProvider),
     ref.watch(productsClockProvider),
+    ref.watch(offProductCacheProvider),
   ),
 );
 

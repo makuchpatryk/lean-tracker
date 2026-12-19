@@ -21,6 +21,7 @@ import 'account_gone.dart';
 import 'config.dart';
 import 'database.dart';
 import 'http_client.dart';
+import 'local_user_data.dart';
 import 'product_adapters.dart';
 import 'reminder_adapters.dart';
 import 'route_guard.dart';
@@ -75,6 +76,12 @@ List<Override> appOverrides() => [
     if (userId == null) return const _SignedOutRecents();
     return DriftRecents(ref.watch(appDatabaseProvider), userId);
   }),
+  // The cache of Open Food Facts products of the signed-in user (BR-001, AD13).
+  offProductCacheProvider.overrideWith((ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return const _SignedOutOffCache();
+    return DriftOffProductCache(ref.watch(appDatabaseProvider), userId);
+  }),
   productsApiProvider.overrideWith(
     (ref) => ApiProducts(ref.watch(restClientProvider).products),
   ),
@@ -114,10 +121,7 @@ List<Override> appOverrides() => [
     (ref) => DeleteAccount(
       reauth: AuthReauthenticator(ref.watch(authGatewayProvider)),
       api: ApiAccount(ref.watch(restClientProvider).account),
-      cleaner: LocalUserWipe(
-        ref.watch(wipeUserDataProvider),
-        ref.watch(clearRemindersProvider),
-      ),
+      cleaner: LocalUserWipe(ref.watch(clearLocalUserDataProvider)),
       session: GatewaySession(ref.watch(authGatewayProvider)),
     ),
   ),
@@ -357,6 +361,27 @@ class _SignedOutProducts implements LocalProducts {
 
   @override
   Future<LocalSave> saveOwn(Product product) async => const LocalSaveFailed();
+}
+
+/// Stands in for the Open Food Facts cache while nobody is signed in: it holds nothing and keeps nothing
+/// (BR-001).
+class _SignedOutOffCache implements OffProductCache {
+  const _SignedOutOffCache();
+
+  @override
+  Future<void> saveAll(List<Product> products, {required DateTime now}) async {}
+
+  @override
+  Future<void> markLogged(Product product, {required DateTime now}) async {}
+
+  @override
+  Future<List<Product>> search(String query) async => const [];
+
+  @override
+  Future<Product?> byBarcode(String code) async => null;
+
+  @override
+  Future<void> clear() async {}
 }
 
 /// Stands in for the favorites while nobody is signed in: no data, every change refused (BR-001).

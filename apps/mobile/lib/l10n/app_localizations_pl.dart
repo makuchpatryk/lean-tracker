@@ -389,6 +389,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Brak połączenia: widać tylko produkty zapisane na tym telefonie.';
 
   @override
+  String get productsOffUnavailable =>
+      'Wyniki z Open Food Facts są chwilowo niedostępne.';
+
+  @override
   String get productsMine => 'Twój produkt';
 
   @override

@@ -15,10 +15,13 @@ export 'infrastructure/camera_scanner_view.dart';
 export 'infrastructure/drift_favorites_recents.dart';
 export 'infrastructure/drift_favorites_sync_source.dart';
 export 'infrastructure/drift_local_products.dart';
+export 'infrastructure/drift_off_product_cache.dart';
 export 'infrastructure/drift_own_products_sync_source.dart';
 export 'infrastructure/drift_recents_sync_source.dart';
 export 'infrastructure/favorites_table.dart';
 export 'infrastructure/favorites_table.drift.dart' show favoritesUserKeyIdx;
+export 'infrastructure/off_products_table.dart';
+export 'infrastructure/off_products_table.drift.dart' show offProductsUsedAtIdx;
 export 'infrastructure/open_app_settings.dart';
 export 'infrastructure/own_products_table.dart';
 export 'infrastructure/own_products_table.drift.dart'

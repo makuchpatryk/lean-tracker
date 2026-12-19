@@ -16,6 +16,7 @@ import 'database.drift.dart';
     Meals,
     LocalGoals,
     OwnProducts,
+    OffProducts,
     FavoriteProducts,
     RecentProducts,
     Reminders,
@@ -32,9 +33,9 @@ class AppDatabase extends $AppDatabase {
 
   /// v1: diary entries and cached goals (M2, M3). v2: own products, favorites and recents (M4). v3: sync
   /// (M6): `pending` on every synced table, `updated_at` on the goals, the sync tables. v4: the daily reminder
-  /// times (M7). v5: the user's own list of meals (BR-005).
+  /// times (M7). v5: the user's own list of meals (BR-005). v6: the cache of Open Food Facts products (AD13).
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -50,6 +51,10 @@ class AppDatabase extends $AppDatabase {
       if (from < 3) await _upgradeToSync(m, hadProducts: from >= 2);
       if (from < 4) await m.createTable(reminders);
       if (from < 5) await m.createTable(meals);
+      if (from < 6) {
+        await m.createTable(offProducts);
+        await m.createIndex(offProductsUsedAtIdx);
+      }
     },
   );
 

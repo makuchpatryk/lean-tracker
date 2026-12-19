@@ -10,6 +10,7 @@ import 'package:lean_tracker/app/app.dart';
 import 'package:lean_tracker/app/summary_adapters.dart';
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/diary/diary.dart';
+import 'package:lean_tracker/products/presentation/product_providers.dart';
 import 'package:lean_tracker/reminders/reminders.dart';
 import 'package:lean_tracker/settings/settings.dart';
 import 'package:lean_tracker/summary/summary.dart';
@@ -17,6 +18,7 @@ import 'package:lean_tracker/sync/sync.dart';
 import 'package:lean_tracker/ui/tokens.dart';
 
 import '../support/fakes.dart';
+import '../products/product_fakes.dart';
 import '../reminders/support.dart';
 import '../sync/engine_harness.dart';
 
@@ -58,6 +60,7 @@ Future<void> pumpApp(
         prepareSignOutProvider.overrideWithValue(
           PrepareSignOut(runner: harness.engine, sources: [harness.entries]),
         ),
+        offProductCacheProvider.overrideWithValue(FakeOffProductCache()),
         wipeUserDataProvider.overrideWithValue(
           WipeUserData(sources: [harness.entries], state: harness.store),
         ),

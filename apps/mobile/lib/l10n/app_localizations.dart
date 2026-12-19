@@ -788,6 +788,12 @@ abstract class AppLocalizations {
   /// **'No connection: showing only products stored on this device.'**
   String get productsOfflineResults;
 
+  /// Note above the results when the API answered but could not ask Open Food Facts (AD13).
+  ///
+  /// In en, this message translates to:
+  /// **'Results from Open Food Facts are temporarily unavailable.'**
+  String get productsOffUnavailable;
+
   /// Tag on the user's own product in a list.
   ///
   /// In en, this message translates to:

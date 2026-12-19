@@ -94,26 +94,85 @@ class FakeLocalProducts implements LocalProducts {
   }
 }
 
-/// A [ProductsApi] that answers with the configured results.
+/// A [ProductsApi] that answers with the configured results; [offUnavailable] is the flag of every
+/// answer that is [RemoteOk].
 class FakeProductsApi implements ProductsApi {
   FakeProductsApi({
     this.searchResult = const RemoteOk([]),
     this.barcodeResult = const RemoteOk([]),
+    this.offUnavailable = false,
   });
 
   RemoteResult<List<Product>> searchResult;
   RemoteResult<List<Product>> barcodeResult;
+  bool offUnavailable;
   final queries = <String>[];
 
   @override
-  Future<RemoteResult<List<Product>>> search(String query) async {
+  Future<RemoteResult<RemoteProducts>> search(String query) async {
     queries.add(query);
-    return searchResult;
+    return _answer(searchResult);
   }
 
   @override
-  Future<RemoteResult<List<Product>>> byBarcode(String code) async =>
-      barcodeResult;
+  Future<RemoteResult<RemoteProducts>> byBarcode(String code) async =>
+      _answer(barcodeResult);
+
+  RemoteResult<RemoteProducts> _answer(RemoteResult<List<Product>> result) =>
+      switch (result) {
+        RemoteOk(:final value) => RemoteOk(
+          RemoteProducts(value, offUnavailable: offUnavailable),
+        ),
+        RemoteOffline() => const RemoteOffline(),
+        RemoteFailed() => const RemoteFailed(),
+      };
+}
+
+/// In-memory [OffProductCache]: [saved] keeps what [saveAll] got, [logged] what [markLogged] got, and
+/// [cached] is what [search] and [byBarcode] find (the name contains the query, case-insensitive).
+class FakeOffProductCache implements OffProductCache {
+  FakeOffProductCache({List<Product> cached = const []}) {
+    this.cached.addAll(cached);
+  }
+
+  final cached = <Product>[];
+  final saved = <Product>[];
+  final logged = <Product>[];
+  var cleared = false;
+  final queries = <String>[];
+
+  @override
+  Future<void> saveAll(List<Product> products, {required DateTime now}) async {
+    saved.addAll(products);
+  }
+
+  @override
+  Future<void> markLogged(Product product, {required DateTime now}) async {
+    logged.add(product);
+  }
+
+  @override
+  Future<List<Product>> search(String query) async {
+    queries.add(query);
+    return [
+      for (final p in cached)
+        if (p.name.toLowerCase().contains(query.toLowerCase())) p,
+    ];
+  }
+
+  @override
+  Future<Product?> byBarcode(String code) async {
+    for (final p in cached) {
+      if (p.barcode == code) return p;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> clear() async {
+    cleared = true;
+    cached.clear();
+  }
 }
 
 /// In-memory [FavoritesStore] with the semantics of the real one: toggling a live favorite removes it,

@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 
 /// Device table of the user's own products; the columns mirror PRD §13 `products` for own rows (names,
-/// `id`, `updated_at` and `deleted_at` for sync). Open Food Facts rows are never stored on the device
-/// (M4 decision). Numbers are REAL. The domain validates; there are no CHECK constraints here (the
+/// `id`, `updated_at` and `deleted_at` for sync). Open Food Facts products are not rows of this table: the
+/// device caches them in `off_products` (AD13). Numbers are REAL. The domain validates; there are no CHECK constraints here (the
 /// server has its own).
 @DataClassName('OwnProductRow')
 @TableIndex(name: 'own_products_user_barcode_idx', columns: {#userId, #barcode})

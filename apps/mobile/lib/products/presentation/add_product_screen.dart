@@ -149,11 +149,14 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
           onPressed: widget.onCreateOwn,
         ),
         const SizedBox(height: 16),
-        if (found != null && found.onlineResultsMissing)
+        if (found != null &&
+            (found.onlineResultsMissing || found.offResultsMissing))
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              l10n.productsOfflineResults,
+              found.onlineResultsMissing
+                  ? l10n.productsOfflineResults
+                  : l10n.productsOffUnavailable,
               style: nunito(13, AppWeights.regular, color: palette.muted),
             ),
           ),
