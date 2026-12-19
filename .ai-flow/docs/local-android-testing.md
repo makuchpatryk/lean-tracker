@@ -19,6 +19,7 @@ flowchart LR
       Auth["Auth (GoTrue)<br/>:9999"]
       API["API (Go)<br/>:8080"]
       DB[("Postgres<br/>:54322")]
+      Redis[("Redis<br/>127.0.0.1:6379")]
       Mail["Mailpit<br/>127.0.0.1:8025"]
     end
     ADB["adb server<br/>:5037"]
@@ -29,6 +30,7 @@ flowchart LR
   GW -->|"/auth/v1/... and /verify"| Auth
   Auth --> DB
   API --> DB
+  API -->|"rate limits"| Redis
   API -->|"JWKS"| GW
   Auth -->|"SMTP :1025"| Mail
 
