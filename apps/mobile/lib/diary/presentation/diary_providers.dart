@@ -13,6 +13,7 @@ import '../application/edit_entry.dart';
 import '../application/entry_repository.dart';
 import '../application/entry_usage_recorder.dart';
 import '../application/manage_meals.dart';
+import '../application/meal_history.dart';
 import '../application/meal_repository.dart';
 import '../application/watch_day.dart';
 import '../domain/diary_entry.dart';
@@ -42,6 +43,13 @@ final entryUsageRecorderProvider = Provider<EntryUsageRecorder>(
 final dayHistoryProvider = Provider<DayHistory>(
   (ref) => throw UnimplementedError(
     'Override dayHistoryProvider in the ProviderScope.',
+  ),
+);
+
+/// Brings the whole history to the device before a meal is deleted (R10).
+final mealHistoryProvider = Provider<MealHistory>(
+  (ref) => throw UnimplementedError(
+    'Override mealHistoryProvider in the ProviderScope.',
   ),
 );
 
@@ -82,6 +90,7 @@ final editEntryProvider = Provider(
 final copyMealProvider = Provider(
   (ref) => CopyMeal(
     ref.watch(entryRepositoryProvider),
+    ref.watch(mealRepositoryProvider),
     ref.watch(clockProvider),
     ref.watch(uuidProvider),
   ),
@@ -106,8 +115,11 @@ final reorderMealsProvider = Provider(
 );
 
 final deleteMealProvider = Provider(
-  (ref) =>
-      DeleteMeal(ref.watch(mealRepositoryProvider), ref.watch(clockProvider)),
+  (ref) => DeleteMeal(
+    ref.watch(mealRepositoryProvider),
+    ref.watch(clockProvider),
+    ref.watch(mealHistoryProvider),
+  ),
 );
 
 /// The user's meals in Diary order, live (BR-005).
@@ -148,8 +160,13 @@ class SelectedDate extends Notifier<LocalDate> {
 }
 
 /// One day of the Diary, live. Without goals there is nothing to show against, so it stays loading;
-/// the route guard keeps a user without goals out of the Diary anyway (BP-006).
-final dayProvider = StreamProvider.family<DiaryDay, LocalDate>((ref, date) {
+/// the route guard keeps a user without goals out of the Diary anyway (BP-006). Auto-disposed: the query
+/// of a day lives only while a screen watches it, so browsing days does not leave one open query per day
+/// behind (R9).
+final dayProvider = StreamProvider.autoDispose.family<DiaryDay, LocalDate>((
+  ref,
+  date,
+) {
   final goals = ref.watch(dailyGoalsProvider);
   // The day is built from the entries and the meals: a change of the list rebuilds it.
   final meals = ref.watch(mealsProvider).value;

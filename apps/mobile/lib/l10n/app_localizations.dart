@@ -566,6 +566,18 @@ abstract class AppLocalizations {
   /// **'Could not save the meals.'**
   String get mealsNotSaved;
 
+  /// Shown when deleting a meal needs the whole history on the phone and it could not be fetched (no network).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your whole history, so the meal was not deleted. Check your connection and try again.'**
+  String get mealsHistoryUnavailable;
+
+  /// Shown in a progress dialog while a meal is deleted and the whole history is fetched first.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your history…'**
+  String get mealsFetchingHistory;
+
   /// Title of the dialog that deletes a meal; {meal} is its name.
   ///
   /// In en, this message translates to:
@@ -793,6 +805,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Results from Open Food Facts are temporarily unavailable.'**
   String get productsOffUnavailable;
+
+  /// Screen-reader label of the progress bar while the API has not answered the name search yet; the device's products are already listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching online…'**
+  String get productsSearchingOnline;
 
   /// Tag on the user's own product in a list.
   ///

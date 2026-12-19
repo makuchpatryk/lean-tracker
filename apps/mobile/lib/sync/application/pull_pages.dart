@@ -28,9 +28,7 @@ class PullPages {
         case ApiOk(:final value):
           await _state.atomically(() async {
             await applyChanges(_sources, value.changes);
-            await _state.save(
-              (await _state.load()).copyWith(cursor: value.nextCursor),
-            );
+            await _state.update((s) => s.copyWith(cursor: value.nextCursor));
           });
           if (!value.hasMore) return SyncOutcome.ok;
         default:

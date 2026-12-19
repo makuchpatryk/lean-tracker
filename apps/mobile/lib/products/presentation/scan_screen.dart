@@ -43,7 +43,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     // that is not 8-13 digits is not a product barcode (FR-005) and is ignored.
     if (_lookingUp || _result != null || !isBarcode(code)) return;
     setState(() => _lookingUp = true);
-    final result = await ref.read(lookupBarcodeProvider)(code);
+    BarcodeLookup result;
+    try {
+      result = await ref.read(lookupBarcodeProvider)(code);
+    } on Object {
+      // The adapters keep their errors, but a lookup must never leave the scanner on its spinner: the user
+      // gets the way out of an offline lookup (search by name, add a product).
+      result = OfflineLookupUnavailable(code);
+    }
     if (!mounted) return;
     setState(() {
       _lookingUp = false;

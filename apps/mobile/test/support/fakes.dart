@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:lean_tracker/auth/auth.dart';
 import 'package:lean_tracker/diary/application/day_history.dart';
 import 'package:lean_tracker/diary/application/entry_repository.dart';
+import 'package:lean_tracker/diary/application/meal_history.dart';
 import 'package:lean_tracker/diary/application/meal_repository.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/application/entry_usage_recorder.dart';
@@ -149,6 +150,20 @@ class FakeGoalsRepository implements GoalsRepository {
 /// `updatedAt`, then `id`. Set [failSaves] to make every save fail.
 /// In-memory [MealRepository]: starts with the five default meals; a deletion is recorded in [deleted]
 /// with the meal that took the entries (the entries themselves live in another fake).
+/// A [MealHistory] that answers [complete] and counts its calls.
+class FakeMealHistory implements MealHistory {
+  FakeMealHistory({this.complete = true});
+
+  bool complete;
+  var calls = 0;
+
+  @override
+  Future<bool> ensureComplete() async {
+    calls++;
+    return complete;
+  }
+}
+
 class FakeMealRepository implements MealRepository {
   FakeMealRepository({List<UserMeal>? meals})
     : _meals = [...(meals ?? defaultUserMeals)];

@@ -7,10 +7,22 @@ import 'package:lean_tracker/diary/application/entry_repository.dart';
 import 'package:lean_tracker/diary/domain/meal.dart';
 import 'package:lean_tracker/diary/domain/product_snapshot.dart';
 import 'package:lean_tracker/diary/domain/units.dart';
+import 'package:lean_tracker/diary/application/copy_meal.dart';
 import 'package:lean_tracker/diary/infrastructure/drift_entry_repository.dart';
+import 'package:lean_tracker/diary/infrastructure/drift_meal_repository.dart';
+import 'package:lean_tracker/kernel/uuid.dart';
 import 'package:lean_tracker/kernel/local_date.dart';
 
 import '../../support/diary_samples.dart';
+import '../../support/fakes.dart';
+
+/// Ids that sort against the order of creation, so a tie on `updated_at` would reverse the copies.
+class _DescendingUuid implements Uuid {
+  var _n = 10;
+
+  @override
+  String v4() => 'id-${_n--}';
+}
 
 void main() {
   late AppDatabase db;
@@ -262,6 +274,28 @@ void main() {
         100,
       );
     });
+  });
+
+  test('copied entries read back in the order of the source (R6)', () async {
+    await repository.save(entryOf(id: 'a', quantity: 1));
+    await repository.save(entryOf(id: 'b', quantity: 2));
+    await repository.save(entryOf(id: 'c', quantity: 3));
+    const target = LocalDate(2026, 11, 26);
+
+    await CopyMeal(
+      repository,
+      DriftMealRepository(db, 'user-a'),
+      FakeClock(DateTime.utc(2026, 11, 26, 7)),
+      _DescendingUuid(),
+    )(
+      fromDate: day,
+      fromMeal: Meal.breakfast,
+      toDate: target,
+      toMeal: Meal.lunch,
+    );
+
+    final copies = await repository.watchDay(target).first;
+    expect(copies.map((e) => e.quantity), [1, 2, 3]);
   });
 
   group('user isolation (BR-001)', () {

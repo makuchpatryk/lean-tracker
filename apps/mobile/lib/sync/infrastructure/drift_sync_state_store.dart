@@ -23,6 +23,10 @@ class DriftSyncStateStore implements SyncStateStore {
   }
 
   @override
+  Future<void> update(SyncState Function(SyncState state) change) =>
+      _db.transaction(() async => save(change(await load())));
+
+  @override
   Stream<SyncState> watch() => _select().watchSingleOrNull().map(
     (row) => row == null ? const SyncState() : _toState(row),
   );

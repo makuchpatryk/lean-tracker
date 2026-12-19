@@ -47,3 +47,28 @@ class SignedOutHistory implements DayHistory, WeekHistory {
   Future<WeekHistoryStatus> ensureRange(LocalDate from, LocalDate to) async =>
       WeekHistoryStatus.available;
 }
+
+/// The diary's [MealHistory] over sync's [BackfillHistory]: deleting a meal moves every entry of it, so the
+/// whole history has to be on the phone. A phone that already has it answers at once, the others fetch
+/// what is missing now (R10).
+class BackfillMealHistory implements MealHistory {
+  const BackfillMealHistory(this._state, this._backfill);
+
+  final SyncStateStore _state;
+  final BackfillHistory _backfill;
+
+  @override
+  Future<bool> ensureComplete() async {
+    if ((await _state.load()).historyComplete) return true;
+    final outcome = await _backfill();
+    return outcome.isOk && (await _state.load()).historyComplete;
+  }
+}
+
+/// Stands in while nobody is signed in: no history can be completed, so nothing is deleted.
+class SignedOutMealHistory implements MealHistory {
+  const SignedOutMealHistory();
+
+  @override
+  Future<bool> ensureComplete() async => false;
+}

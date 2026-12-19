@@ -7,10 +7,12 @@ import '../../support/fakes.dart';
 void main() {
   late FakeMealRepository repository;
   late FakeClock clock;
+  late FakeMealHistory history;
 
   setUp(() {
     repository = FakeMealRepository();
     clock = FakeClock();
+    history = FakeMealHistory();
   });
 
   group('AddMeal', () {
@@ -129,7 +131,7 @@ void main() {
 
   group('DeleteMeal', () {
     test('deletes a meal and hands its entries to another', () async {
-      final result = await DeleteMeal(repository, clock)(
+      final result = await DeleteMeal(repository, clock, history)(
         Meal.snack,
         moveTo: Meal.dinner,
       );
@@ -144,8 +146,32 @@ void main() {
       ]);
     });
 
+    test('completes the history before it deletes (R10)', () async {
+      await DeleteMeal(repository, clock, history)(
+        Meal.snack,
+        moveTo: Meal.dinner,
+      );
+
+      expect(history.calls, 1);
+    });
+
+    test(
+      'deletes nothing when the history cannot be completed (R10)',
+      () async {
+        history.complete = false;
+
+        final result = await DeleteMeal(repository, clock, history)(
+          Meal.snack,
+          moveTo: Meal.dinner,
+        );
+
+        expect(result, isA<MealHistoryUnavailable>());
+        expect(repository.deleted, isEmpty);
+      },
+    );
+
     test('refuses a target that is the meal itself or unknown', () async {
-      final delete = DeleteMeal(repository, clock);
+      final delete = DeleteMeal(repository, clock, history);
 
       expect(await delete(Meal.snack, moveTo: Meal.snack), isA<MealRefused>());
       expect(
@@ -161,7 +187,10 @@ void main() {
       );
 
       expect(
-        await DeleteMeal(single, clock)(Meal.lunch, moveTo: Meal.dinner),
+        await DeleteMeal(single, clock, history)(
+          Meal.lunch,
+          moveTo: Meal.dinner,
+        ),
         isA<MealRefused>(),
       );
     });

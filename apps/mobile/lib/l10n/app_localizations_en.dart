@@ -253,6 +253,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealsNotSaved => 'Could not save the meals.';
 
   @override
+  String get mealsHistoryUnavailable =>
+      'Could not load your whole history, so the meal was not deleted. Check your connection and try again.';
+
+  @override
+  String get mealsFetchingHistory => 'Loading your history…';
+
+  @override
   String mealDeleteTitle(String meal) {
     return 'Delete $meal?';
   }
@@ -389,6 +396,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get productsOffUnavailable =>
       'Results from Open Food Facts are temporarily unavailable.';
+
+  @override
+  String get productsSearchingOnline => 'Searching online…';
 
   @override
   String get productsMine => 'Your product';

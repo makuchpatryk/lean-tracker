@@ -253,6 +253,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get mealsNotSaved => 'Nie udało się zapisać posiłków.';
 
   @override
+  String get mealsHistoryUnavailable =>
+      'Nie udało się pobrać całej historii, więc posiłek nie został usunięty. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get mealsFetchingHistory => 'Pobieram historię…';
+
+  @override
   String mealDeleteTitle(String meal) {
     return 'Usunąć $meal?';
   }
@@ -391,6 +398,9 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get productsOffUnavailable =>
       'Wyniki z Open Food Facts są chwilowo niedostępne.';
+
+  @override
+  String get productsSearchingOnline => 'Szukam online…';
 
   @override
   String get productsMine => 'Twój produkt';

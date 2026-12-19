@@ -305,7 +305,7 @@ void main() {
             entryId: 'e1',
             onEditProduct: (_) async => null,
             onEditValues: (_) async => null,
-            productExists: (_) async => false,
+            productDeleted: (_) async => true,
           ),
           repository: repository,
         );
@@ -325,7 +325,8 @@ void main() {
           entryId: 'e1',
           onEditProduct: (_) async => null,
           onEditValues: (_) async => null,
-          productExists: (_) async => true,
+          productDeleted: (_) async => false,
+          ownProductExists: (_) async => true,
         ),
         repository: repository,
       );
@@ -333,6 +334,29 @@ void main() {
 
       expect(find.text('Edit product'), findsOneWidget);
       expect(find.text('Edit values'), findsNothing);
+    });
+
+    testWidgets('an entry of another user\'s shared product is left alone (R1)', (
+      tester,
+    ) async {
+      await pumpDiaryScreen(
+        tester,
+        EntryFormScreen.edit(
+          entryId: 'e1',
+          onEditProduct: (_) async => null,
+          onEditValues: (_) async => null,
+          productDeleted: (_) async => false,
+          ownProductExists: (_) async => false,
+        ),
+        repository: repository,
+      );
+      await tester.pumpAndSettle();
+
+      // Not detached and not editable here: no change of the entry, no product button.
+      expect(find.text('Edit product'), findsNothing);
+      expect(find.text('Edit values'), findsNothing);
+      final stored = await repository.findById('e1');
+      expect(stored?.snapshot.source, EntrySource.own);
     });
 
     testWidgets('an entry typed in by hand has no edit product button', (

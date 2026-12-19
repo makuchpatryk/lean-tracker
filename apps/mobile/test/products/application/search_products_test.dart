@@ -17,12 +17,34 @@ void main() {
     final api = FakeProductsApi();
     final cache = FakeOffProductCache();
 
-    final result = await _search(local, api, cache)(' a ');
+    final result = await _search(local, api, cache)(' a ').last;
 
     expect(result, isA<SearchTooShort>());
     expect(local.queries, isEmpty);
     expect(api.queries, isEmpty);
     expect(cache.queries, isEmpty);
+  });
+
+  test('the device answers first, the complete result follows (R5)', () async {
+    final local = FakeLocalProducts(
+      searchResult: [ownProduct(name: 'Skyr mine')],
+    );
+    final api = FakeProductsApi(
+      searchResult: RemoteOk([offProduct(name: 'Skyr off')]),
+    );
+    final cache = FakeOffProductCache(
+      cached: [offProduct(name: 'Skyr cached', barcode: '11111111')],
+    );
+
+    final emitted = await _search(local, api, cache)('sky').toList();
+
+    expect(emitted, hasLength(2));
+    final first = emitted.first as SearchResults;
+    expect(first.onlinePending, isTrue);
+    expect(first.products.map((p) => p.name), ['Skyr mine', 'Skyr cached']);
+    final last = emitted.last as SearchResults;
+    expect(last.onlinePending, isFalse);
+    expect(last.products.map((p) => p.name), ['Skyr mine', 'Skyr off']);
   });
 
   test(
@@ -39,7 +61,7 @@ void main() {
       );
 
       final result =
-          await _search(local, api, FakeOffProductCache())('sky')
+          await _search(local, api, FakeOffProductCache())('sky').last
               as SearchResults;
 
       expect(result.products.map((p) => p.name), [
@@ -61,7 +83,7 @@ void main() {
       ]),
     );
 
-    await _search(FakeLocalProducts(), api, cache)('sky');
+    await _search(FakeLocalProducts(), api, cache)('sky').last;
 
     expect(cache.saved.map((p) => p.barcode), ['11111111']);
   });
@@ -78,10 +100,53 @@ void main() {
       );
 
       final result =
-          await _search(local, api, FakeOffProductCache())('sky')
+          await _search(local, api, FakeOffProductCache())('sky').last
               as SearchResults;
 
       expect(result.products.map((p) => p.name), ['Skyr new']);
+    },
+  );
+
+  test(
+    'the device\'s own product is not replaced by the API\'s version (R3)',
+    () async {
+      final local = FakeLocalProducts(
+        searchResult: [ownProduct(id: 'mine', name: 'Skyr edited')],
+      );
+      final api = FakeProductsApi(
+        searchResult: RemoteOk([ownProduct(id: 'mine', name: 'Skyr stale')]),
+      );
+
+      final result =
+          await _search(local, api, FakeOffProductCache())('sky').last
+              as SearchResults;
+
+      expect(result.products.map((p) => p.name), ['Skyr edited']);
+    },
+  );
+
+  test(
+    'a result has at most 30 products, in the order of FR-006 (R4)',
+    () async {
+      final local = FakeLocalProducts(
+        searchResult: [
+          for (var i = 0; i < 25; i++) ownProduct(id: 'l$i', name: 'Local $i'),
+        ],
+      );
+      final api = FakeProductsApi(
+        searchResult: RemoteOk([
+          for (var i = 0; i < 30; i++)
+            offProduct(name: 'Off $i', barcode: '${10000000 + i}'),
+        ]),
+      );
+
+      final result =
+          await _search(local, api, FakeOffProductCache())('of').last
+              as SearchResults;
+
+      expect(result.products, hasLength(30));
+      expect(result.products.first.name, 'Local 0');
+      expect(result.products[25].name, 'Off 0');
     },
   );
 
@@ -99,7 +164,7 @@ void main() {
       );
 
       final result =
-          await _search(FakeLocalProducts(), api, cache)('skyr')
+          await _search(FakeLocalProducts(), api, cache)('skyr').last
               as SearchResults;
 
       expect(result.products.map((p) => p.name), [
@@ -125,7 +190,7 @@ void main() {
       );
 
       final result =
-          await _search(FakeLocalProducts(), api, cache)('skyr')
+          await _search(FakeLocalProducts(), api, cache)('skyr').last
               as SearchResults;
 
       expect(result.products.map((p) => p.name), ['Skyr fresh']);
@@ -141,7 +206,8 @@ void main() {
         cached: [offProduct(name: 'Skyr cached', barcode: '11111111')],
       );
 
-      final result = await _search(local, api, cache)('sky') as SearchResults;
+      final result =
+          await _search(local, api, cache)('sky').last as SearchResults;
 
       expect(result.products.map((p) => p.name), ['Skyr', 'Skyr cached']);
       expect(result.onlineResultsMissing, isTrue);
@@ -165,7 +231,7 @@ void main() {
                 local,
                 FakeProductsApi(searchResult: const RemoteOffline()),
                 cache,
-              )('sky')
+              )('sky').last
               as SearchResults;
 
       expect(result.products.map((p) => p.name), ['Skyr new']);
@@ -176,7 +242,9 @@ void main() {
     final api = FakeProductsApi(searchResult: const RemoteFailed());
 
     final result =
-        await _search(FakeLocalProducts(), api, FakeOffProductCache())('sky')
+        await _search(FakeLocalProducts(), api, FakeOffProductCache())(
+              'sky',
+            ).last
             as SearchResults;
 
     expect(result.products, isEmpty);
@@ -187,11 +255,10 @@ void main() {
     'the query is trimmed and cut to 30 characters before it is sent',
     () async {
       final local = FakeLocalProducts();
-      // The cache is read only when Open Food Facts did not answer.
       final api = FakeProductsApi(offUnavailable: true);
       final cache = FakeOffProductCache();
 
-      await _search(local, api, cache)('  ${'a' * 40}  ');
+      await _search(local, api, cache)('  ${'a' * 40}  ').last;
 
       expect(local.queries.single, 'a' * 30);
       expect(api.queries.single, 'a' * 30);

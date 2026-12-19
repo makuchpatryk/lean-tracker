@@ -29,6 +29,24 @@ void main() {
     },
   );
 
+  test(
+    'the device\'s own product keeps its values over the API\'s (R3)',
+    () async {
+      final local = FakeLocalProducts(
+        barcodeResult: [ownProduct(id: 'mine', name: 'Edited', barcode: code)],
+      );
+      final api = FakeProductsApi(
+        barcodeResult: RemoteOk([
+          ownProduct(id: 'mine', name: 'Stale', barcode: code),
+        ]),
+      );
+
+      final result = await _lookup(local, api, FakeOffProductCache())(code);
+
+      expect((result as BarcodeFound).candidates.single.name, 'Edited');
+    },
+  );
+
   test('otherwise the API candidates are returned in the API order', () async {
     final api = FakeProductsApi(
       barcodeResult: RemoteOk([

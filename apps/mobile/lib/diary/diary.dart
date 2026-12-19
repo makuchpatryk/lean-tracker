@@ -8,6 +8,7 @@ export 'application/detach_product.dart';
 export 'application/entry_repository.dart';
 export 'application/entry_usage_recorder.dart';
 export 'application/manage_meals.dart';
+export 'application/meal_history.dart';
 export 'application/meal_repository.dart';
 export 'domain/diary_entry.dart';
 export 'domain/meal.dart';

@@ -35,7 +35,7 @@ class RunSyncCycle {
         ? await _initialPull()
         : await _pull();
     if (!pulled.isOk) return pulled;
-    await _state.save((await _state.load()).copyWith(lastSyncAt: _clock.now()));
+    await _state.update((s) => s.copyWith(lastSyncAt: _clock.now()));
     return SyncOutcome.ok;
   }
 
@@ -62,7 +62,7 @@ class RunSyncCycle {
       }
     }
     if (pushedAny) {
-      await _state.save((await _state.load()).copyWith(failedCount: rejected));
+      await _state.update((s) => s.copyWith(failedCount: rejected));
     }
     return SyncOutcome.ok;
   }

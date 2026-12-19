@@ -28,10 +28,11 @@ class DriftLocalProducts implements LocalProducts {
   Future<List<Product>> search(String query) async {
     final needle = query.toLowerCase();
     bool matches(Product p) => p.name.toLowerCase().contains(needle);
+    final own = await _ownProducts();
     final found = [
-      ...(await _favoriteProducts()).where(matches),
-      ...(await _recentProducts()).where(matches),
-      ...(await _ownProducts()).where(matches),
+      ..._fresh(await _favoriteProducts(), own).where(matches),
+      ..._fresh(await _recentProducts(), own).where(matches),
+      ...own.where(matches),
     ];
     return _withoutDuplicates(found);
   }
@@ -39,12 +40,24 @@ class DriftLocalProducts implements LocalProducts {
   @override
   Future<List<Product>> byBarcode(String code) async {
     bool matches(Product p) => p.barcode == code;
+    final own = await _ownProducts();
     final found = [
-      ...(await _ownProducts()).where(matches),
-      ...(await _favoriteProducts()).where(matches),
-      ...(await _recentProducts()).where(matches),
+      ...own.where(matches),
+      ..._fresh(await _favoriteProducts(), own).where(matches),
+      ..._fresh(await _recentProducts(), own).where(matches),
     ];
     return _withoutDuplicates(found);
+  }
+
+  /// A favorite or recent is a snapshot. When it is one of the user's own products the row of
+  /// `own_products` is newer than the snapshot (an edit not yet sent, or not yet copied into it), so the
+  /// product is taken from there: an own product always shows the values of this device (R3).
+  List<Product> _fresh(List<Product> snapshots, List<Product> own) {
+    final byId = {for (final p in own) p.id: p};
+    return [
+      for (final p in snapshots)
+        if (p.source == ProductSource.own) byId[p.id] ?? p else p,
+    ];
   }
 
   @override
@@ -58,6 +71,19 @@ class DriftLocalProducts implements LocalProducts {
             ))
             .getSingleOrNull();
     return row == null ? null : _toProduct(row);
+  }
+
+  @override
+  Future<bool> isDeletedOwn(String id) async {
+    final row =
+        await (_db.select(_own)..where(
+              (t) =>
+                  t.id.equals(id) &
+                  t.userId.equals(_userId) &
+                  t.deletedAt.isNotNull(),
+            ))
+            .getSingleOrNull();
+    return row != null;
   }
 
   @override

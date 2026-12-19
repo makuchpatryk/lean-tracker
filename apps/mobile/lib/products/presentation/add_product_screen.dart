@@ -51,13 +51,12 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
   final _query = TextEditingController();
   ProductSearch? _result;
   Timer? _pending;
-
-  /// Counts searches so a slow answer to an older query never replaces a newer one.
-  int _searchId = 0;
+  StreamSubscription<ProductSearch>? _subscription;
 
   @override
   void dispose() {
     _pending?.cancel();
+    unawaited(_subscription?.cancel());
     _query.dispose();
     super.dispose();
   }
@@ -73,11 +72,25 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     _search(text);
   }
 
-  Future<void> _search(String text) async {
-    final id = ++_searchId;
-    final result = await ref.read(searchProductsProvider)(text);
-    if (!mounted || id != _searchId) return;
-    setState(() => _result = result);
+  /// The device's products arrive first, the complete result when the API has answered. A new query
+  /// cancels the subscription of the older one, so a slow answer never replaces a newer one.
+  void _search(String text) {
+    unawaited(_subscription?.cancel());
+    _subscription = ref
+        .read(searchProductsProvider)(text)
+        .listen(
+          (result) {
+            if (mounted) setState(() => _result = result);
+          },
+          onError: (Object _) {
+            // A failed search shows no results rather than a stuck one (AD5).
+            if (!mounted) return;
+            setState(
+              () =>
+                  _result = const SearchResults([], onlineResultsMissing: true),
+            );
+          },
+        );
   }
 
   @override
@@ -149,6 +162,15 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
           onPressed: widget.onCreateOwn,
         ),
         const SizedBox(height: 16),
+        if (found != null && found.onlinePending)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Semantics(
+              liveRegion: true,
+              label: l10n.productsSearchingOnline,
+              child: const LinearProgressIndicator(),
+            ),
+          ),
         if (found != null &&
             (found.onlineResultsMissing || found.offResultsMissing))
           Padding(

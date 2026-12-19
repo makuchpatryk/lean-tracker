@@ -1,6 +1,7 @@
 import '../../kernel/clock.dart';
 import '../../kernel/limits/limits.dart';
 import '../domain/product.dart';
+import 'merge_products.dart';
 import 'product_ports.dart';
 
 /// Result of [SearchProducts].
@@ -18,10 +19,12 @@ final class SearchResults extends ProductSearch {
     this.products, {
     required this.onlineResultsMissing,
     this.offResultsMissing = false,
+    this.onlinePending = false,
   });
 
   /// Local products first (favorites, recents, own), then the API's (own, shared, OFF) that are not
-  /// local already, then cached Open Food Facts products when the API could not ask Open Food Facts.
+  /// local already, then cached Open Food Facts products when the API could not ask Open Food Facts. At
+  /// most [Limits.searchResultLimit] (FR-006).
   final List<Product> products;
 
   /// True when the API could not be reached, so only local and cached products are listed (BR-014).
@@ -30,11 +33,17 @@ final class SearchResults extends ProductSearch {
   /// True when the API answered but could not ask Open Food Facts: the list holds own and shared products
   /// and what the device cached.
   final bool offResultsMissing;
+
+  /// True while the API has not answered yet: the list holds what the device has, and the final result
+  /// follows.
+  final bool onlinePending;
 }
 
 /// Name search (BP-002, FR-006): local favorites, recents and own products first, then the API; every
 /// Open Food Facts product the API returns is cached on the device. When the API or Open Food Facts does
-/// not answer, the cache stands in for it (AD13).
+/// not answer, the cache stands in for it (AD13). The device answers first: the stream emits what the
+/// device has at once (with [SearchResults.onlinePending]) and the complete result when the API has
+/// answered, so a slow network never hides the local products (app-flow §4).
 class SearchProducts {
   const SearchProducts(this._local, this._api, this._cache, this._clock);
 
@@ -43,63 +52,58 @@ class SearchProducts {
   final OffProductCache _cache;
   final Clock _clock;
 
-  Future<ProductSearch> call(String rawQuery) async {
+  Stream<ProductSearch> call(String rawQuery) async* {
     var query = rawQuery.trim();
     if (query.runes.length < Limits.searchQueryMin) {
-      return const SearchTooShort();
+      yield const SearchTooShort();
+      return;
     }
     if (query.runes.length > Limits.searchQueryMax) {
       query = String.fromCharCodes(query.runes.take(Limits.searchQueryMax));
     }
 
     final local = await _local.search(query);
-    return switch (await _api.search(query)) {
-      RemoteOk(:final value) => await _fromApi(query, local, value),
-      RemoteOffline() || RemoteFailed() => await _fromDevice(query, local),
+    final cached = await _cache.search(query);
+    yield SearchResults(
+      _limited(mergeProducts(local, cached)),
+      onlineResultsMissing: false,
+      onlinePending: true,
+    );
+    yield switch (await _api.search(query)) {
+      RemoteOk(:final value) => await _fromApi(local, cached, value),
+      RemoteOffline() || RemoteFailed() => SearchResults(
+        _limited(mergeProducts(local, cached)),
+        onlineResultsMissing: true,
+      ),
     };
   }
 
   Future<ProductSearch> _fromApi(
-    String query,
     List<Product> local,
+    List<Product> cached,
     RemoteProducts remote,
   ) async {
     await _cache.saveAll(_offOf(remote.items), now: _clock.now().toUtc());
-    final fresh = {for (final p in remote.items) p.key: p};
-    final listed = [for (final p in local) fresh[p.key] ?? p];
-    final seen = {for (final p in listed) p.key};
-    final products = [
-      ...listed,
-      for (final p in remote.items)
-        if (seen.add(p.key)) p,
-    ];
+    final products = mergeProducts(local, remote.items);
     if (!remote.offUnavailable) {
-      return SearchResults(products, onlineResultsMissing: false);
+      return SearchResults(_limited(products), onlineResultsMissing: false);
     }
-    final cached = await _cache.search(query);
+    final seen = {for (final p in products) p.key};
     return SearchResults(
-      [
+      _limited([
         ...products,
         for (final p in cached)
           if (seen.add(p.key)) p,
-      ],
+      ]),
       onlineResultsMissing: false,
       offResultsMissing: true,
     );
   }
-
-  Future<ProductSearch> _fromDevice(String query, List<Product> local) async {
-    final cached = await _cache.search(query);
-    final fresh = {for (final p in cached) p.key: p};
-    final listed = [for (final p in local) fresh[p.key] ?? p];
-    final seen = {for (final p in listed) p.key};
-    return SearchResults([
-      ...listed,
-      for (final p in cached)
-        if (seen.add(p.key)) p,
-    ], onlineResultsMissing: true);
-  }
 }
+
+/// At most [Limits.searchResultLimit] products, in the order of FR-006 (R4).
+List<Product> _limited(List<Product> products) =>
+    products.take(Limits.searchResultLimit).toList();
 
 /// The Open Food Facts products among [products], the ones the device caches.
 List<Product> _offOf(List<Product> products) => [

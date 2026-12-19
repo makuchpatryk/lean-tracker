@@ -1,6 +1,8 @@
 @Tags(['widget'])
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/products/application/product_ports.dart';
@@ -60,6 +62,34 @@ void main() {
       expect(find.text('Skyr mine'), findsOneWidget);
       expect(find.text('Skyr off'), findsOneWidget);
       expect(harness.local.queries, ['sk']);
+    },
+  );
+
+  testWidgets(
+    'the device\'s products show while the API has not answered (R5)',
+    (tester) async {
+      final gate = Completer<void>();
+      final harness = ProductHarness(
+        local: FakeLocalProducts(searchResult: [ownProduct(name: 'Skyr mine')]),
+        api: FakeProductsApi(
+          searchResult: RemoteOk([offProduct(name: 'Skyr off')]),
+        )..gate = gate,
+      );
+      await pumpAdd(tester, harness);
+
+      await tester.enterText(find.byType(TextField), 'sk');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+
+      expect(find.text('Skyr mine'), findsOneWidget);
+      expect(find.text('Skyr off'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Skyr off'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
     },
   );
 

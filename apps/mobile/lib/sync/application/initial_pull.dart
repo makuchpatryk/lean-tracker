@@ -31,9 +31,8 @@ class InitialPull {
     final window = initialWindowStart(LocalDate.of(_clock.now()));
     final outcome = await _pull(entriesFrom: full ? null : window.toIso());
     if (!outcome.isOk) return outcome;
-    final state = await _state.load();
-    await _state.save(
-      full
+    await _state.update(
+      (state) => full
           ? state.copyWith(
               fullPullPending: false,
               historyComplete: true,

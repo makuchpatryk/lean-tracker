@@ -187,6 +187,11 @@ class FakeStateStore implements SyncStateStore {
     _changes.add(value);
   }
 
+  /// No await between the read and the write, so it is atomic like the database transaction.
+  @override
+  Future<void> update(SyncState Function(SyncState state) change) =>
+      save(change(state));
+
   @override
   Stream<SyncState> watch() async* {
     yield state;

@@ -375,6 +375,36 @@ void main() {
       },
     );
 
+    test(
+      'a backfill that throws is retried and may start again (R7)',
+      () async {
+        final env = _Env(
+          state: SyncState(
+            initialPullDone: true,
+            historyFrom: const LocalDate(2026, 12, 4),
+          ),
+        );
+        env.api.onEntries = (from, to, after) async => throw StateError('disk');
+
+        await env.engine.syncNow();
+        await settle();
+
+        expect(env.api.entryCalls, hasLength(1));
+        expect(env.scheduler.timers, hasLength(1));
+        expect(env.store.state.historyComplete, isFalse);
+
+        env.api.onEntries = (from, to, after) async => const ApiOk(
+          EntriesPage(items: [], nextAfter: null, hasOlder: false),
+        );
+        env.scheduler.timers.single.fire();
+        await settle();
+
+        expect(env.api.entryCalls, hasLength(2));
+        expect(env.store.state.historyComplete, isTrue);
+        await env.engine.dispose();
+      },
+    );
+
     test('is not started after a failed cycle', () async {
       final env = _Env(
         state: SyncState(

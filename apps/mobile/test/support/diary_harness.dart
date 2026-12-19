@@ -24,6 +24,7 @@ Future<FakeEntryRepository> pumpDiaryScreen(
   DailyGoals? goals = testGoals,
   FakeEntryUsageRecorder? usageRecorder,
   FakeDayHistory? dayHistory,
+  FakeMealHistory? mealHistory,
 }) async {
   tester.view
     ..physicalSize = const Size(1080, 4200)
@@ -38,6 +39,7 @@ Future<FakeEntryRepository> pumpDiaryScreen(
           mealRepository ?? FakeMealRepository(),
         ),
         dayHistoryProvider.overrideWithValue(dayHistory ?? FakeDayHistory()),
+        mealHistoryProvider.overrideWithValue(mealHistory ?? FakeMealHistory()),
         dailyGoalsProvider.overrideWithValue(goals),
         clockProvider.overrideWithValue(FakeClock()),
         uuidProvider.overrideWithValue(FakeUuid()),

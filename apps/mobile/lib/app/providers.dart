@@ -161,6 +161,19 @@ List<Override> appOverrides() => [
         ? const SignedOutHistory()
         : EnsureDaysDayHistory(ensure);
   }),
+  // Deleting a meal moves all its entries, so the whole history must be on the phone first (R10).
+  mealHistoryProvider.overrideWith((ref) {
+    final store = ref.watch(_syncStateStoreOfUserProvider);
+    if (store == null) return const SignedOutMealHistory();
+    return BackfillMealHistory(
+      store,
+      BackfillHistory(
+        sources: ref.watch(_syncSourcesProvider),
+        api: ref.watch(syncApiProvider),
+        state: store,
+      ),
+    );
+  }),
   weekHistoryProvider.overrideWith((ref) {
     ref.watch(_syncProgressProvider);
     final ensure = ref.watch(_ensureDaysProvider);
@@ -355,6 +368,9 @@ class _SignedOutProducts implements LocalProducts {
 
   @override
   Future<Product?> findOwn(String id) async => null;
+
+  @override
+  Future<bool> isDeletedOwn(String id) async => false;
 
   @override
   Future<List<Product>> ownWithBarcode(String code) async => const [];

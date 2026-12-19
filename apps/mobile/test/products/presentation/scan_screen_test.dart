@@ -1,6 +1,7 @@
 @Tags(['widget'])
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/products/application/product_ports.dart';
 import 'package:lean_tracker/products/domain/product.dart';
@@ -138,6 +139,19 @@ void main() {
     expect(calls.picked, isEmpty);
     expect(find.text('Pick the product'), findsNothing);
     expect(find.textContaining('No product has'), findsNothing);
+  });
+
+  testWidgets('a lookup that throws still leaves the spinner (R2)', (
+    tester,
+  ) async {
+    final harness = scanning(api: FakeProductsApi(error: StateError('boom')));
+    await pumpScan(tester, harness);
+
+    await tester.tap(find.text('scan $code'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Search by name'), findsOneWidget);
   });
 
   testWidgets(

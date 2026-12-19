@@ -35,6 +35,12 @@ class ApiProducts implements ProductsApi {
       return RemoteOk(await call());
     } on DioException catch (e) {
       return remoteFailure(e);
+    } on FormatException {
+      // The generated client parses the body outside Dio: an answer that is not the contract is a failure,
+      // never an exception (AD5).
+      return const RemoteFailed();
+    } on TypeError {
+      return const RemoteFailed();
     }
   }
 

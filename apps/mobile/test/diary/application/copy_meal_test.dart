@@ -10,13 +10,15 @@ import '../../support/fakes.dart';
 void main() {
   late FakeEntryRepository repository;
   late FakeClock clock;
+  late FakeMealRepository meals;
   late CopyMeal copyMeal;
   const target = LocalDate(2026, 11, 26);
 
   setUp(() async {
     repository = FakeEntryRepository();
     clock = FakeClock(DateTime.utc(2026, 11, 26, 7));
-    copyMeal = CopyMeal(repository, clock, FakeUuid());
+    meals = FakeMealRepository();
+    copyMeal = CopyMeal(repository, meals, clock, FakeUuid());
     await repository.save(entryOf(id: 'a', quantity: 100));
     await repository.save(
       entryOf(
@@ -65,7 +67,7 @@ void main() {
 
       final copies = await repository.watchDay(target).first;
       expect(copies.map((e) => e.id), ['id-1', 'id-2']);
-      expect(copies.first.updatedAt, clock.current);
+      expect(copies.last.updatedAt, clock.current);
       expect(copies.first.snapshot, plainProduct);
       expect(copies.first.quantity, 100);
       expect(copies.last.snapshot, servingProduct);
@@ -80,6 +82,38 @@ void main() {
     final copies = await repository.watchDay(target).first;
 
     expect(copies.map((e) => e.snapshot.name), ['Plain', 'Served']);
+  });
+
+  test('the copies are a second apart, none later than now (R6)', () async {
+    await copy();
+
+    final copies = await repository.watchDay(target).first;
+
+    expect(copies.map((e) => e.updatedAt), [
+      clock.current.subtract(const Duration(seconds: 1)),
+      clock.current,
+    ]);
+  });
+
+  test(
+    'an entry of a meal the list lacks is copied with the first meal (R11)',
+    () async {
+      await repository.save(entryOf(id: 'orphan', meal: const Meal('gone')));
+
+      final result = await copy() as CopyDone;
+
+      expect(result.count, 3);
+      expect(
+        (await repository.watchDay(target).first).map((e) => e.snapshot.name),
+        hasLength(3),
+      );
+    },
+  );
+
+  test('an entry of another known meal is not copied with this one', () async {
+    final result = await copy(fromMeal: Meal.dinner) as CopyDone;
+
+    expect(result.count, 1);
   });
 
   test('reports the count and the total kcal', () async {

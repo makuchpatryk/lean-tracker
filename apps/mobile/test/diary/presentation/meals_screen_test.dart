@@ -91,6 +91,35 @@ void main() {
     expect(find.text('Breakfast'), findsNothing);
   });
 
+  testWidgets(
+    'a history that cannot be fetched keeps the meal and says why (R10)',
+    (tester) async {
+      final meals = FakeMealRepository();
+      await pumpDiaryScreen(
+        tester,
+        _screen,
+        mealRepository: meals,
+        mealHistory: FakeMealHistory(complete: false),
+      );
+
+      await tester.tap(find.byTooltip('Delete meal').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RadioListTile<Meal>, 'Lunch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(meals.deleted, isEmpty);
+      expect(find.text('Breakfast'), findsOneWidget);
+      expect(
+        find.textContaining('Could not load your whole history'),
+        findsOneWidget,
+      );
+      // The progress dialog is gone.
+      expect(find.text('Loading your history…'), findsNothing);
+    },
+  );
+
   testWidgets('cancelling the delete dialog changes nothing', (tester) async {
     final meals = FakeMealRepository();
     await pumpDiaryScreen(tester, _screen, mealRepository: meals);
