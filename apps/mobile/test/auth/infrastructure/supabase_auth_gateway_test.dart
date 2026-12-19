@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lean_tracker/auth/auth.dart';
+import 'package:lean_tracker/auth/auth.dart' show AuthStatus;
 import 'package:lean_tracker/auth/infrastructure/supabase_auth_gateway.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
