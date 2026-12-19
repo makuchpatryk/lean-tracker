@@ -125,6 +125,12 @@ List<Override> appOverrides() => [
       session: GatewaySession(ref.watch(authGatewayProvider)),
     ),
   ),
+  // A deletion that stopped half way is finished when the API answers ACCOUNT_DELETED (FR-016).
+  finishAccountDeletionProvider.overrideWith(
+    (ref) => FinishAccountDeletion(
+      ApiAccount(ref.watch(restClientProvider).account),
+    ),
+  ),
   clockProvider.overrideWithValue(const SystemClock()),
   uuidProvider.overrideWithValue(RandomUuid()),
   // The summary reads the diary's entries and goals through adapters; it imports neither (AD3).

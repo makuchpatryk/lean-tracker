@@ -1,6 +1,6 @@
 #!/bin/sh
 # Print the application id of a platform ("android" or "ios") and fail while it is still the placeholder
-# (io.github.example.*). The first upload to a store fixes the id for good, so the build workflows call this first.
+# (io.github.example.*). The first upload to a store fixes the id for good, so the workflow build-mobile.yml calls this first.
 set -eu
 
 case "${1:-}" in

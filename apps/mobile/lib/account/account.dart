@@ -4,6 +4,7 @@
 library;
 
 export 'application/delete_account.dart';
+export 'application/finish_account_deletion.dart';
 export 'application/ports.dart';
 export 'domain/account_result.dart';
 export 'infrastructure/api_account.dart';

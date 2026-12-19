@@ -72,8 +72,12 @@ lint-go:
 test-go:
 	$(GO_RUN) $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
+# dart format checks every hand-written Dart file of lib/ and test/, so a new module is covered without a list. Left out:
+# generated code (lib/gen, lib/l10n, *.drift.dart, test/app/generated_migrations), the same as analysis_options.yaml excludes.
+DART_FORMAT_FILES = $$(find lib test \( -path lib/gen -o -path lib/l10n -o -path test/app/generated_migrations \) -prune -o -name "*.dart" ! -name "*.drift.dart" -print)
+
 lint-dart:
-	$(FLUTTER_RUN) 'flutter pub get && dart format --output=none --set-exit-if-changed lib/main.dart lib/app lib/kernel lib/ui lib/auth lib/settings lib/diary lib/products lib/summary lib/sync test && flutter analyze --fatal-infos $(FLUTTER_FIX)'
+	$(FLUTTER_RUN) 'flutter pub get && dart format --output=none --set-exit-if-changed $(DART_FORMAT_FILES) && flutter analyze --fatal-infos $(FLUTTER_FIX)'
 
 test-dart:
 	$(FLUTTER_RUN) 'flutter test $(T) $(FLUTTER_FIX)'

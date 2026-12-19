@@ -73,16 +73,18 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 
 Nothing here is automated. The task is not closed until the workflows have run on these accounts.
 
-### 1. App identifier (before anything else)
+### 1. App identifier (set)
 
-The repo still carries the placeholder `io.github.example.leantracker`. A store fixes the id at the first upload, so choose it now (reverse domain you control, for example `io.github.<your-login>.leantracker`) and tell Claude to replace it, or replace it yourself in:
+The application id is `io.github.makuchpatryk.leantracker`. A store fixes the id at the first upload, so it must not change after that. Every place below carries the same id and must stay in step with it:
 
-- `apps/mobile/android/app/build.gradle.kts` (`namespace`, `applicationId`) and the package directory and `package` line of `android/app/src/main/kotlin/.../MainActivity.kt`
+- `apps/mobile/android/app/build.gradle.kts` (`namespace`, `applicationId`) and the package directory and `package` line of `android/app/src/main/kotlin/io/github/makuchpatryk/leantracker/MainActivity.kt`
 - `apps/mobile/android/app/src/main/AndroidManifest.xml` (deep link scheme)
 - `apps/mobile/ios/Runner.xcodeproj/project.pbxproj` (6 places, including `RunnerTests`) and `apps/mobile/ios/Runner/Info.plist` (URL name and scheme)
+- `apps/mobile/lib/app/config.dart` (`AppConfig.authCallbackUrl`: `<application id>://auth-callback`)
 - `compose.yaml` (`GOTRUE_SITE_URL`, `GOTRUE_URI_ALLOW_LIST`)
+- the hosted Supabase project: Site URL and Redirect URLs (step 2.3)
 
-Both mobile jobs run `scripts/app-id.sh` first and stop while the id still contains `example`.
+The job `android` of `build-mobile.yml` runs `scripts/app-id.sh` first and stops if the id is ever a placeholder containing `example` again.
 
 ### 2. Supabase (hosted project)
 
