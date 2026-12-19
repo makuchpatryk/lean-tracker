@@ -1,6 +1,6 @@
 # Lean Tracker: every tool runs in a pinned Docker image, the repo is mounted at /work.
 # Single source for tool versions; apps/api/Dockerfile and apps/api/go.mod follow GO_IMAGE.
-GO_IMAGE       ?= golang:1.27.4-bookworm
+GO_IMAGE       ?= golang:1.27.5-bookworm
 GOLANGCI_IMAGE ?= golangci/golangci-lint:v2.15.0
 FLUTTER_IMAGE  ?= ghcr.io/cirruslabs/flutter:3.44.0
 GITLEAKS_IMAGE ?= ghcr.io/gitleaks/gitleaks:v8.30.1
