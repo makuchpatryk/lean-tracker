@@ -132,7 +132,10 @@ flowchart TD
 ## 4. Adding a product to the diary
 
 Search and barcode ask the API and the device at the same time. The device answers first from favorites, recents and
-own products; the API adds own, shared and live Open Food Facts products. Every Open Food Facts product the API returns
+own products (and, for a name search, the cache of Open Food Facts products): the list shows at once, with a progress
+bar while the API has not answered, and the complete result replaces it. The API adds own, shared and live Open Food
+Facts products; a result has at most 30 products. A user's own product always shows the values of the device, so an
+edit that was not sent yet is not replaced by the older version from the server. Every Open Food Facts product the API returns
 goes into the device cache, which serves the offline case and stands in when Open Food Facts does not answer.
 Everything the user logs is copied into the entry as a snapshot of the product (name, values per 100, unit), so an
 entry does not change when the product changes later.
@@ -261,6 +264,7 @@ flowchart TD
 | Search by name | Local results and the cached Open Food Facts products (favorites, recents, own products, cache) with a notice that online results are missing. |
 | Barcode scan | Works if the product is on the device or in the Open Food Facts cache. Otherwise "lookup unavailable": search local products or add your own. |
 | Own products, favorites, recents | Work. They are synced later. |
+| Delete a meal | Needs the whole history on the phone, because all entries of the meal move to the meal the user picks. A phone that has it deletes at once; a new phone fetches the rest first and refuses (nothing changes) when that fails. |
 | Open Food Facts cache | Written by online searches and scans; the oldest entries go first when it holds more than 10 000 (logged products and live favorites and recents stay). Wiped on sign-out and account deletion. |
 | Goals | Read from the local cache. A fresh install with no goals and no network shows "no connection" and Retry. |
 | Reminders | Work. They are local notifications. |
