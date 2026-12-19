@@ -47,11 +47,8 @@ class BackfillHistory {
             return outcomeOfFailure(result);
         }
       } while (after != null);
-      await _state.save(
-        (await _state.load()).copyWith(
-          historyFrom: batch.from,
-          historyComplete: !hasOlder,
-        ),
+      await _state.update(
+        (s) => s.copyWith(historyFrom: batch.from, historyComplete: !hasOlder),
       );
     }
     return SyncOutcome.ok;

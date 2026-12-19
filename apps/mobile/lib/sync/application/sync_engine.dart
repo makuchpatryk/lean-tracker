@@ -196,14 +196,24 @@ class SyncEngine implements SyncRunner {
 
   void _startBackfill() {
     if (_backfilling != null) return;
-    _backfilling = _backfill(isCancelled: () => _disposed).then((outcome) {
-      _backfilling = null;
-      final stops =
-          outcome == SyncOutcome.unauthorized ||
-          outcome == SyncOutcome.accountDeleted;
-      if (!_disposed && !outcome.isOk && !stops) _scheduleRetry();
-      if (stops) _stopped = true;
-    });
+    _backfilling = _runBackfill();
+  }
+
+  /// A backfill that breaks (a storage error) ends like a failed cycle: a retry, and the next full cycle
+  /// may start it again. It never leaves [_backfilling] set or an error unhandled (R7).
+  Future<void> _runBackfill() async {
+    SyncOutcome outcome;
+    try {
+      outcome = await _backfill(isCancelled: () => _disposed);
+    } on Object {
+      outcome = SyncOutcome.failed;
+    }
+    _backfilling = null;
+    final stops =
+        outcome == SyncOutcome.unauthorized ||
+        outcome == SyncOutcome.accountDeleted;
+    if (!_disposed && !outcome.isOk && !stops) _scheduleRetry();
+    if (stops) _stopped = true;
   }
 
   void _setStatus(SyncStatus status) {

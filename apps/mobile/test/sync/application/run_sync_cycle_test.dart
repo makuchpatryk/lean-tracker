@@ -269,6 +269,27 @@ void main() {
   });
 
   group('pull', () {
+    test(
+      'a backfill that moves historyFrom meanwhile is not undone (R8)',
+      () async {
+        final env = _Env();
+        env.api.onPull = (cursor, _) async {
+          // The backfill finishes a batch while the pull is on its way.
+          await env.store.update(
+            (s) => s.copyWith(historyFrom: const LocalDate(2026, 11, 1)),
+          );
+          return ApiOk(_page(9));
+        };
+
+        await env.cycle();
+
+        final state = await env.store.load();
+        expect(state.cursor, 9);
+        expect(state.historyFrom, const LocalDate(2026, 11, 1));
+        expect(state.lastSyncAt, _now);
+      },
+    );
+
     test('applies the changes of each collection', () async {
       final env = _Env();
       env.api.onPull = (cursor, from) async => ApiOk(

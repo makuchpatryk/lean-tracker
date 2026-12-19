@@ -9,6 +9,11 @@ abstract interface class SyncStateStore {
 
   Future<void> save(SyncState state);
 
+  /// Changes the saved state: reads it, applies [change] and writes the result in one database
+  /// transaction. Steps that run side by side (a backfill and a push) use this and never a separate
+  /// [load] and [save], so none of them writes back a field another one has just changed (R8).
+  Future<void> update(SyncState Function(SyncState state) change);
+
   /// The state, again whenever it changes.
   Stream<SyncState> watch();
 

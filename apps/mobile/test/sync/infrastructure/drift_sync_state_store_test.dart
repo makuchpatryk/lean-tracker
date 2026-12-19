@@ -20,6 +20,24 @@ void main() {
     expect(await store.load(), const SyncState());
   });
 
+  test(
+    'updates run one after another and keep each other\'s fields (R8)',
+    () async {
+      await store.save(const SyncState(cursor: 5));
+
+      await Future.wait([
+        store.update((s) => s.copyWith(failedCount: 2)),
+        store.update((s) => s.copyWith(historyComplete: true)),
+        store.update((s) => s.copyWith(cursor: s.cursor + 1)),
+      ]);
+
+      final read = await store.load();
+      expect(read.failedCount, 2);
+      expect(read.historyComplete, isTrue);
+      expect(read.cursor, 6);
+    },
+  );
+
   test('saves and reads back every field', () async {
     final state = SyncState(
       cursor: 42,
