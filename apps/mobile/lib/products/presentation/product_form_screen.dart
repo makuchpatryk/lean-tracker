@@ -207,8 +207,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _errors = {..._errors}..remove(ProductField.barcode);
   });
 
-  /// The barcode of the product: a button to scan one while there is none, otherwise the code as a barcode
-  /// with buttons to scan again and to remove it. The digits cannot be typed or edited.
+  /// The scanned barcode, with buttons to scan again and to remove it. While there is none, the brand field
+  /// has the scan icon instead. The digits cannot be typed or edited.
   Widget _barcodeSection(AppLocalizations l10n, AppPalette palette) {
     final error = _error(l10n, ProductField.barcode);
     return Padding(
@@ -221,34 +221,28 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             style: nunito(13, AppWeights.semiBold, color: palette.muted),
           ),
           const SizedBox(height: 8),
-          if (_barcode.isEmpty)
-            SecondaryButton(
-              label: l10n.productScanBarcode,
-              onPressed: _scanBarcode,
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: BarcodeView(code: _barcode)),
-                Column(
-                  children: [
-                    IconButton(
-                      onPressed: _scanBarcode,
-                      tooltip: l10n.productRescanBarcode,
-                      icon: Icon(
-                        Icons.photo_camera_outlined,
-                        color: palette.muted,
-                      ),
+          Row(
+            children: [
+              Expanded(child: BarcodeView(code: _barcode)),
+              Column(
+                children: [
+                  IconButton(
+                    onPressed: _scanBarcode,
+                    tooltip: l10n.productRescanBarcode,
+                    icon: Icon(
+                      Icons.photo_camera_outlined,
+                      color: palette.muted,
                     ),
-                    IconButton(
-                      onPressed: _clearBarcode,
-                      tooltip: l10n.productRemoveBarcode,
-                      icon: Icon(Icons.close, color: palette.muted),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                  IconButton(
+                    onPressed: _clearBarcode,
+                    tooltip: l10n.productRemoveBarcode,
+                    icon: Icon(Icons.close, color: palette.muted),
+                  ),
+                ],
+              ),
+            ],
+          ),
           if (error != null) ...[
             const SizedBox(height: 6),
             Text(
@@ -349,12 +343,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       TextEditingController controller,
       ProductField which, {
       TextInputType? keyboardType,
+      Widget? trailing,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppTextField(
         label: label,
         controller: controller,
         keyboardType: keyboardType,
+        trailing: trailing,
         errorText: _error(l10n, which),
         onChanged: (_) => setState(() => _errors = {..._errors}..remove(which)),
       ),
@@ -394,8 +390,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ProductField.name,
             ),
             if (saving) ...[
-              field(l10n.productBrandLabel, _brand, ProductField.brand),
-              _barcodeSection(l10n, palette),
+              field(
+                l10n.productBrandLabel,
+                _brand,
+                ProductField.brand,
+                trailing: _barcode.isEmpty
+                    ? IconButton(
+                        onPressed: _scanBarcode,
+                        tooltip: l10n.productScanBarcode,
+                        icon: Icon(Icons.barcode_reader, color: palette.muted),
+                      )
+                    : null,
+              ),
+              if (_barcode.isNotEmpty) _barcodeSection(l10n, palette),
             ],
             Wrap(
               spacing: 8,

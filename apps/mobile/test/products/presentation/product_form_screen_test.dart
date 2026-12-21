@@ -127,7 +127,7 @@ void main() {
     );
 
     expect(find.byType(BarcodeView), findsNothing);
-    expect(find.text('Scan barcode with the camera'), findsOneWidget);
+    expect(find.byTooltip('Scan barcode with the camera'), findsOneWidget);
     // Name, brand and the four values: the barcode is not a text field.
     expect(find.byType(TextField), findsNWidgets(6));
   });
@@ -338,7 +338,7 @@ void main() {
       harness: harness,
     );
 
-    await tapVisible(tester, find.text('Scan barcode with the camera'));
+    await tapVisible(tester, find.byTooltip('Scan barcode with the camera'));
     await tester.tap(find.text('scan 5901234123457'));
     await tester.pumpAndSettle();
 
@@ -389,7 +389,7 @@ void main() {
       await tapVisible(tester, find.byTooltip('Remove barcode'));
 
       expect(find.byType(BarcodeView), findsNothing);
-      expect(find.text('Scan barcode with the camera'), findsOneWidget);
+      expect(find.byTooltip('Scan barcode with the camera'), findsOneWidget);
 
       await tapVisible(tester, find.text('Save product'));
 

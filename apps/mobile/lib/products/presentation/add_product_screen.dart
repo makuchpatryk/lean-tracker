@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../ui/app_buttons.dart';
 import '../../ui/app_text_field.dart';
 import '../../ui/screen_header.dart';
 import '../../ui/theme.dart';
@@ -16,8 +15,8 @@ import 'product_providers.dart';
 import 'product_tile.dart';
 
 /// Pick the product to log, in three tabs: name search with favorites and recents first (BP-002, FR-006),
-/// a scan button (BP-001) and one "add product" button, always there, for the form that either saves an
-/// own product or logs values without one (BR-008); the favorites; and the recents, which come back with
+/// beside the search field a scan icon (BP-001) and an "add product" icon, always there, for the form that
+/// either saves an own product or logs values without one (BR-008); the favorites; and the recents, which come back with
 /// their last quantity and unit (BP-003). An own product has an edit button in every tab. Navigation is up
 /// to the caller; [title] is the header, such as "Add to: Lunch".
 class AddProductScreen extends ConsumerStatefulWidget {
@@ -110,7 +109,14 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                   AppSpacing.screenPadding,
                   0,
                 ),
-                child: ScreenHeader(title: widget.title),
+                child: ScreenHeader(
+                  title: widget.title,
+                  trailing: IconButton(
+                    onPressed: widget.onCreateOwn,
+                    tooltip: l10n.productsAddOwn,
+                    icon: Icon(Icons.add, color: context.palette.ink),
+                  ),
+                ),
               ),
               TabBar(
                 tabs: [
@@ -153,13 +159,11 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
           textInputAction: TextInputAction.search,
           onChanged: _searchAfterPause,
           onSubmitted: _searchNow,
-        ),
-        const SizedBox(height: 12),
-        SecondaryButton(label: l10n.productsScan, onPressed: widget.onScan),
-        const SizedBox(height: 8),
-        PrimaryButton(
-          label: l10n.productsAddOwn,
-          onPressed: widget.onCreateOwn,
+          trailing: _FieldAction(
+            icon: Icons.barcode_reader,
+            tooltip: l10n.productsScan,
+            onPressed: widget.onScan,
+          ),
         ),
         const SizedBox(height: 16),
         if (found != null && found.onlinePending)
@@ -199,6 +203,29 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
       ],
     );
   }
+}
+
+/// A quiet icon button next to the search field, centred on the field's box.
+class _FieldAction extends StatelessWidget {
+  const _FieldAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: AppSpacing.fieldHeight,
+    child: IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, color: context.palette.muted),
+    ),
+  );
 }
 
 /// The edit button of a tile: only the user's own products can be edited (FR-008).

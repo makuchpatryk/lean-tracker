@@ -7,6 +7,7 @@ class Mascot extends StatelessWidget {
     required this.size,
     required this.semanticLabel,
     this.leftEyeOpen = false,
+    this.halo = true,
     super.key,
   });
 
@@ -18,6 +19,9 @@ class Mascot extends StatelessWidget {
   /// The onboarding board shows the left eye as a dot; the login board shows it closed.
   final bool leftEyeOpen;
 
+  /// The white sticker outline around the body. Off on dark or busy backgrounds, where it shows as a white disc.
+  final bool halo;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -26,7 +30,7 @@ class Mascot extends StatelessWidget {
       child: ExcludeSemantics(
         child: CustomPaint(
           size: Size.square(size),
-          painter: _MascotPainter(leftEyeOpen: leftEyeOpen),
+          painter: _MascotPainter(leftEyeOpen: leftEyeOpen, halo: halo),
         ),
       ),
     );
@@ -34,9 +38,10 @@ class Mascot extends StatelessWidget {
 }
 
 class _MascotPainter extends CustomPainter {
-  const _MascotPainter({required this.leftEyeOpen});
+  const _MascotPainter({required this.leftEyeOpen, required this.halo});
 
   final bool leftEyeOpen;
+  final bool halo;
 
   static const _white = Color(0xFFFFFFFF);
   static const _outline = Color(0xFF48324F);
@@ -75,9 +80,12 @@ class _MascotPainter extends CustomPainter {
       ..color = color;
     Paint fill(Color color) => Paint()..color = color;
 
+    if (halo) {
+      canvas
+        ..drawPath(limbs, stroke(_white, 15))
+        ..drawCircle(const Offset(60, 60), 50, fill(_white));
+    }
     canvas
-      ..drawPath(limbs, stroke(_white, 15))
-      ..drawCircle(const Offset(60, 60), 50, fill(_white))
       ..drawPath(limbs, stroke(_outline, 6))
       ..drawCircle(const Offset(60, 60), 43, fill(_body))
       ..drawCircle(const Offset(60, 60), 43, stroke(_outline, 4));
@@ -128,5 +136,5 @@ class _MascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MascotPainter oldDelegate) =>
-      oldDelegate.leftEyeOpen != leftEyeOpen;
+      oldDelegate.leftEyeOpen != leftEyeOpen || oldDelegate.halo != halo;
 }

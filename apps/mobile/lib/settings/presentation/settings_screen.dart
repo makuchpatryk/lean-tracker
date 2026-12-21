@@ -95,6 +95,33 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
+    // A whole-row link: one tap target with its title and a chevron at the end, no section title above it.
+    Widget link(String label, VoidCallback onTap) => Semantics(
+      button: true,
+      child: Material(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: nunito(15, AppWeights.semiBold, color: palette.ink),
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: palette.ink),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
     final energy = goals == null ? '' : '${goals.kcal} ${l10n.unitKcal}';
     final macros = goals == null
         ? ''
@@ -146,22 +173,7 @@ class SettingsScreen extends ConsumerWidget {
                   ]),
                   if (onEditMeals case final editMeals?) ...[
                     const SizedBox(height: 12),
-                    section(l10n.settingsMeals, [
-                      row(
-                        l10n.mealsTitle,
-                        '',
-                        trailing: IconButton(
-                          tooltip: l10n.mealsTitle,
-                          onPressed: editMeals,
-                          icon: const Icon(Icons.chevron_right),
-                          color: palette.ink,
-                          constraints: const BoxConstraints.tightFor(
-                            width: AppSpacing.touchTarget,
-                            height: AppSpacing.touchTarget,
-                          ),
-                        ),
-                      ),
-                    ]),
+                    link(l10n.settingsMeals, editMeals),
                   ],
                   if (syncSection case final sync?) ...[
                     const SizedBox(height: 12),
@@ -186,22 +198,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  section(l10n.aboutTitle, [
-                    row(
-                      l10n.settingsAbout,
-                      '',
-                      trailing: IconButton(
-                        tooltip: l10n.settingsAbout,
-                        onPressed: onOpenAbout,
-                        icon: const Icon(Icons.chevron_right),
-                        color: palette.ink,
-                        constraints: const BoxConstraints.tightFor(
-                          width: AppSpacing.touchTarget,
-                          height: AppSpacing.touchTarget,
-                        ),
-                      ),
-                    ),
-                  ]),
+                  link(l10n.settingsAbout, onOpenAbout),
                   const SizedBox(height: 12),
                   SecondaryButton(label: l10n.signOut, onPressed: onSignOut),
                   if (onDeleteAccount case final onDelete?) ...[
