@@ -163,12 +163,20 @@ func mustCreate(t *testing.T, pool *pgxpool.Pool, p domain.Product) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `insert into products
   (id, source, owner_id, name, brand, barcode, base_unit, kcal_per_100, protein_per_100, fat_per_100, carbs_per_100,
-   serving_size, is_shared, manual_fields, updated_at, deleted_at)
-values ($1::uuid, 'own', $2::uuid, $3, null, nullif($4, ''), $5, $6, $7, $8, $9, $10, $11, '[]', $12, $13)`,
+   serving_size, is_shared, manual_fields, updated_at)
+values ($1::uuid, 'own', $2::uuid, $3, null, nullif($4, ''), $5, $6, $7, $8, $9, $10, $11, '[]', $12)`,
 		p.ID, p.OwnerID, p.Fields.Name, p.Fields.Barcode, string(p.Fields.BaseUnit), p.Fields.Kcal, p.Fields.Protein,
-		p.Fields.Fat, p.Fields.Carbs, p.Fields.ServingSize, p.IsShared, p.UpdatedAt, p.DeletedAt)
+		p.Fields.Fat, p.Fields.Carbs, p.Fields.ServingSize, p.IsShared, p.UpdatedAt)
 	if err != nil {
 		t.Fatalf("create %s: %v", p.Fields.Name, err)
+	}
+}
+
+// mustMarkDeleted marks a seeded product deleted, as sync does when the author deletes it.
+func mustMarkDeleted(t *testing.T, pool *pgxpool.Pool, id string, at time.Time) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `update products set deleted_at = $2 where id = $1::uuid`, id, at); err != nil {
+		t.Fatalf("mark %s deleted: %v", id, err)
 	}
 }
 
@@ -324,8 +332,8 @@ func TestDeletedOwnProductIsNotSearched(t *testing.T) {
 	repo := infrastructure.NewRepository(pool)
 	me, other := newUser(t, pool), newUser(t, pool)
 	p := own(newID(t, pool), me, "Mine", "12345678", true)
-	p.DeletedAt = &now
 	mustCreate(t, pool, p)
+	mustMarkDeleted(t, pool, p.ID, now)
 
 	if got, _ := repo.Search(ctx, other, "mine"); len(got) != 0 {
 		t.Errorf("deleted product must not be searched, got %v", names(got))

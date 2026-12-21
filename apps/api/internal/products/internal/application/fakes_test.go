@@ -35,7 +35,7 @@ func canSee(p domain.Product, userID string) bool {
 func (s *fakeStore) visibleTo(userID string) []domain.Product {
 	var out []domain.Product
 	for _, p := range s.products {
-		if p.DeletedAt == nil && canSee(p, userID) {
+		if canSee(p, userID) {
 			out = append(out, p)
 		}
 	}

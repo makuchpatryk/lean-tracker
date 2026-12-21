@@ -49,7 +49,7 @@ func canSee(p domain.Product, userID string) bool {
 func (r *fakeRepo) visible(userID string) []domain.Product {
 	var out []domain.Product
 	for _, p := range r.products {
-		if p.DeletedAt == nil && canSee(p, userID) {
+		if canSee(p, userID) {
 			out = append(out, p)
 		}
 	}
