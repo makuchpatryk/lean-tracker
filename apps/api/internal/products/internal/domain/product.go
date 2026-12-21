@@ -86,8 +86,6 @@ type Product struct {
 	Fields    Fields
 	IsShared  bool
 	UpdatedAt time.Time
-	// DeletedAt is set for a deleted own product; such a product is invisible to users.
-	DeletedAt *time.Time
 }
 
 // ValidationError reports the first field of an own product that breaks its limit (FR-008).

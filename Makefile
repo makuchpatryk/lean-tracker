@@ -27,7 +27,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
+.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart types test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -81,6 +81,11 @@ lint-dart:
 
 test-dart:
 	$(FLUTTER_RUN) 'flutter test $(T) $(FLUTTER_FIX)'
+
+# Types: the Go vet and the Dart analyzer, the same type checks lint runs, on their own for the checkers skill.
+types:
+	$(GO_RUN) $(GO_IMAGE) go vet ./...
+	$(FLUTTER_RUN) 'flutter pub get && flutter analyze --fatal-infos $(FLUTTER_FIX)'
 
 # Inner loop: Dart unit tests only, widget tests (tag `widget`, see apps/mobile/dart_test.yaml) skipped.
 test-fast:
