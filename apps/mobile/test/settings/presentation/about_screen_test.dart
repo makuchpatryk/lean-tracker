@@ -66,7 +66,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('About and data sources'));
+    await tester.tap(find.text('About and data sources'));
 
     expect(opened, 1);
   });
