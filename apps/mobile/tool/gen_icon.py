@@ -2,6 +2,7 @@
 
 Usage: python3 tool/gen_icon.py  (needs Pillow), then: dart run flutter_launcher_icons
 Writes assets/icon/icon.png (opaque, full bleed) and assets/icon/icon_foreground.png (transparent, adaptive icon).
+Also assets/icon/splash_mascot.png (transparent, no white halo) and its 512 px copy for the Android splash.
 """
 from PIL import Image, ImageDraw
 
@@ -13,7 +14,7 @@ WHITE, OUTLINE, BODY, FACE, CHEEK = "#FFFFFF", "#48324F", "#8F77A8", "#2E1E33", 
 LIMBS = [((18, 66), (3, 49)), ((102, 66), (117, 75)), ((43, 98), (43, 115)), ((77, 98), (77, 115))]
 
 
-def draw_mascot(img):
+def draw_mascot(img, halo=True):
     d = ImageDraw.Draw(img)
     k = SCALE * SS
     ox = SIZE * SS / 2 - 60 * k
@@ -37,9 +38,10 @@ def draw_mascot(img):
         return [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0],
                  (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]) for t in [i / n for i in range(n + 1)]]
 
-    for a, b in LIMBS:
-        line([a, b], 15, WHITE)
-    circle(60, 60, 50, WHITE)
+    if halo:
+        for a, b in LIMBS:
+            line([a, b], 15, WHITE)
+        circle(60, 60, 50, WHITE)
     for a, b in LIMBS:
         line([a, b], 6, OUTLINE)
     circle(60, 60, 45, OUTLINE)
@@ -61,3 +63,9 @@ def render(bg):
 
 render(BG + (255,)).convert("RGB").save("assets/icon/icon.png")
 render((0, 0, 0, 0)).save("assets/icon/icon_foreground.png")
+
+splash = Image.new("RGBA", (SIZE * SS, SIZE * SS), (0, 0, 0, 0))
+draw_mascot(splash, halo=False)
+splash = splash.resize((SIZE, SIZE), Image.LANCZOS)
+splash.save("assets/icon/splash_mascot.png")
+splash.resize((512, 512), Image.LANCZOS).save("android/app/src/main/res/drawable-nodpi/splash_mascot.png")
