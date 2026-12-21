@@ -5,9 +5,12 @@ import 'tokens.dart';
 
 /// Back arrow and a title, the top of the inner screens of the Diary and the products flow.
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader({required this.title, super.key});
+  const ScreenHeader({required this.title, this.trailing, super.key});
 
   final String title;
+
+  /// An action at the end of the header, such as an add button.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +28,7 @@ class ScreenHeader extends StatelessWidget {
             ),
           ),
         ),
+        ?trailing,
       ],
     );
   }

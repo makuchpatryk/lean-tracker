@@ -152,7 +152,7 @@ void main() {
     await typeQuery(tester, 's');
 
     expect(harness.local.queries, isEmpty);
-    expect(find.text('Add product'), findsOneWidget);
+    expect(find.byTooltip('Add product'), findsOneWidget);
     expect(find.text('Enter without a product'), findsNothing);
   });
 
@@ -164,15 +164,15 @@ void main() {
     );
     final calls = await pumpAdd(tester, harness);
 
-    expect(find.text('Add product'), findsOneWidget);
+    expect(find.byTooltip('Add product'), findsOneWidget);
 
     await typeQuery(tester, 'sk');
     expect(find.text('Skyr mine'), findsOneWidget);
-    await tester.tap(find.text('Add product'));
+    await tester.tap(find.byTooltip('Add product'));
     expect(calls.createOwn, 1);
 
     await typeQuery(tester, 'nothing');
-    expect(find.text('Add product'), findsOneWidget);
+    expect(find.byTooltip('Add product'), findsOneWidget);
   });
 
   testWidgets('tapping a product picks it', (tester) async {
@@ -266,7 +266,7 @@ void main() {
   testWidgets('the scan button opens the scanner', (tester) async {
     final calls = await pumpAdd(tester, ProductHarness());
 
-    await tester.tap(find.text('Scan barcode'));
+    await tester.tap(find.byTooltip('Scan barcode'));
 
     expect(calls.scan, 1);
   });
