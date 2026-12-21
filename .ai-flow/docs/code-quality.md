@@ -75,6 +75,14 @@ Single sources of truth:
 - **When a change needs a test:** any change of logic comes with its unit tests, written together with the code.
 - **Integration tests:** Flutter integration tests (`apps/mobile/integration_test/`) are not written or run unless the plan names them or the user asks for them explicitly.
 
+## Checks
+
+Commands the check skills (`/ai-flow:checkers`, `review`, `test`, `security`) run. Each one is a single command from the root `Makefile`; they run in Docker.
+
+- **Tests:** `make test-go`. The Dart suite (`make test-dart`) runs only when the user names it: the user tests the app by hand on the phone, so no automatic `flutter test` run.
+- **Lint:** `make lint` (`lint-go`, `lint-dart`). `go vet` and `golangci-lint` run inside `lint-go`.
+- **Types:** `make types` (`go vet ./...`, then `flutter analyze --fatal-infos`). Same type checks that lint runs, so a Types failure also shows up in Lint.
+
 ## Review checklist
 
 - [ ] Is there a simpler way (KISS)? Does the platform already do it?

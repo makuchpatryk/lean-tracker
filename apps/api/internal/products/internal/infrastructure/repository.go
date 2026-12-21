@@ -58,7 +58,7 @@ func (r *Repository) WithSearchTimeout(d time.Duration) *Repository {
 // columns are listed explicitly, never select *. Ids are cast to text so they scan into strings.
 const columns = `id::text, source, owner_id::text, name, brand, barcode, base_unit,
   kcal_per_100::float8, protein_per_100::float8, fat_per_100::float8, carbs_per_100::float8,
-  serving_size::float8, is_shared, updated_at, deleted_at`
+  serving_size::float8, is_shared, updated_at`
 
 // visible is the filter every user-facing query carries; $1 is the caller's user id.
 const visible = `deleted_at is null and source = 'own' and (owner_id = $1::uuid or is_shared)`
@@ -72,7 +72,7 @@ func scanProduct(row pgx.Row) (domain.Product, error) {
 		kcal, serving            *float64
 	)
 	err := row.Scan(&p.ID, &source, &owner, &name, &brand, &code, &unit, &kcal,
-		&p.Fields.Protein, &p.Fields.Fat, &p.Fields.Carbs, &serving, &p.IsShared, &p.UpdatedAt, &p.DeletedAt)
+		&p.Fields.Protein, &p.Fields.Fat, &p.Fields.Carbs, &serving, &p.IsShared, &p.UpdatedAt)
 	if err != nil {
 		return domain.Product{}, err
 	}
