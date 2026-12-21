@@ -40,6 +40,13 @@ type Store = domain.Store
 // AfterPusher is the optional hook a Store implements to run once after a push batch.
 type AfterPusher = domain.AfterPusher
 
+// Counter is the optional hook a Store implements to count the rows of a user, deleted rows included; push
+// holds the per-user cap of each collection with it.
+type Counter = domain.Counter
+
+// RateLimiter is the port cmd/api fills with a shared counter (Redis); push is limited per user with it.
+type RateLimiter = domain.RateLimiter
+
 // EntryHistory is the port the diary implements for date-range reads of its entries.
 type EntryHistory = domain.EntryHistory
 
@@ -87,12 +94,13 @@ type Pool = infrastructure.Pool
 // module builds its own Postgres adapter because Go's internal/ rule hides sync/internal/infrastructure
 // from cmd/api, which stays the composition root: it creates the pool and the clock, builds each
 // owner's store and passes them in (ARCHITECTURE AD4, AD11). The stores must include one that
-// implements EntryHistory (the diary's); history is the one that serves /v1/sync/entries.
-func New(pool Pool, clk clock.Clock, history EntryHistory, stores ...Store) *Handler {
+// implements EntryHistory (the diary's); history is the one that serves /v1/sync/entries. The limiter
+// counts the pushes of each user (SEC1).
+func New(pool Pool, clk clock.Clock, limiter RateLimiter, history EntryHistory, stores ...Store) *Handler {
 	uow := infrastructure.NewUnitOfWork(pool)
 	users := infrastructure.NewUsers()
 	return transport.NewHandler(
-		application.NewPush(uow, clk, users, stores),
+		application.NewThrottledPush(application.NewPush(uow, clk, users, stores), limiter),
 		application.NewPull(uow, users, stores),
 		application.NewEntries(uow, users, history),
 	)

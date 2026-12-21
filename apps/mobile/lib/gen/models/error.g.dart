@@ -25,5 +25,9 @@ const _$ErrorCodeEnumMap = {
   ErrorCode.internalError: 'INTERNAL_ERROR',
   ErrorCode.accountDeleted: 'ACCOUNT_DELETED',
   ErrorCode.accountDeleteFailed: 'ACCOUNT_DELETE_FAILED',
+  ErrorCode.quotaExceeded: 'QUOTA_EXCEEDED',
+  ErrorCode.rateLimited: 'RATE_LIMITED',
+  ErrorCode.reauthRequired: 'REAUTH_REQUIRED',
+  ErrorCode.serviceUnavailable: 'SERVICE_UNAVAILABLE',
   ErrorCode.$unknown: r'$unknown',
 };

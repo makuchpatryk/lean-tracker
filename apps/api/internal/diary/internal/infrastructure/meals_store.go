@@ -21,6 +21,7 @@ type MealsStore struct{}
 func NewMealsStore() *MealsStore { return &MealsStore{} }
 
 var _ sync.Store = (*MealsStore)(nil)
+var _ sync.Counter = (*MealsStore)(nil)
 
 // Collection implements sync.Store.
 func (*MealsStore) Collection() sync.Collection { return sync.Meals }
@@ -59,6 +60,15 @@ where user_id = $1 and id = any($2::text[])`, userID, keys)
 		out[rec.Key] = rec
 	}
 	return out, rows.Err()
+}
+
+// Count implements sync.Counter: the meals of the user, deleted rows included (SEC1).
+func (*MealsStore) Count(ctx context.Context, q sync.Querier, userID string) (int, error) {
+	var n int
+	if err := q.QueryRow(ctx, `select count(*) from public.meals where user_id = $1`, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("diary: count meals: %w", err)
+	}
+	return n, nil
 }
 
 // Put implements sync.Store. The primary key includes the user, so a call for one user can never change

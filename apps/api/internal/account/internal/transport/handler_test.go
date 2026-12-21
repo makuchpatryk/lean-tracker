@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/lean-tracker/apps/api/internal/account/internal/domain"
 	"example.com/lean-tracker/apps/api/internal/account/internal/transport"
@@ -19,12 +20,14 @@ import (
 const me = "00000000-0000-4000-8000-000000000001"
 
 type fakeDeleter struct {
-	err   error
-	calls []string
+	err        error
+	calls      []string
+	signedInAt time.Time // what the last call was given
 }
 
-func (f *fakeDeleter) Execute(_ context.Context, userID string) error {
+func (f *fakeDeleter) Execute(_ context.Context, userID string, signedInAt time.Time) error {
 	f.calls = append(f.calls, userID)
+	f.signedInAt = signedInAt
 	return f.err
 }
 
@@ -38,11 +41,19 @@ type testAPI struct {
 
 // serve runs DELETE /v1/account through the generated strict handler; user "" means no user in the context.
 func serve(deleter *fakeDeleter, user string) *httptest.ResponseRecorder {
+	return serveSignedIn(deleter, user, time.Time{})
+}
+
+// serveSignedIn is serve with the sign-in time the JWT middleware would put in the context (zero: none).
+func serveSignedIn(deleter *fakeDeleter, user string, signedInAt time.Time) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	openapi.HandlerWithOptions(openapi.NewStrictHandler(testAPI{Handler: transport.NewHandler(deleter)}, nil), openapi.StdHTTPServerOptions{BaseRouter: mux})
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodDelete, "/v1/account", http.NoBody)
 	if user != "" {
 		req = req.WithContext(requestuser.WithUserID(req.Context(), user))
+	}
+	if !signedInAt.IsZero() {
+		req = req.WithContext(requestuser.WithAuthTime(req.Context(), signedInAt))
 	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -97,5 +108,37 @@ func TestOtherFailureIs500WithoutLeak(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError || codeOf(t, rec) != openapi.ErrorCodeINTERNALERROR || strings.Contains(rec.Body.String(), "10.0.0.5") {
 		t.Fatalf("status = %d body = %s, want 500 INTERNAL_ERROR without the cause", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTheTokensSignInTimeReachesTheUseCase(t *testing.T) { // SEC3
+	d := &fakeDeleter{}
+	at := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+
+	serveSignedIn(d, me, at)
+
+	if !d.signedInAt.Equal(at) {
+		t.Fatalf("use case got %v, want %v", d.signedInAt, at)
+	}
+}
+
+func TestATokenWithoutASignInTimeReachesTheUseCaseWithTheZeroTime(t *testing.T) { // SEC3
+	d := &fakeDeleter{}
+
+	serve(d, me)
+
+	if len(d.calls) != 1 || !d.signedInAt.IsZero() {
+		t.Fatalf("calls = %v signedInAt = %v; want the zero time passed on", d.calls, d.signedInAt)
+	}
+}
+
+func TestReauthRequiredIs403WithItsCodeAndNoCause(t *testing.T) { // SEC3
+	rec := serve(&fakeDeleter{err: fmt.Errorf("%w: sign-in 2h old", domain.ErrReauthRequired)}, me)
+
+	if rec.Code != http.StatusForbidden || codeOf(t, rec) != openapi.ErrorCodeREAUTHREQUIRED {
+		t.Fatalf("status = %d body = %s, want 403 REAUTH_REQUIRED", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "2h old") {
+		t.Errorf("body %q leaks the cause", rec.Body.String())
 	}
 }

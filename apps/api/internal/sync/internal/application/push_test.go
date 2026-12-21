@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"example.com/lean-tracker/apps/api/internal/kernel/limits"
 	"example.com/lean-tracker/apps/api/internal/sync/internal/application"
 	"example.com/lean-tracker/apps/api/internal/sync/internal/domain"
 )
@@ -379,5 +380,124 @@ func TestPushFailsWhenTheUserCheckFails(t *testing.T) {
 
 	if err == nil || errors.Is(err, domain.ErrAccountGone) {
 		t.Fatalf("err = %v, want a plain error that is not ErrAccountGone", err)
+	}
+}
+
+func seedMany(s *fakeStore, n int) {
+	for i := range n {
+		s.seed(user, fmt.Sprintf("seed-%d", i), now.Add(-time.Hour))
+	}
+}
+
+func TestPushAcceptsANewRowThatFillsTheCap(t *testing.T) {
+	env := newPushEnv()
+	seedMany(env.store, limits.SyncEntriesMax-1)
+
+	res := env.run(t, payload("last", now.Add(-time.Minute), ""))
+
+	if len(res.Rejected) != 0 || len(env.store.user(user)) != limits.SyncEntriesMax {
+		t.Fatalf("rows = %d, rejected = %v; want the push stored at the cap", len(env.store.user(user)), res.Rejected)
+	}
+}
+
+func TestPushOverTheCapIsRefusedAsAWholeAndStoresNothing(t *testing.T) {
+	env := newPushEnv()
+	seedMany(env.store, limits.SyncEntriesMax)
+
+	_, err := env.push.Execute(context.Background(), user, application.PushInput{domain.Entries: {
+		payload("seed-1", now.Add(-time.Minute), ""), payload("new-1", now.Add(-time.Minute), ""),
+	}})
+
+	if !errors.Is(err, domain.ErrQuotaExceeded) {
+		t.Fatalf("err = %v, want ErrQuotaExceeded", err)
+	}
+	if len(env.store.user(user)) != limits.SyncEntriesMax || len(env.store.puts) != 0 || env.uow.committed {
+		t.Errorf("rows = %d puts = %d committed = %v; want nothing stored, not even the edit of an existing row", len(env.store.user(user)), len(env.store.puts), env.uow.committed)
+	}
+}
+
+func TestPushEditOfExistingRowsAtTheCapPasses(t *testing.T) {
+	env := newPushEnv()
+	seedMany(env.store, limits.SyncEntriesMax)
+
+	res := env.run(t, payload("seed-5", now.Add(-time.Minute), ""), tombstone("seed-6", now.Add(-time.Minute)))
+
+	if len(res.Rejected) != 0 || len(env.store.puts) != 2 {
+		t.Fatalf("puts = %d rejected = %v; want both edits stored", len(env.store.puts), res.Rejected)
+	}
+	if env.store.countCalls != 0 {
+		t.Errorf("the rows were counted %d times for a batch with no new row", env.store.countCalls)
+	}
+}
+
+func TestPushCountsEachNewKeyOnceWhenTheBatchRepeatsIt(t *testing.T) {
+	env := newPushEnv()
+	seedMany(env.store, limits.SyncEntriesMax-1)
+
+	res := env.run(t, payload("same", now.Add(-time.Hour), ""), payload("same", now.Add(-time.Minute), ""))
+
+	if len(res.Rejected) != 0 || len(env.store.user(user)) != limits.SyncEntriesMax {
+		t.Fatalf("rows = %d; want one new row for two copies of a key", len(env.store.user(user)))
+	}
+}
+
+func TestPushQuotaOfALaterCollectionRollsBackTheEarlierOnes(t *testing.T) {
+	seq := new(int64)
+	entries, products := newFakeStore(domain.Entries, seq), newFakeStore(domain.Products, seq)
+	for i := range limits.SyncOwnProductsMax {
+		products.seed(user, fmt.Sprintf("p-%d", i), now.Add(-time.Hour))
+	}
+	uow := &fakeUOW{stores: []*fakeStore{entries, products}}
+	push := application.NewPush(uow, fixedClock{now}, &fakeUsers{}, []domain.Store{entries, products})
+
+	_, err := push.Execute(context.Background(), user, application.PushInput{
+		domain.Entries:  {payload("e1", now.Add(-time.Minute), "")},
+		domain.Products: {payload("one-too-many", now.Add(-time.Minute), "")},
+	})
+
+	if !errors.Is(err, domain.ErrQuotaExceeded) {
+		t.Fatalf("err = %v, want ErrQuotaExceeded", err)
+	}
+	if len(entries.user(user)) != 0 {
+		t.Errorf("the entry of the refused push was kept: %v", entries.user(user))
+	}
+}
+
+func TestPushCapsAreCountedPerUser(t *testing.T) {
+	env := newPushEnv()
+	for i := range limits.SyncEntriesMax {
+		env.store.seed("someone-else", fmt.Sprintf("x-%d", i), now.Add(-time.Hour))
+	}
+
+	res := env.run(t, payload("mine", now.Add(-time.Minute), ""))
+
+	if len(res.Rejected) != 0 || len(env.store.user(user)) != 1 {
+		t.Fatalf("rows = %d, rejected = %v; want the push stored", len(env.store.user(user)), res.Rejected)
+	}
+}
+
+// noCounter hides the Count method of the fake: a store without the optional Counter has no cap.
+type noCounter struct{ domain.Store }
+
+func TestPushOfAStoreWithoutACountIsNeverCapped(t *testing.T) {
+	store := newFakeStore(domain.Entries, new(int64))
+	seedMany(store, limits.SyncEntriesMax)
+	push := application.NewPush(&fakeUOW{stores: []*fakeStore{store}}, fixedClock{now}, &fakeUsers{}, []domain.Store{noCounter{store}})
+
+	_, err := push.Execute(context.Background(), user, application.PushInput{domain.Entries: {payload("new", now.Add(-time.Minute), "")}})
+
+	if err != nil {
+		t.Fatalf("err = %v, want a push of an uncapped collection to pass", err)
+	}
+}
+
+func TestPushFailsWhenCountingFails(t *testing.T) {
+	env := newPushEnv()
+	env.store.countErr = errors.New("db down")
+
+	_, err := env.push.Execute(context.Background(), user, application.PushInput{domain.Entries: {payload("new", now, "")}})
+
+	if err == nil || errors.Is(err, domain.ErrQuotaExceeded) {
+		t.Fatalf("err = %v, want a plain error that is not ErrQuotaExceeded", err)
 	}
 }

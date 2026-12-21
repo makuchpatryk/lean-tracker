@@ -13,13 +13,14 @@ const (
 	jwksURL  = "https://example.supabase.co/auth/v1/.well-known/jwks.json"
 	adminURL = "https://example.supabase.co"
 	adminKey = "admin-key-value"
+	redisURL = "rediss://example.upstash.io:6379" // no password in the fixture: Load checks only scheme and host
 )
 
 // base returns the minimal valid environment, with the given overrides; an empty value removes the variable.
 func base(overrides map[string]string) map[string]string {
 	vars := map[string]string{
 		"DATABASE_URL": dsn, "AUTH_PROVIDER": provider, "AUTH_JWKS_URL": jwksURL,
-		"AUTH_ADMIN_URL": adminURL, "AUTH_ADMIN_KEY": adminKey,
+		"AUTH_ADMIN_URL": adminURL, "AUTH_ADMIN_KEY": adminKey, "REDIS_URL": redisURL,
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -52,12 +53,16 @@ func TestLoad(t *testing.T) {
 		{name: "missing AUTH_ADMIN_URL", vars: base(map[string]string{"AUTH_ADMIN_URL": ""}), wantErr: []string{"AUTH_ADMIN_URL"}},
 		{name: "AUTH_ADMIN_URL without scheme", vars: base(map[string]string{"AUTH_ADMIN_URL": "example.supabase.co"}), wantErr: []string{"AUTH_ADMIN_URL"}},
 		{name: "missing AUTH_ADMIN_KEY", vars: base(map[string]string{"AUTH_ADMIN_KEY": ""}), wantErr: []string{"AUTH_ADMIN_KEY"}},
+		{name: "missing REDIS_URL", vars: base(map[string]string{"REDIS_URL": ""}), wantErr: []string{"REDIS_URL"}},
+		{name: "plain redis scheme is allowed", vars: base(map[string]string{"REDIS_URL": "redis://localhost:6379"}), wantPort: "8080"},
+		{name: "REDIS_URL with an http scheme", vars: base(map[string]string{"REDIS_URL": "http://localhost:6379"}), wantErr: []string{"REDIS_URL"}},
+		{name: "REDIS_URL without a host", vars: base(map[string]string{"REDIS_URL": "redis://"}), wantErr: []string{"REDIS_URL"}},
 		{name: "port is not a number", vars: base(map[string]string{"PORT": "abc"}), wantErr: []string{"PORT"}},
 		{name: "port above 65535", vars: base(map[string]string{"PORT": "70000"}), wantErr: []string{"PORT"}},
 		{
 			name:    "every problem is reported",
 			vars:    map[string]string{"PORT": "0"},
-			wantErr: []string{"PORT", "DATABASE_URL", "AUTH_PROVIDER", "AUTH_JWKS_URL", "AUTH_ADMIN_URL", "AUTH_ADMIN_KEY"},
+			wantErr: []string{"PORT", "DATABASE_URL", "REDIS_URL", "AUTH_PROVIDER", "AUTH_JWKS_URL", "AUTH_ADMIN_URL", "AUTH_ADMIN_KEY"},
 		},
 	}
 	for _, tt := range tests {
@@ -69,7 +74,7 @@ func TestLoad(t *testing.T) {
 					t.Fatalf("Load() error = %v, want nil", err)
 				}
 				if cfg.Port != tt.wantPort || cfg.DatabaseURL != dsn || cfg.AuthProvider != provider ||
-					cfg.AuthJWKSURL != jwksURL || cfg.AuthAdminURL != adminURL || cfg.AuthAdminKey != adminKey {
+					cfg.AuthJWKSURL != jwksURL || cfg.AuthAdminURL != adminURL || cfg.AuthAdminKey != adminKey || cfg.RedisURL == "" {
 					t.Fatalf("Load() = %+v, want port %s and the given values", cfg, tt.wantPort)
 				}
 				return
@@ -110,11 +115,12 @@ func TestLoadErrorNeverContainsValues(t *testing.T) {
 		"AUTH_JWKS_URL":  "s3cret-not-a-url",
 		"AUTH_ADMIN_URL": "s3cret-also-not-a-url",
 		"AUTH_ADMIN_KEY": "",
+		"REDIS_URL":      "http://s3cret-redis-password@host",
 	}))
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error")
 	}
-	for _, leaked := range []string{"not-a-port-secret", "s3cret-not-a-url", "s3cret-also-not-a-url"} {
+	for _, leaked := range []string{"not-a-port-secret", "s3cret-not-a-url", "s3cret-also-not-a-url", "s3cret-redis-password"} {
 		if strings.Contains(err.Error(), leaked) {
 			t.Errorf("error %q echoes the value %q", err, leaked)
 		}

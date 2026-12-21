@@ -37,7 +37,7 @@ const (
 // ErrOFFRateLimited means Open Food Facts answered HTTP 429; the guard stops asking for a while (Q12).
 var ErrOFFRateLimited = errors.New("products: Open Food Facts rate limited this API")
 
-// OFFClient asks Open Food Facts live and implements the application OFFCatalog. It is safe for
+// OFFClient asks Open Food Facts live. It is the source behind OFFGuard, which adds the cache, the brakes and the user. It is safe for
 // concurrent use. Nothing that identifies the request (the query, the code) is ever logged.
 type OFFClient struct {
 	http       *http.Client

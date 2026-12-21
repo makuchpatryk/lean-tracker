@@ -4,6 +4,7 @@ package jwtauth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -61,15 +62,55 @@ func NewVerifier(ctx context.Context, settings Settings) (*Verifier, error) {
 	return &Verifier{keys: keys, parser: jwt.NewParser(options...)}, nil
 }
 
+// Claims is what the API takes from a verified access token.
+type Claims struct {
+	UserID string // the `sub`, a UUID
+	// AuthTime is when the user last signed in: the `auth_time` claim, or when it is missing the newest
+	// `timestamp` of the `amr` entries (Supabase puts its sign-in time there). Zero when the token has neither.
+	AuthTime time.Time
+}
+
+// tokenClaims are the claims read from the token; the sign-in time claims stay raw because their shape differs
+// between providers and a shape we do not understand must not reject an otherwise valid token.
+type tokenClaims struct {
+	jwt.RegisteredClaims
+	AuthTime json.RawMessage `json:"auth_time"`
+	AMR      json.RawMessage `json:"amr"`
+}
+
 // Verify checks signature (ES256 or RS256 only), exp (required), aud, iss (when set), and that sub is a
-// UUID. It returns sub.
-func (v *Verifier) Verify(token string) (string, error) {
-	claims := &jwt.RegisteredClaims{}
+// UUID. It returns the user and the time of the last sign-in.
+func (v *Verifier) Verify(token string) (Claims, error) {
+	claims := &tokenClaims{}
 	if _, err := v.parser.ParseWithClaims(token, claims, v.keys.Keyfunc); err != nil {
-		return "", fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		return Claims{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 	if !uuidPattern.MatchString(claims.Subject) {
-		return "", fmt.Errorf("%w: sub is not a UUID", ErrInvalidToken)
+		return Claims{}, fmt.Errorf("%w: sub is not a UUID", ErrInvalidToken)
 	}
-	return claims.Subject, nil
+	return Claims{UserID: claims.Subject, AuthTime: signInTime(claims)}, nil
+}
+
+// signInTime reads `auth_time` (seconds since the epoch) and, without it, the newest `amr[].timestamp`. A value
+// that is not a positive number is ignored, so a token without a usable sign-in time still verifies and only
+// fails the checks that need one.
+func signInTime(c *tokenClaims) time.Time {
+	var authTime float64
+	if json.Unmarshal(c.AuthTime, &authTime) == nil && authTime > 0 {
+		return time.Unix(int64(authTime), 0).UTC()
+	}
+	var methods []struct {
+		Timestamp float64 `json:"timestamp"`
+	}
+	if json.Unmarshal(c.AMR, &methods) != nil {
+		return time.Time{}
+	}
+	var newest float64
+	for _, m := range methods {
+		newest = max(newest, m.Timestamp)
+	}
+	if newest <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(int64(newest), 0).UTC()
 }

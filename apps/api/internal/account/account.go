@@ -6,6 +6,7 @@ import (
 	"example.com/lean-tracker/apps/api/internal/account/internal/application"
 	"example.com/lean-tracker/apps/api/internal/account/internal/infrastructure"
 	"example.com/lean-tracker/apps/api/internal/account/internal/transport"
+	"example.com/lean-tracker/apps/api/internal/kernel/clock"
 )
 
 // AccountHandler implements the account route of the generated strict server. It is not called Handler
@@ -26,7 +27,8 @@ func NewAuthAdmin(provider, adminURL, adminKey string) (AuthAdmin, error) {
 	return infrastructure.NewAuthAdmin(provider, adminURL, adminKey)
 }
 
-// New builds the module from a database handle and the auth admin adapter.
-func New(db DB, auth AuthAdmin) *AccountHandler {
-	return transport.NewHandler(application.NewDeleteAccount(infrastructure.NewUserData(db), auth))
+// New builds the module from a database handle, the auth admin adapter and the clock that judges how recent
+// the user's sign-in is.
+func New(db DB, auth AuthAdmin, clk clock.Clock) *AccountHandler {
+	return transport.NewHandler(application.NewDeleteAccount(infrastructure.NewUserData(db), auth, clk))
 }

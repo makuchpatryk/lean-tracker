@@ -25,6 +25,7 @@ func NewEntriesStore() *EntriesStore { return &EntriesStore{} }
 var (
 	_ sync.Store        = (*EntriesStore)(nil)
 	_ sync.EntryHistory = (*EntriesStore)(nil)
+	_ sync.Counter      = (*EntriesStore)(nil)
 )
 
 // Collection implements sync.Store.
@@ -76,6 +77,15 @@ where user_id = $1 and id = any($2::uuid[])`, userID, keys)
 		out[rec.Key] = rec
 	}
 	return out, rows.Err()
+}
+
+// Count implements sync.Counter: the entries of the user, deleted rows included (SEC1).
+func (*EntriesStore) Count(ctx context.Context, q sync.Querier, userID string) (int, error) {
+	var n int
+	if err := q.QueryRow(ctx, `select count(*) from public.diary_entries where user_id = $1`, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("diary: count entries: %w", err)
+	}
+	return n, nil
 }
 
 // Put implements sync.Store. The conflict clause only updates a row of the same user; when the id

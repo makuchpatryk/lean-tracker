@@ -1,0 +1,21 @@
+# Update pull requests for the dependencies, the Docker base image and the GitHub Actions (SEC4, SEC5). Actions are
+# pinned to a commit SHA with the version in a comment: Dependabot moves both together. Go and Dart updates run
+# through the same CI as any pull request before they can merge.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /apps/api
+    schedule:
+      interval: weekly
+  - package-ecosystem: pub
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly

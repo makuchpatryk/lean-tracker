@@ -43,7 +43,7 @@ func (u *Search) Execute(ctx context.Context, userID, query string) (products []
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			off, offErr = u.off.Search(ctx, query)
+			off, offErr = u.off.Search(ctx, userID, query)
 		}()
 	}
 	found, err := u.repo.Search(ctx, userID, query)
@@ -92,7 +92,7 @@ func (u *LookupBarcode) Execute(ctx context.Context, userID, code string) (produ
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		off, offErr = u.off.ByBarcode(ctx, code)
+		off, offErr = u.off.ByBarcode(ctx, userID, code)
 	}()
 	found, err := u.repo.ByBarcode(ctx, userID, code)
 	wg.Wait()

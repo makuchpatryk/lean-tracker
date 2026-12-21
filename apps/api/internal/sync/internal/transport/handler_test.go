@@ -257,6 +257,33 @@ func TestPushUseCaseInvalidRequestIs400AndOtherErrorsAre500WithoutLeak(t *testin
 	}
 }
 
+func TestPushMapsQuotaRateLimitAndLimiterErrorsToTheirStatusesAndCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		code int
+		want openapi.ErrorCode
+	}{
+		{"quota", fmt.Errorf("%w: entries", domain.ErrQuotaExceeded), http.StatusConflict, openapi.ErrorCodeQUOTAEXCEEDED},
+		{"rate limit", domain.ErrRateLimited, http.StatusTooManyRequests, openapi.ErrorCodeRATELIMITED},
+		{"limiter down", fmt.Errorf("%w: dial tcp 10.0.0.9:6379", domain.ErrRateLimiterUnavailable), http.StatusServiceUnavailable, openapi.ErrorCodeSERVICEUNAVAILABLE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv()
+			e.push.err = tc.err
+
+			rec := e.do(t, http.MethodPost, "/v1/sync/push", `{}`, me)
+
+			if rec.Code != tc.code || decodeBody[openapi.Error](t, rec).Code != tc.want {
+				t.Fatalf("status = %d body = %s; want %d %s", rec.Code, rec.Body.String(), tc.code, tc.want)
+			}
+			if strings.Contains(rec.Body.String(), "10.0.0.9") {
+				t.Fatalf("the body leaks the cause: %s", rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestPullPassesCursorAndEntriesFromAndMapsThePage(t *testing.T) {
 	e := newEnv()
 	e.pull.result = application.PullResult{

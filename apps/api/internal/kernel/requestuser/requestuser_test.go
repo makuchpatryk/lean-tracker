@@ -3,6 +3,7 @@ package requestuser_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"example.com/lean-tracker/apps/api/internal/kernel/requestuser"
 )
@@ -26,5 +27,24 @@ func TestUserIDMissingFromEmptyContext(t *testing.T) {
 func TestUserIDEmptyStringIsNotAUser(t *testing.T) {
 	if _, ok := requestuser.UserID(requestuser.WithUserID(context.Background(), "")); ok {
 		t.Fatal("UserID() = true for an empty id; want false")
+	}
+}
+
+func TestAuthTimeRoundTrip(t *testing.T) {
+	at := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+
+	got, ok := requestuser.AuthTime(requestuser.WithAuthTime(context.Background(), at))
+
+	if !ok || !got.Equal(at) {
+		t.Fatalf("AuthTime() = %v, %v; want %v, true", got, ok, at)
+	}
+}
+
+func TestAuthTimeMissingOrZeroIsNotATime(t *testing.T) {
+	if _, ok := requestuser.AuthTime(context.Background()); ok {
+		t.Fatal("AuthTime() = true on a context without one")
+	}
+	if _, ok := requestuser.AuthTime(requestuser.WithAuthTime(context.Background(), time.Time{})); ok {
+		t.Fatal("AuthTime() = true for the zero time")
 	}
 }

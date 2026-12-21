@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -13,12 +14,17 @@ import (
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 )
 
-// Limits towards Open Food Facts (Q10, Q12, Q17). They are constants of the adapter, not configuration: the
-// real limits of Open Food Facts are 10 searches and 100 product reads a minute per IP, and the API runs on
-// one Cloud Run instance, so these counts hold for the whole API (deploy-api.yml: --max-instances 1).
+// Limits towards Open Food Facts (Q10, Q12, Q17; SEC2). They are constants of the adapter, not configuration.
+// The global brake counts in memory, and the API runs on one Cloud Run instance, so it holds for the whole API
+// (deploy-api.yml: --max-instances 1). The per-user budget counts in the shared limiter, so one user can use
+// only their part of it. Open Food Facts documents 10 searches and 100 product reads a minute per IP: the
+// search brake of 30 is above that and has to be agreed with them before the first public use (deploy.md).
 const (
-	guardSearchesPerMinute = 8
+	guardSearchesPerMinute = 30
 	guardCodesPerMinute    = 80
+	// A user's own part of the brake, per minute: a search typed with a 300 ms debounce stays well inside it.
+	guardUserSearchesPerMinute = 15
+	guardUserCodesPerMinute    = 30
 	// guardPause is how long the guard sends nothing after Open Food Facts answered HTTP 429.
 	guardPause      = 5 * time.Minute
 	guardSearchTTL  = time.Hour
@@ -26,14 +32,23 @@ const (
 	guardCacheLimit = 2000
 )
 
-// OFFGuard wraps an OFFCatalog with an in-memory cache and a brake, so that the traffic to Open Food Facts
-// stays small and under its limits. Only successful answers are cached, empty ones too: a product Open
-// Food Facts does not have is not asked again within the TTL. A call the brake refuses returns
-// application.ErrOFFUnavailable without asking. It is safe for concurrent use.
+// offSource asks Open Food Facts; *OFFClient implements it. The guard adds the user to it (application.OFFCatalog).
+type offSource interface {
+	Search(ctx context.Context, query string) ([]domain.Product, error)
+	ByBarcode(ctx context.Context, code string) (*domain.Product, error)
+}
+
+// OFFGuard wraps an Open Food Facts source with an in-memory cache, a budget per user and a global brake, so
+// that the traffic to Open Food Facts stays small and under its limits and one user cannot use up what the
+// others need (SEC2). Only successful answers are cached, empty ones too: a product Open Food Facts does not
+// have is not asked again within the TTL. A cached answer costs no budget. A call the budget or the brake
+// refuses, or whose budget cannot be counted (limiter down), returns application.ErrOFFUnavailable without
+// asking. It implements application.OFFCatalog and is safe for concurrent use.
 type OFFGuard struct {
-	next  application.OFFCatalog
-	clock clock.Clock
-	limit int
+	next    offSource
+	limiter application.RateLimiter
+	clock   clock.Clock
+	limit   int
 
 	mu          sync.Mutex
 	entries     map[string]*list.Element // key -> element of order; the front is the most recently used
@@ -52,10 +67,10 @@ type guardEntry struct {
 	product  *domain.Product  // a barcode answer; nil when Open Food Facts has none
 }
 
-// NewOFFGuard returns the guard in front of next.
-func NewOFFGuard(next application.OFFCatalog, clk clock.Clock) *OFFGuard {
+// NewOFFGuard returns the guard in front of next, counting the budget of each user in limiter.
+func NewOFFGuard(next offSource, limiter application.RateLimiter, clk clock.Clock) *OFFGuard {
 	return &OFFGuard{
-		next: next, clock: clk, limit: guardCacheLimit,
+		next: next, limiter: limiter, clock: clk, limit: guardCacheLimit,
 		entries: map[string]*list.Element{}, order: list.New(),
 	}
 }
@@ -67,12 +82,12 @@ func (g *OFFGuard) WithCacheLimit(n int) *OFFGuard {
 }
 
 // Search implements application.OFFCatalog. Queries that differ only in case and spacing share an entry.
-func (g *OFFGuard) Search(ctx context.Context, query string) ([]domain.Product, error) {
+func (g *OFFGuard) Search(ctx context.Context, userID, query string) ([]domain.Product, error) {
 	key := "q:" + strings.ToLower(strings.Join(strings.Fields(query), " "))
 	if e, ok := g.cached(key); ok {
 		return e.products, nil
 	}
-	if !g.allow(&g.searches, guardSearchesPerMinute) {
+	if !g.userAllowed(ctx, "off-search:"+userID, guardUserSearchesPerMinute) || !g.allow(&g.searches, guardSearchesPerMinute) {
 		return nil, application.ErrOFFUnavailable
 	}
 	products, err := g.next.Search(ctx, query)
@@ -85,12 +100,12 @@ func (g *OFFGuard) Search(ctx context.Context, query string) ([]domain.Product, 
 }
 
 // ByBarcode implements application.OFFCatalog.
-func (g *OFFGuard) ByBarcode(ctx context.Context, code string) (*domain.Product, error) {
+func (g *OFFGuard) ByBarcode(ctx context.Context, userID, code string) (*domain.Product, error) {
 	key := "c:" + code
 	if e, ok := g.cached(key); ok {
 		return e.product, nil
 	}
-	if !g.allow(&g.codes, guardCodesPerMinute) {
+	if !g.userAllowed(ctx, "off-code:"+userID, guardUserCodesPerMinute) || !g.allow(&g.codes, guardCodesPerMinute) {
 		return nil, application.ErrOFFUnavailable
 	}
 	product, err := g.next.ByBarcode(ctx, code)
@@ -100,6 +115,18 @@ func (g *OFFGuard) ByBarcode(ctx context.Context, code string) (*domain.Product,
 	}
 	g.store(guardEntry{key: key, product: product}, guardCodeTTL)
 	return product, nil
+}
+
+// userAllowed spends one call of the user's budget. A limiter that cannot count refuses the call (the answer
+// then comes from the database alone, off_unavailable), so a broken limiter never lets one user through
+// unlimited. The cause is logged without the key, which holds the user id.
+func (g *OFFGuard) userAllowed(ctx context.Context, key string, perMinute int) bool {
+	ok, err := g.limiter.Allow(ctx, key, perMinute, time.Minute)
+	if err != nil {
+		slog.WarnContext(ctx, "open food facts budget not counted, call refused", "error", err)
+		return false
+	}
+	return ok
 }
 
 // cached returns the live entry for key and marks it most recently used; an expired one is dropped.

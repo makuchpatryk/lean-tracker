@@ -18,7 +18,7 @@ abstract class SyncClient {
 
   /// Send changed records of all synced collections in one batch; at most 500 records in total (FR-013).
   ///
-  /// Last writer wins by updated_at (recents by last_used_at), whole record. A time later than the server clock is clamped to now. Accepted records are not echoed; server_versions holds the records for which the server kept its own version (lost conflict, rejection with an existing record, clamped time). The caller is the user in the token; a record id of another user is rejected with FORBIDDEN.
+  /// Last writer wins by updated_at (recents by last_used_at), whole record. A time later than the server clock is clamped to now. Accepted records are not echoed; server_versions holds the records for which the server kept its own version (lost conflict, rejection with an existing record, clamped time). The caller is the user in the token; a record id of another user is rejected with FORBIDDEN. A user may hold at most 10000 entries, 2000 own products, 2000 favorites and 100 meals, deleted rows (tombstones) counted (x-user-limits on SyncPush); a push that would pass one is refused as a whole with 409 QUOTA_EXCEEDED and nothing in it is stored. A user may push at most 20 times a minute (429 RATE_LIMITED); when the limiter is not available the push is refused with 503 SERVICE_UNAVAILABLE. The client keeps its pending rows and retries later.
   @POST('/v1/sync/push')
   Future<SyncPushResult> syncPush({
     @Body() required SyncPush body,

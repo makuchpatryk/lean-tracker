@@ -147,4 +147,16 @@ void main() {
     expect(position['minimum'], Limits.mealPositionMin);
     expect(position['maximum'], Limits.mealPositionMax);
   });
+
+  // AD6, SEC1: the per-user sync caps equal x-user-limits of the SyncPush schema.
+  test('per-user sync caps equal Limits (SEC1)', () {
+    final userLimits =
+        (schemas['SyncPush'] as YamlMap)['x-user-limits'] as YamlMap;
+    expect(userLimits['entries'], Limits.syncEntriesMax);
+    expect(userLimits['products'], Limits.syncOwnProductsMax);
+    expect(userLimits['favorites'], Limits.syncFavoritesMax);
+    expect(userLimits['meals'], Limits.syncMealsMax);
+    expect(userLimits['pushes_per_minute'], Limits.syncPushPerMinute);
+    expect(userLimits.length, 5);
+  });
 }

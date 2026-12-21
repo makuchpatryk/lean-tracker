@@ -76,18 +76,21 @@ type fakeOFF struct {
 	err      error
 	queries  []string
 	codes    []string
+	users    []string // who each call was made for
 }
 
-func (o *fakeOFF) Search(_ context.Context, query string) ([]domain.Product, error) {
+func (o *fakeOFF) Search(_ context.Context, userID, query string) ([]domain.Product, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.users = append(o.users, userID)
 	o.queries = append(o.queries, query)
 	return o.products, o.err
 }
 
-func (o *fakeOFF) ByBarcode(_ context.Context, code string) (*domain.Product, error) {
+func (o *fakeOFF) ByBarcode(_ context.Context, userID, code string) (*domain.Product, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.users = append(o.users, userID)
 	o.codes = append(o.codes, code)
 	if o.err != nil {
 		return nil, o.err

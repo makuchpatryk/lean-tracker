@@ -29,6 +29,8 @@ type fakeStore struct {
 	afterPush  int
 	putErr     error
 	lastFrom   *time.Time
+	countCalls int
+	countErr   error
 }
 
 type fakeRow struct {
@@ -92,6 +94,12 @@ func (s *fakeStore) Stored(_ context.Context, _ domain.Querier, user string, key
 		}
 	}
 	return out, nil
+}
+
+// Count is the number of rows of the user, tombstones included, like the real stores.
+func (s *fakeStore) Count(_ context.Context, _ domain.Querier, user string) (int, error) {
+	s.countCalls++
+	return len(s.user(user)), s.countErr
 }
 
 func (s *fakeStore) Put(_ context.Context, _ domain.Querier, user string, rec domain.Record) error {

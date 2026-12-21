@@ -45,7 +45,8 @@ func NewHandler(push Pusher, pull Puller, entries EntryReader) *Handler {
 }
 
 // SyncPush is POST /v1/sync/push: 200 with the per-record result, 400 for a malformed record list or
-// more than 500 records (FR-013).
+// more than 500 records (FR-013), 409 over a per-user row cap, 429 over the push rate, 503 when the rate
+// limiter cannot count (SEC1).
 func (h *Handler) SyncPush(ctx context.Context, request openapi.SyncPushRequestObject) (openapi.SyncPushResponseObject, error) {
 	userID, ok := requestuser.UserID(ctx)
 	if !ok {
@@ -70,6 +71,13 @@ func (h *Handler) SyncPush(ctx context.Context, request openapi.SyncPushRequestO
 		return openapi.SyncPush401JSONResponse{UnauthorizedJSONResponse: accountDeleted()}, nil
 	case errors.Is(err, domain.ErrInvalidRequest):
 		return openapi.SyncPush400JSONResponse(pushRefusal(errTooManyRecords)), nil
+	case errors.Is(err, domain.ErrQuotaExceeded):
+		return openapi.SyncPush409JSONResponse{Code: openapi.ErrorCodeQUOTAEXCEEDED, Message: "Too many rows stored for this account. Nothing in this push was saved."}, nil
+	case errors.Is(err, domain.ErrRateLimited):
+		return openapi.SyncPush429JSONResponse{Code: openapi.ErrorCodeRATELIMITED, Message: "Too many pushes. Try again in a minute."}, nil
+	case errors.Is(err, domain.ErrRateLimiterUnavailable):
+		slog.ErrorContext(ctx, "sync: rate limiter unavailable", "error", err)
+		return openapi.SyncPush503JSONResponse{Code: openapi.ErrorCodeSERVICEUNAVAILABLE, Message: "Sync is not available right now. Try again later."}, nil
 	default:
 		return openapi.SyncPush500JSONResponse{InternalErrorJSONResponse: internalError(ctx, err)}, nil
 	}

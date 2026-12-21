@@ -24,6 +24,7 @@ type OwnProductsStore struct{}
 func NewOwnProductsStore() *OwnProductsStore { return &OwnProductsStore{} }
 
 var _ sync.Store = (*OwnProductsStore)(nil)
+var _ sync.Counter = (*OwnProductsStore)(nil)
 
 // Collection implements sync.Store.
 func (*OwnProductsStore) Collection() sync.Collection { return sync.Products }
@@ -69,6 +70,15 @@ where owner_id = $1 and source = 'own' and id = any($2::uuid[])`, userID, keys)
 		out[rec.Key] = rec
 	}
 	return out, rows.Err()
+}
+
+// Count implements sync.Counter: the own products of the user, deleted rows included (SEC1).
+func (*OwnProductsStore) Count(ctx context.Context, q sync.Querier, userID string) (int, error) {
+	var n int
+	if err := q.QueryRow(ctx, `select count(*) from public.products where owner_id = $1 and source = 'own'`, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("products: count own products: %w", err)
+	}
+	return n, nil
 }
 
 // Put implements sync.Store. The conflict clause only updates an own row of the same user, so an id

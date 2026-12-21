@@ -19,6 +19,8 @@ const (
 type Config struct {
 	Port        string // PORT, default "8080", must be 1–65535
 	DatabaseURL string // DATABASE_URL, required
+	// RedisURL is the shared Redis that holds the per-user rate limits (SEC1, SEC2). Can hold a password: never logged.
+	RedisURL string // REDIS_URL, required, redis:// or rediss://
 
 	// AuthProvider names the auth provider; the account module builds the matching admin adapter and
 	// refuses to start with a provider it does not know (today only "supabase").
@@ -44,6 +46,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Port:        getenv("PORT"),
 		DatabaseURL: getenv("DATABASE_URL"),
+		RedisURL:    getenv("REDIS_URL"),
 
 		AuthProvider: getenv("AUTH_PROVIDER"),
 		AuthJWKSURL:  getenv("AUTH_JWKS_URL"),
@@ -68,6 +71,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.DatabaseURL == "" {
 		problems = append(problems, errors.New("DATABASE_URL is required"))
 	}
+	problems = appendRedisURLProblem(problems, cfg.RedisURL)
 	if cfg.AuthProvider == "" {
 		problems = append(problems, errors.New("AUTH_PROVIDER is required"))
 	}
@@ -89,6 +93,18 @@ func appendURLProblem(problems []error, name, value string) []error {
 		return append(problems, fmt.Errorf("%s is required", name))
 	case !isAbsoluteHTTPURL(value):
 		return append(problems, fmt.Errorf("%s must be an absolute http(s) URL", name))
+	}
+	return problems
+}
+
+// appendRedisURLProblem adds a problem when REDIS_URL is empty or not a redis:// or rediss:// URL with a host.
+func appendRedisURLProblem(problems []error, value string) []error {
+	if value == "" {
+		return append(problems, errors.New("REDIS_URL is required"))
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "redis" && u.Scheme != "rediss") || u.Host == "" {
+		return append(problems, errors.New("REDIS_URL must be a redis:// or rediss:// URL"))
 	}
 	return problems
 }

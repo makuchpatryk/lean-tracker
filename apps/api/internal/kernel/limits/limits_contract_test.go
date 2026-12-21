@@ -188,3 +188,39 @@ func TestMealLimitsEqualContract(t *testing.T) {
 		t.Errorf("position range: contract %v..%v, limits %d..%d", pos.Min, pos.Max, limits.MealPositionMin, limits.MealPositionMax)
 	}
 }
+
+// TestSyncUserLimitsEqualContract holds the per-user caps equal to x-user-limits of the SyncPush schema (AD6, SEC1).
+func TestSyncUserLimitsEqualContract(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	schema := doc.Components.Schemas["SyncPush"]
+	if schema == nil || schema.Value == nil {
+		t.Fatal("schema SyncPush missing from the contract")
+	}
+	raw, ok := schema.Value.Extensions["x-user-limits"].(map[string]any)
+	if !ok {
+		t.Fatalf("SyncPush has no x-user-limits object in the contract, got %T", schema.Value.Extensions["x-user-limits"])
+	}
+	want := map[string]int{
+		"entries":           limits.SyncEntriesMax,
+		"products":          limits.SyncOwnProductsMax,
+		"favorites":         limits.SyncFavoritesMax,
+		"meals":             limits.SyncMealsMax,
+		"pushes_per_minute": limits.SyncPushPerMinute,
+	}
+	if len(raw) != len(want) {
+		t.Errorf("x-user-limits has %d keys, limits has %d", len(raw), len(want))
+	}
+	for key, limit := range want {
+		got, ok := raw[key].(float64)
+		if !ok {
+			t.Errorf("x-user-limits.%s missing or not a number: %v (%T)", key, raw[key], raw[key])
+			continue
+		}
+		if int(got) != limit {
+			t.Errorf("x-user-limits.%s: contract %d, limits %d", key, int(got), limit)
+		}
+	}
+}

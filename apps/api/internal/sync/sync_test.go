@@ -30,6 +30,11 @@ func (c fixedClock) Now() time.Time { return c.now }
 
 var now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
+// allowAll is a RateLimiter that never refuses; the rate limit has its own tests in the application package.
+type allowAll struct{}
+
+func (allowAll) Allow(context.Context, string, int, time.Duration) (bool, error) { return true, nil }
+
 type env struct {
 	handler *sync.Handler
 	pool    *pgxpool.Pool
@@ -46,7 +51,7 @@ func newEnv(t *testing.T) *env {
 	history := diary.NewSyncStore()
 	stores := append([]sync.Store{history}, products.NewSyncStores()...)
 	stores = append(stores, diary.NewMealsStore(), settings.NewSyncStore())
-	return &env{handler: sync.New(pool, fixedClock{now}, history, stores...), pool: pool}
+	return &env{handler: sync.New(pool, fixedClock{now}, allowAll{}, history, stores...), pool: pool}
 }
 
 func (e *env) newUser(t *testing.T) context.Context {
@@ -551,5 +556,77 @@ func TestEntryWithAnUnknownMealIdIsAccepted(t *testing.T) {
 
 	if len(res.Rejected) != 0 {
 		t.Fatalf("rejected %+v; want none", res.Rejected)
+	}
+}
+
+func manyMeals(n int, prefix string, updated time.Time) []openapi.SyncMeal {
+	meals := make([]openapi.SyncMeal, n)
+	for i := range meals {
+		meals[i] = meal(fmt.Sprintf("%s-%d", prefix, i), nil, i, updated, nil)
+	}
+	return meals
+}
+
+func (e *env) pushStatus(t *testing.T, ctx context.Context, body openapi.SyncPush) openapi.SyncPushResponseObject {
+	t.Helper()
+	resp, err := e.handler.SyncPush(ctx, openapi.SyncPushRequestObject{Body: &body})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func TestPushOnTheMealCapIsStoredAndOneMoreIsRefusedAsAWhole(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	at := now.Add(-time.Hour)
+	full := manyMeals(limits.SyncMealsMax, "m", at)
+	if _, ok := e.pushStatus(t, ctx, openapi.SyncPush{Meals: &full}).(openapi.SyncPush200JSONResponse); !ok {
+		t.Fatal("a push that fills the cap exactly was refused")
+	}
+
+	extra := []openapi.SyncMeal{meal("one-more", nil, 0, at, nil)}
+	entries := []openapi.SyncEntry{entry(uuid.New(), "2026-12-10", 80, at)}
+	resp := e.pushStatus(t, ctx, openapi.SyncPush{Meals: &extra, Entries: &entries})
+
+	refused, ok := resp.(openapi.SyncPush409JSONResponse)
+	if !ok || refused.Code != openapi.ErrorCodeQUOTAEXCEEDED {
+		t.Fatalf("answer = %#v; want 409 QUOTA_EXCEEDED", resp)
+	}
+	pulled := e.pull(t, ctx, 0, nil)
+	if len(pulled.Meals) != limits.SyncMealsMax || len(pulled.Entries) != 0 {
+		t.Fatalf("meals = %d entries = %d; want the refused push stored nowhere", len(pulled.Meals), len(pulled.Entries))
+	}
+}
+
+func TestTombstonesCountTowardTheCapButEditsOfHeldRowsPass(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.newUser(t)
+	at := now.Add(-time.Hour)
+	full := manyMeals(limits.SyncMealsMax, "m", at)
+	deleted := at
+	full[0].DeletedAt = &deleted
+	e.push(t, ctx, openapi.SyncPush{Meals: &full})
+
+	extra := []openapi.SyncMeal{meal("one-more", nil, 0, at, nil)}
+	if _, ok := e.pushStatus(t, ctx, openapi.SyncPush{Meals: &extra}).(openapi.SyncPush409JSONResponse); !ok {
+		t.Fatal("a new row was accepted although a deleted row still counts")
+	}
+	revived := []openapi.SyncMeal{meal("m-0", nil, 0, now.Add(-time.Minute), nil)}
+	if _, ok := e.pushStatus(t, ctx, openapi.SyncPush{Meals: &revived}).(openapi.SyncPush200JSONResponse); !ok {
+		t.Fatal("an edit of a row the user already holds was refused at the cap")
+	}
+}
+
+func TestMealCapIsPerUser(t *testing.T) {
+	e := newEnv(t)
+	first, second := e.newUser(t), e.newUser(t)
+	at := now.Add(-time.Hour)
+	full := manyMeals(limits.SyncMealsMax, "m", at)
+	e.push(t, first, openapi.SyncPush{Meals: &full})
+
+	own := manyMeals(limits.SyncMealsMax, "m", at)
+	if _, ok := e.pushStatus(t, second, openapi.SyncPush{Meals: &own}).(openapi.SyncPush200JSONResponse); !ok {
+		t.Fatal("the cap of one user stopped another user")
 	}
 }

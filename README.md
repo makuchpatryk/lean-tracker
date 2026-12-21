@@ -22,6 +22,7 @@
 | Mobile app | Flutter (Android, iOS) | [`apps/mobile`](apps/mobile) |
 | API | Go, owns the OpenAPI contract and SQL migrations | [`apps/api`](apps/api) |
 | Database | PostgreSQL (Docker locally, Supabase hosted) | [`apps/api/db`](apps/api/db) |
+| Rate limits | Redis (Docker locally, Upstash hosted) | [`apps/api/internal/platform/ratelimit`](apps/api/internal/platform/ratelimit) |
 | Auth | Supabase Auth (GoTrue) behind a configurable provider | [`apps/auth`](apps/auth) |
 
 ## Repository layout
@@ -45,7 +46,7 @@ scripts/        Helper scripts called by the Makefile
 
 ```sh
 cp .env.example .env     # ports and auth settings, git-ignored
-make up                  # Postgres, Supabase Auth, the auth gateway and Mailpit
+make up                  # Postgres, Redis, Supabase Auth, the auth gateway and Mailpit
 make db-reset            # apply the auth stub and migrations
 make mobile-env          # write apps/mobile/env/local.json from .env
 make run-api             # API on http://127.0.0.1:8080
@@ -93,7 +94,8 @@ make test-go T=./internal/settings/...           # one Go package, relative to a
 Copy `.env.example` to `.env` at the repo root. Compose and the Makefile read it.
 
 - **Auth provider:** `AUTH_PROVIDER` (today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL` and `AUTH_ADMIN_KEY`. Optional: `AUTH_AUDIENCE`, `AUTH_ISSUER`. Compose fills the local stack's values when they are empty.
-- **Host ports:** `PORT`, `DB_HOST_PORT`, `AUTH_GATEWAY_PORT`, `MAILPIT_PORT`, `PORTABLE_PG_PORT`. Running the API on the host also needs `PORT` and `DATABASE_URL`.
+- **Rate limits:** `REDIS_URL` is required: `redis://` locally (`redis://localhost:6379` on the host), `rediss://` on Upstash. The API does not start without it. A password in the URL is a secret.
+- **Host ports:** `PORT`, `DB_HOST_PORT`, `REDIS_HOST_PORT`, `AUTH_GATEWAY_PORT`, `MAILPIT_PORT`, `PORTABLE_PG_PORT`. Running the API on the host also needs `PORT`, `DATABASE_URL` and `REDIS_URL`.
 - **Email deep link:** `AUTH_REDIRECT_URL`.
 
 > **Warning:** an unreachable `AUTH_JWKS_URL` still starts the API, which then rejects every token.
@@ -115,7 +117,7 @@ Nothing secret goes in the repo.
 
 ## Local sign-in stack
 
-`make up` starts Postgres, Supabase Auth (GoTrue), an nginx gateway on `http://127.0.0.1:54321/auth/v1` and Mailpit.
+`make up` starts Postgres, Redis (the per-user rate limits), Supabase Auth (GoTrue), an nginx gateway on `http://127.0.0.1:54321/auth/v1` and Mailpit.
 
 - **Emails:** confirmation and reset mails land in Mailpit at <http://127.0.0.1:8025>. Their templates are [`apps/auth/email-templates`](apps/auth/email-templates), served by the gateway.
 - **Hosted project:** paste the same HTML into the Auth dashboard templates. Gmail hides inline images, so point the `<img>` at a public URL.
@@ -123,7 +125,7 @@ Nothing secret goes in the repo.
   - Android emulator: `10.0.2.2`, e.g. `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`
   - iOS simulator: `127.0.0.1`
 - **Anon key:** `AUTH_PUBLIC_KEY` can be any non-empty value locally. The local Auth does not check it.
-- **Running the API on the host** against this stack: set `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` and `AUTH_ADMIN_URL=http://127.0.0.1:54321`. Compose already points at the gateway.
+- **Running the API on the host** against this stack: set `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`, `AUTH_ADMIN_URL=http://127.0.0.1:54321` and `REDIS_URL=redis://localhost:6379`. Compose already points at the gateway and at Redis.
 - **Users:** the API keeps its own `public.users` table. A row is created on the first authenticated request, so any valid token of the configured provider works. A deleted account stays as a tombstone and gets `401 ACCOUNT_DELETED`.
 - **Google and Apple sign-in** work only against the hosted Supabase project.
 

@@ -5,12 +5,13 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 )
 
-// ErrOFFUnavailable means Open Food Facts was not asked or did not answer: the API's own rate limit
-// refused the call, or Open Food Facts failed, timed out or rate limited the API (AD13). The use cases
+// ErrOFFUnavailable means Open Food Facts was not asked or did not answer: the API's own rate limit or
+// the user's budget refused the call, the budget could not be counted, or Open Food Facts failed, timed out or rate limited the API (AD13). The use cases
 // turn it, like any other OFF error, into the off_unavailable flag; it is never an API error.
 var ErrOFFUnavailable = errors.New("products: Open Food Facts is unavailable")
 
@@ -25,12 +26,19 @@ type Repository interface {
 	ByBarcode(ctx context.Context, userID, barcode string) ([]domain.Product, error)
 }
 
-// OFFCatalog asks Open Food Facts live. It returns only complete products (a name and kcal, FR-007), the
-// ones sold in Poland first in a search (Q18).
+// OFFCatalog asks Open Food Facts live on behalf of one user. It returns only complete products (a name and
+// kcal, FR-007), the ones sold in Poland first in a search (Q18). The user is there so that one user cannot
+// use up the budget of the others (SEC2); the answer does not depend on them.
 type OFFCatalog interface {
 	// Search returns the products whose name matches query, at most limits.SearchResultLimit.
-	Search(ctx context.Context, query string) ([]domain.Product, error)
+	Search(ctx context.Context, userID, query string) ([]domain.Product, error)
 	// ByBarcode returns the product with that barcode, or nil when Open Food Facts has none (or an
 	// incomplete one).
-	ByBarcode(ctx context.Context, code string) (*domain.Product, error)
+	ByBarcode(ctx context.Context, userID, code string) (*domain.Product, error)
+}
+
+// RateLimiter counts calls per key and says whether a call is within limit calls per window. It is shared by
+// all instances of the API (Redis). An error means it could not count.
+type RateLimiter interface {
+	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
 }

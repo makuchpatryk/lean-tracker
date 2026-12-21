@@ -88,11 +88,11 @@ type fakeOFF struct {
 	err      error
 }
 
-func (o *fakeOFF) Search(context.Context, string) ([]domain.Product, error) {
+func (o *fakeOFF) Search(context.Context, string, string) ([]domain.Product, error) {
 	return o.products, o.err
 }
 
-func (o *fakeOFF) ByBarcode(_ context.Context, code string) (*domain.Product, error) {
+func (o *fakeOFF) ByBarcode(_ context.Context, _, code string) (*domain.Product, error) {
 	if o.err != nil {
 		return nil, o.err
 	}

@@ -170,3 +170,19 @@ func TestLookupBarcodeUnknownIsEmptyAndBadCodeIsRejected(t *testing.T) {
 		t.Errorf("OFF asked %v, want only the valid code", off.codes)
 	}
 }
+
+func TestOpenFoodFactsIsAskedOnBehalfOfTheCaller(t *testing.T) { // SEC2: the budget is per user
+	off := &fakeOFF{}
+	ctx := context.Background()
+
+	if _, _, err := application.NewSearch(newFakeStore(), off).Execute(ctx, me, "skyr"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := application.NewLookupBarcode(newFakeStore(), off).Execute(ctx, other, "12345678"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(off.users) != 2 || off.users[0] != me || off.users[1] != other {
+		t.Fatalf("OFF was asked for %v; want [%s %s]", off.users, me, other)
+	}
+}
