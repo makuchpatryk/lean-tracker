@@ -87,6 +87,7 @@ apps/mobile/                      Flutter application
   lib/main.dart                   entry point; calls app/ only
   lib/app/                        composition root (wiring, router, database, sync registration); `database.dart` composes the one Drift `AppDatabase`
   lib/kernel/                     framework-free primitives
+  lib/network/                    Dio helpers the API adapters share (`isOffline`); imported only by `infrastructure`
   lib/ui/                         theme, design tokens, shared widgets (fields, buttons, mascot)
   lib/l10n/                       ARB files (EN, PL) and the generated localizations (committed)
   lib/kernel/limits/              rule values mirrored from the contract
@@ -145,6 +146,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 
 - `kernel` — small framework-free primitives (`Result`, `Clock`, `Uuid`, `LocalDate`, rule values). No business rule of any module.
 - `ui/` (mobile) — theme, shared widgets, localization. Used by `presentation` and `app/` only.
+- `network/` (mobile) — how a `DioException` is read (no connection or a timeout against any answer). Each adapter maps that to its own result type. Used by `infrastructure` only.
 - `platform/` (API) — technical services (config, database pool, JWT verifier, user registry, rate limiter, HTTP server). Built in `cmd/api` and passed into modules; modules never import it.
 
 ## Dependency rules
@@ -153,7 +155,7 @@ PRD 18.1 names nine capabilities. A module exists in an application only where t
 | --- | --- | --- | --- |
 | `domain` | Entities, value objects, business rules, ports | standard library, `kernel` | any other layer, any framework, any other module |
 | `application` | Use cases: one user intent each, orchestrating domain objects through ports | own `domain`, `kernel` | `infrastructure`, `presentation`/`transport`, frameworks |
-| `infrastructure` | Adapters implementing ports: database, HTTP clients, plugins, generated API client | own `application` and `domain`, `kernel`, the framework it adapts | `presentation`/`transport`, other modules' internals |
+| `infrastructure` | Adapters implementing ports: database, HTTP clients, plugins, generated API client | own `application` and `domain`, `kernel`, `network/` (mobile), the framework it adapts | `presentation`/`transport`, other modules' internals |
 | `presentation` (mobile) | Screens, widgets, view models; renders state, sends intents to use cases | own `application` and `domain`, `kernel`, `ui/`, Flutter | `infrastructure`, database, API client, plugins |
 | `transport` (API) | HTTP handlers: validate input, call one use case, map result and errors | own `application` and `domain`, `kernel`, `net/http` | `infrastructure`, SQL |
 

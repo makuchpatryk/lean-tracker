@@ -98,14 +98,8 @@ class DriftMealsSyncSource implements SyncSource {
   /// contract's shape, an id of 1 to 64 characters, a name (when given) of 1 to 40 characters after
   /// trimming and a position in range.
   static ({SyncMeal wire, String? name})? _parse(Map<String, Object?> json) {
-    final SyncMeal wire;
-    try {
-      wire = SyncMeal.fromJson(json);
-    } on FormatException {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final wire = decodeOrNull(SyncMeal.fromJson, json);
+    if (wire == null) return null;
     final rawName = wire.name;
     final name = rawName == null ? null : cleanMealName(rawName);
     if (Meal.tryParse(wire.id) == null ||

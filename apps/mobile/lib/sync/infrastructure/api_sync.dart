@@ -9,6 +9,7 @@ import '../../gen/models/sync_push.dart';
 import '../../gen/models/sync_recent.dart';
 import '../../gen/models/sync_settings.dart';
 import '../../gen/sync/sync_client.dart';
+import '../../network/dio_errors.dart';
 import '../application/sync_api.dart';
 
 typedef Rows = Map<String, List<Map<String, Object?>>>;
@@ -91,10 +92,7 @@ class ApiSync implements SyncApi {
 
   /// Chosen from the Dio type and the status, never from message text (AD5).
   static ApiResult<T> _failure<T>(DioException e) => switch (e.type) {
-    DioExceptionType.connectionTimeout ||
-    DioExceptionType.sendTimeout ||
-    DioExceptionType.receiveTimeout ||
-    DioExceptionType.connectionError => const ApiOffline(),
+    _ when isOffline(e) => const ApiOffline(),
     DioExceptionType.badResponse when e.response?.statusCode == 401 =>
       _isAccountDeleted(e.response?.data)
           ? const ApiAccountDeleted()

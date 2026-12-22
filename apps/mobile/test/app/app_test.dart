@@ -28,6 +28,7 @@ Future<void> pumpApp(
   FakeGoalsRepository? goals,
   SyncState syncState = const SyncState(initialPullDone: true),
   EngineHarness? sync,
+  FakeClock? clock,
 }) async {
   const dailyGoals = DailyGoals(kcal: 2200, protein: 150, fat: 70, carbs: 240);
   final entries = FakeEntryRepository();
@@ -74,7 +75,7 @@ Future<void> pumpApp(
         summaryClockProvider.overrideWithValue(FakeClock()),
         entryUsageRecorderProvider.overrideWithValue(FakeEntryUsageRecorder()),
         dailyGoalsProvider.overrideWithValue(dailyGoals),
-        clockProvider.overrideWithValue(FakeClock()),
+        clockProvider.overrideWithValue(clock ?? FakeClock()),
         uuidProvider.overrideWithValue(FakeUuid()),
       ],
       child: const LeanTrackerApp(),
@@ -322,6 +323,35 @@ void syncTests() {
         expect(harness.api.pulls.length, pulls + 1);
       },
     );
+
+    testWidgets('coming back after midnight shows the new day (BR-004)', (
+      tester,
+    ) async {
+      final clock = FakeClock(DateTime(2026, 11, 25, 23, 50));
+      await pumpApp(
+        tester,
+        gateway: FakeAuthGateway(initial: AuthStatus.signedIn),
+        goals: FakeGoalsRepository(initial: goals),
+        clock: clock,
+      );
+      expect(find.text('Wednesday, November 25'), findsOneWidget);
+
+      clock.current = DateTime(2026, 11, 26, 0, 10);
+      // The framework only allows the real transitions, one step at a time.
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thursday, November 26'), findsOneWidget);
+    });
 
     testWidgets('coming back to the foreground runs a sync cycle', (
       tester,

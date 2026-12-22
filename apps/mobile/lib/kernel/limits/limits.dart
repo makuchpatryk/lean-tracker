@@ -31,7 +31,6 @@ abstract final class Limits {
   /// Quantity of a diary entry, with at most one decimal (BR-003); held equal to the SyncEntry schema.
   static const double quantityMin = 0.1;
   static const double quantityMax = 10000;
-  static const int quantityDecimals = 1;
 
   /// Sync (FR-013): at most 500 records in one push and 500 on one pull or entries page; held equal to
   /// the SyncPush and SyncChanges schemas.

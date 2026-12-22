@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth.dart';
+import '../diary/diary.dart';
 import '../l10n/app_localizations.dart';
 import '../reminders/reminders.dart';
 import '../sync/sync.dart';
@@ -70,7 +71,11 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
         ref.read(syncEngineProvider)?.setForeground(foreground: foreground);
         // Reminders follow the permission, the zone and the language, which can change while the app was
         // away (FR-012).
-        if (foreground) unawaited(ref.read(rescheduleRemindersProvider)());
+        if (foreground) {
+          unawaited(ref.read(rescheduleRemindersProvider)());
+          // The day may have changed while the app was away (BR-004).
+          ref.read(selectedDateProvider.notifier).followToday();
+        }
       },
     );
     // The reminders of the user who is signed in at start are scheduled too (FR-012).

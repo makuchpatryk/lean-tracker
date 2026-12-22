@@ -8,6 +8,7 @@ import '../../kernel/local_date.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/app_buttons.dart';
 import '../../ui/app_text_field.dart';
+import '../../ui/confirm_dialog.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import '../application/add_entry.dart';
@@ -326,23 +327,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final id = widget.entryId;
     if (id == null) return;
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.deleteEntryQuestion),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.delete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.deleteEntryQuestion,
+      confirmLabel: l10n.delete,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => _busy = true);
     final deleted = switch (await ref.read(deleteEntryProvider)(id)) {
       EntryDeleted() => true,

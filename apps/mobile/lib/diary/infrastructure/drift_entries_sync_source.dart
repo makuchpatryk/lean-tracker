@@ -3,12 +3,12 @@ import 'package:drift/drift.dart';
 import '../../gen/models/base_unit.dart' as api;
 import '../../gen/models/sync_entry.dart';
 import '../../gen/models/sync_entry_source.dart';
-import '../../kernel/limits/limits.dart';
 import '../../kernel/local_date.dart';
 import '../../sync/sync.dart';
 import '../domain/diary_entry.dart';
 import '../domain/meal.dart';
 import '../domain/product_snapshot.dart';
+import '../domain/quantity.dart';
 import '../domain/units.dart';
 import 'diary_entries_table.drift.dart';
 
@@ -105,14 +105,8 @@ class DriftEntriesSyncSource implements SyncSource {
   /// A valid remote entry, or null. The input is untrusted: the JSON must have the contract's shape, a
   /// real day, a known meal, source and units, a quantity as BR-003 allows and a unit as BR-006 allows.
   static _RemoteEntry? _parse(Map<String, Object?> json) {
-    final SyncEntry wire;
-    try {
-      wire = SyncEntry.fromJson(json);
-    } on FormatException {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final wire = decodeOrNull(SyncEntry.fromJson, json);
+    if (wire == null) return null;
     final date = LocalDate.parseIso(wire.entryDate);
     final meal = Meal.tryParse(wire.meal);
     final source = EntrySource.values.asNameMap()[wire.source.json];
@@ -125,7 +119,7 @@ class DriftEntriesSyncSource implements SyncSource {
         unit == null ||
         wire.id.isEmpty ||
         wire.productName.isEmpty ||
-        !_isQuantity(wire.quantity) ||
+        !isQuantity(wire.quantity) ||
         ![
           wire.kcalPer100,
           wire.proteinPer100,
@@ -160,13 +154,6 @@ class DriftEntriesSyncSource implements SyncSource {
       EntryRejected() => null,
     };
   }
-
-  /// BR-003: 0.1 to 10000 with at most one decimal.
-  static bool _isQuantity(double q) =>
-      q.isFinite &&
-      q >= Limits.quantityMin &&
-      q <= Limits.quantityMax &&
-      ((q * 10).round() / 10 - q).abs() < 1e-9;
 }
 
 /// A validated entry from the server together with its tombstone time.
