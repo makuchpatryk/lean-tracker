@@ -114,8 +114,6 @@ abstract final class AppRadii {
   static const double input = 18;
   static const double card = 20;
   static const double button = 28;
-  static const double iconButton = 24;
-  static const double navBar = 32;
 }
 
 /// Sizes and spacing from DESIGN.html.

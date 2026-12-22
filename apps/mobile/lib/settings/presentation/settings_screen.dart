@@ -8,8 +8,8 @@ import '../../ui/tokens.dart';
 import '../application/goals_repository.dart';
 import 'goals_providers.dart';
 
-/// Board "Ustawienia" for M2: Goals, Language and theme (info only), About (data sources) and Sign out (UF-006). Reminders
-/// and Delete account arrive in M7.
+/// Board "Ustawienia" (UF-006): Goals, Meals, sync, reminders, Language and theme (info only), About (data
+/// sources), Sign out and Delete account.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({
     required this.onEditGoals,
