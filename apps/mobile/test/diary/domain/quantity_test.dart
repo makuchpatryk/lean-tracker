@@ -34,6 +34,20 @@ void main() {
     });
   });
 
+  group('isQuantity (BR-003)', () {
+    test('accepts the limits and one decimal', () {
+      for (final value in [0.1, 80.0, 90.5, 10000.0]) {
+        expect(isQuantity(value), isTrue, reason: '$value');
+      }
+    });
+
+    test('rejects two decimals, out of range and non-finite numbers', () {
+      for (final value in [0.0, 1.25, 10000.1, double.nan, double.infinity]) {
+        expect(isQuantity(value), isFalse, reason: '$value');
+      }
+    });
+  });
+
   group('stepQuantity', () {
     test('steps 10 for g and ml', () {
       expect(stepQuantity(100, EntryUnit.g, 1), 110);

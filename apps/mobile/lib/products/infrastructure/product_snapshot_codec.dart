@@ -58,3 +58,15 @@ Product? decodeSnapshot(String key, String json, DateTime updatedAt) {
     return null;
   }
 }
+
+/// The stored snapshot as the JSON object sync sends; a stored value that is not one is sent as an empty
+/// object.
+Map<String, Object?> snapshotJson(String stored) {
+  try {
+    final data = jsonDecode(stored);
+    if (data is Map<String, Object?>) return data;
+  } on FormatException {
+    // Falls through: the row is sent without a usable snapshot.
+  }
+  return const {};
+}

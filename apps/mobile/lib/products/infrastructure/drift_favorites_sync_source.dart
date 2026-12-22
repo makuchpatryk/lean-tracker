@@ -6,6 +6,7 @@ import '../../gen/models/sync_favorite.dart';
 import '../../kernel/limits/limits.dart';
 import '../../sync/sync.dart';
 import 'favorites_table.drift.dart';
+import 'product_snapshot_codec.dart';
 
 /// The favorites of one user as a [SyncSource] (FR-009, FR-013). A favorite is identified by its product
 /// key, not by its id: the server has one row per key and a pulled row overwrites the local row of the
@@ -99,33 +100,16 @@ class DriftFavoritesSyncSource implements SyncSource {
   Map<String, Object?> _toJson(FavoriteRow row) => SyncFavorite(
     id: row.id,
     productKey: row.productKey,
-    productSnapshot: _snapshotOf(row.productSnapshot),
+    productSnapshot: snapshotJson(row.productSnapshot),
     updatedAt: row.updatedAt.toUtc(),
     deletedAt: row.deletedAt?.toUtc(),
   ).toJson();
 
-  /// The stored snapshot as a JSON object; a stored value that is not one is sent as an empty object.
-  static Map<String, Object?> _snapshotOf(String stored) {
-    try {
-      final data = jsonDecode(stored);
-      if (data is Map<String, Object?>) return data;
-    } on FormatException {
-      // Falls through: the favorite is sent without a usable snapshot.
-    }
-    return const {};
-  }
-
   /// A valid remote favorite, or null. The input is untrusted: the contract's shape, a product key as
   /// the PRD defines it and a snapshot that is an object of a sane size.
   static SyncFavorite? _parse(Map<String, Object?> json) {
-    final SyncFavorite wire;
-    try {
-      wire = SyncFavorite.fromJson(json);
-    } on FormatException {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final wire = decodeOrNull(SyncFavorite.fromJson, json);
+    if (wire == null) return null;
     final snapshot = wire.productSnapshot;
     final valid =
         wire.id.isNotEmpty &&

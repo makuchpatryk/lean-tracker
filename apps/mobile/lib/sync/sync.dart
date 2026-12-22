@@ -19,6 +19,7 @@ export 'domain/backoff.dart';
 export 'domain/history.dart';
 export 'domain/sync_state.dart';
 export 'infrastructure/api_sync.dart';
+export 'infrastructure/decode_or_null.dart';
 export 'infrastructure/drift_sync_rows.dart';
 export 'infrastructure/drift_sync_state_store.dart';
 export 'infrastructure/sync_tables.dart';

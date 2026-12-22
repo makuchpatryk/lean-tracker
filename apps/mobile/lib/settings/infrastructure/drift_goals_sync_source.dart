@@ -102,14 +102,8 @@ class DriftGoalsSyncSource implements SyncSource {
 
   /// Valid remote goals, or null. The input is untrusted: the contract's shape and the ranges of BR-003.
   static SyncSettings? _parse(Map<String, Object?> json) {
-    final SyncSettings wire;
-    try {
-      wire = SyncSettings.fromJson(json);
-    } on FormatException {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final wire = decodeOrNull(SyncSettings.fromJson, json);
+    if (wire == null) return null;
     return switch (validateGoals({
       GoalField.kcal: '${wire.goalKcal}',
       GoalField.protein: '${wire.goalProteinG}',

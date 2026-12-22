@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../kernel/local_date.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/app_buttons.dart';
+import '../../ui/confirm_dialog.dart';
 import '../../ui/screen_header.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
@@ -52,33 +53,18 @@ class _CopyMealScreenState extends ConsumerState<CopyMealScreen> {
   Future<void> _copy(int count, double kcal) async {
     final l10n = AppLocalizations.of(context);
     final format = DiaryFormat(l10n);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          l10n.copyConfirmTitle(format.mealName(_targetMeal, _meals)),
-        ),
-        content: Text(
-          l10n.copyConfirmBody(
-            count,
-            format.whole(kcal),
-            format.mealName(_targetMeal, _meals),
-            _dateText(l10n, _targetDate),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.copyMeal),
-          ),
-        ],
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.copyConfirmTitle(format.mealName(_targetMeal, _meals)),
+      body: l10n.copyConfirmBody(
+        count,
+        format.whole(kcal),
+        format.mealName(_targetMeal, _meals),
+        _dateText(l10n, _targetDate),
       ),
+      confirmLabel: l10n.copyMeal,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _busy = true);
     final result = await ref.read(copyMealProvider)(

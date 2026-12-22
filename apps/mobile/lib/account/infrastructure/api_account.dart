@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../gen/account/account_client.dart';
+import '../../network/dio_errors.dart';
 import '../application/ports.dart';
 import '../domain/account_result.dart';
 
@@ -17,13 +18,9 @@ class ApiAccount implements AccountApi {
       await _client.deleteAccount();
       return ServerDeleteOutcome.deleted;
     } on DioException catch (e) {
-      return switch (e.type) {
-        DioExceptionType.connectionTimeout ||
-        DioExceptionType.sendTimeout ||
-        DioExceptionType.receiveTimeout ||
-        DioExceptionType.connectionError => ServerDeleteOutcome.offline,
-        _ => ServerDeleteOutcome.failed,
-      };
+      return isOffline(e)
+          ? ServerDeleteOutcome.offline
+          : ServerDeleteOutcome.failed;
     }
   }
 }

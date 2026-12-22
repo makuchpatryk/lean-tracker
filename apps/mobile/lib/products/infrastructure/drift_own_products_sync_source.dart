@@ -125,14 +125,8 @@ class DriftOwnProductsSyncSource implements SyncSource {
   /// A valid remote product, or null. The input is untrusted: the shape of the contract, a known unit
   /// and the limits of FR-008.
   static SyncOwnProduct? _parse(Map<String, Object?> json) {
-    final SyncOwnProduct wire;
-    try {
-      wire = SyncOwnProduct.fromJson(json);
-    } on FormatException {
-      return null;
-    } on TypeError {
-      return null;
-    }
+    final wire = decodeOrNull(SyncOwnProduct.fromJson, json);
+    if (wire == null) return null;
     bool within(double v, num min, num max) => v >= min && v <= max;
     final barcode = wire.barcode;
     final valid =

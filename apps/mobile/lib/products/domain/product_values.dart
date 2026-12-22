@@ -1,4 +1,5 @@
 import '../../kernel/limits/limits.dart';
+import '../../kernel/rounding.dart';
 import 'product.dart';
 
 /// A field of the own-product form.
@@ -126,7 +127,7 @@ ProductValidation validateProduct({
       errors[field] = ProductError.notANumber;
       return null;
     }
-    final value = _roundToOneDecimal(double.parse(text.replaceFirst(',', '.')));
+    final value = roundToOneDecimal(double.parse(text.replaceFirst(',', '.')));
     if (value < min || value > max) {
       errors[field] = ProductError.outOfRange;
       return null;
@@ -186,5 +187,3 @@ ProductValidation validateProduct({
     ),
   );
 }
-
-double _roundToOneDecimal(double value) => (value * 10).round() / 10;

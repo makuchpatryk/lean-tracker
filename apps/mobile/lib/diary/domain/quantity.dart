@@ -1,4 +1,5 @@
 import '../../kernel/limits/limits.dart';
+import '../../kernel/rounding.dart';
 import 'units.dart';
 
 /// Result of [parseQuantity].
@@ -24,21 +25,24 @@ final _quantityPattern = RegExp(r'^\d+([.,]\d)?$');
 QuantityInput parseQuantity(String raw) {
   final text = raw.trim();
   if (!_quantityPattern.hasMatch(text)) return const InvalidQuantity();
-  final value = _roundToOneDecimal(double.parse(text.replaceFirst(',', '.')));
-  if (value < Limits.quantityMin || value > Limits.quantityMax) {
-    return const InvalidQuantity();
-  }
+  final value = double.parse(text.replaceFirst(',', '.'));
+  if (!isQuantity(value)) return const InvalidQuantity();
   return ValidQuantity(value);
 }
+
+/// Whether [value] is 0.1 to 10000 with at most one decimal (BR-003).
+bool isQuantity(double value) =>
+    value.isFinite &&
+    value >= Limits.quantityMin &&
+    value <= Limits.quantityMax &&
+    (roundToOneDecimal(value) - value).abs() < 1e-9;
 
 /// The quantity after a − or + tap: ±10 for g and ml, ±1 for serving, kept inside the limits
 /// ([direction] is -1 or 1).
 double stepQuantity(double current, EntryUnit unit, int direction) {
   final step = unit == EntryUnit.serving ? 1 : 10;
   final moved = current + direction * step;
-  return _roundToOneDecimal(
+  return roundToOneDecimal(
     moved.clamp(Limits.quantityMin, Limits.quantityMax).toDouble(),
   );
 }
-
-double _roundToOneDecimal(double value) => (value * 10).round() / 10;

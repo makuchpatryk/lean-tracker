@@ -5,6 +5,7 @@ import '../../gen/models/product.dart' as api;
 import '../../gen/models/product_list.dart' as api;
 import '../../gen/models/product_source.dart' as api;
 import '../../gen/products/products_client.dart';
+import '../../network/dio_errors.dart';
 import '../application/product_ports.dart';
 import '../domain/product.dart';
 
@@ -79,10 +80,5 @@ class ApiProducts implements ProductsApi {
 
 /// What a failed API call means: no connection or timeout is [RemoteOffline] (it may work later);
 /// any answer from the server is [RemoteFailed]. Chosen from the Dio type, never from message text.
-RemoteResult<T> remoteFailure<T>(DioException e) => switch (e.type) {
-  DioExceptionType.connectionTimeout ||
-  DioExceptionType.sendTimeout ||
-  DioExceptionType.receiveTimeout ||
-  DioExceptionType.connectionError => const RemoteOffline(),
-  _ => const RemoteFailed(),
-};
+RemoteResult<T> remoteFailure<T>(DioException e) =>
+    isOffline(e) ? const RemoteOffline() : const RemoteFailed();
