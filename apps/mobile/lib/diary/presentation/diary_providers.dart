@@ -149,8 +149,20 @@ final selectedDateProvider = NotifierProvider<SelectedDate, LocalDate>(
 );
 
 class SelectedDate extends Notifier<LocalDate> {
+  /// The date the clock gave last, so a shown "today" can be told from a day the user picked.
+  late LocalDate _today;
+
   @override
-  LocalDate build() => LocalDate.of(ref.read(clockProvider).now());
+  LocalDate build() => _today = _now();
+
+  LocalDate _now() => LocalDate.of(ref.read(clockProvider).now());
+
+  /// Moves a shown "today" on to the current date; any other day stays (BR-004).
+  void followToday() {
+    final today = _now();
+    if (state == _today) state = today;
+    _today = today;
+  }
 
   void next() => state = state.addDays(1);
 
