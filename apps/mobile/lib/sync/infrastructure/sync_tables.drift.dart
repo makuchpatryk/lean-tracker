@@ -256,7 +256,16 @@ class $$SyncStatesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<i1.$SyncStatesTable, i1.SyncStateRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$SyncStatesTable,
+                    i1.SyncStateRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -409,7 +418,18 @@ class $$SyncFetchedDaysTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<i1.$SyncFetchedDaysTable, i1.SyncFetchedDayRow>(
+                    table,
+                  ),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$SyncFetchedDaysTable,
+                    i1.SyncFetchedDayRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

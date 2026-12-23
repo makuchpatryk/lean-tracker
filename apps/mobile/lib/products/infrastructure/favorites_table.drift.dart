@@ -234,7 +234,16 @@ class $$FavoriteProductsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<i1.$FavoriteProductsTable, i1.FavoriteRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$FavoriteProductsTable,
+                    i1.FavoriteRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
