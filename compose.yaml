@@ -77,7 +77,7 @@ services:
       retries: 30
   auth-gateway:
     profiles: ["auth"]
-    image: nginx:1.30.9-alpine
+    image: nginx:1.31.0-alpine
     depends_on: { auth: { condition: service_healthy } }
     # Stand-in for the hosted Supabase gateway: supabase_flutter calls <AUTH_URL>/auth/v1/... and the API
     # reads <AUTH_JWKS_URL> = .../auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
