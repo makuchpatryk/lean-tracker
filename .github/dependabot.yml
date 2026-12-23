@@ -1,6 +1,8 @@
-# Update pull requests for the dependencies, the Docker base image and the GitHub Actions (SEC4, SEC5). Actions are
-# pinned to a commit SHA with the version in a comment: Dependabot moves both together. Go and Dart updates run
-# through the same CI as any pull request before they can merge.
+# Update pull requests for the dependencies, the Docker base image, the compose images and the GitHub Actions (SEC4,
+# SEC5). Actions are pinned to a commit SHA with the version in a comment: Dependabot moves both together. Every update
+# runs through the same CI as any pull request before it can merge. The `supabase/postgres` tag of compose.yaml is
+# copied by hand to PSQL_IMAGE in the Makefile. The Android Gradle plugin, Kotlin and the Gradle wrapper are ignored:
+# they are paired with the Flutter version.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -31,3 +33,20 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: gradle
+    directory: /apps/mobile/android
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: com.android.application
+      - dependency-name: org.jetbrains.kotlin.android
+      - dependency-name: gradle-wrapper

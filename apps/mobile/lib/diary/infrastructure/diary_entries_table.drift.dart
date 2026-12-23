@@ -446,7 +446,16 @@ class $$DiaryEntriesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<i1.$DiaryEntriesTable, i1.DiaryEntryRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$DiaryEntriesTable,
+                    i1.DiaryEntryRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

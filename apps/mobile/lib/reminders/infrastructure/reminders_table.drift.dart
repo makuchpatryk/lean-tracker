@@ -133,7 +133,16 @@ class $$RemindersTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<i1.$RemindersTable, i1.ReminderRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$RemindersTable,
+                    i1.ReminderRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

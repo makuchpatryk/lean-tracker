@@ -193,7 +193,7 @@ class DiaryEntries extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -289,7 +289,7 @@ class UserSettings extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(user_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -457,7 +457,7 @@ class OwnProducts extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -552,7 +552,7 @@ class Favorites extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -648,7 +648,7 @@ class Recents extends Table with TableInfo {
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(user_id, product_key)',
+    'PRIMARY KEY (user_id, product_key)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -759,7 +759,7 @@ class SyncState extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(user_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -805,7 +805,7 @@ class SyncFetchedDays extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(user_id, date)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id, date)'];
   @override
   bool get dontWriteConstraints => true;
 }

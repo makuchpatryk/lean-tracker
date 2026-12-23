@@ -1,18 +1,18 @@
 # Lean Tracker: every tool runs in a pinned Docker image, the repo is mounted at /work.
 # Single source for tool versions; apps/api/Dockerfile and apps/api/go.mod follow GO_IMAGE.
 GO_IMAGE       ?= golang:1.27.5-bookworm
-GOLANGCI_IMAGE ?= golangci/golangci-lint:v2.15.0
+GOLANGCI_IMAGE ?= golangci/golangci-lint:v2.16.0
 FLUTTER_IMAGE  ?= ghcr.io/cirruslabs/flutter:3.44.0
 GITLEAKS_IMAGE ?= ghcr.io/gitleaks/gitleaks:v8.30.1
 # Known-vulnerability scan of the dependencies (target vuln): govulncheck runs inside GO_IMAGE, osv-scanner reads pubspec.lock.
 GOVULNCHECK_VERSION ?= v1.11.0
-OSV_SCANNER_IMAGE   ?= ghcr.io/google/osv-scanner:v2.8.0
+OSV_SCANNER_IMAGE   ?= ghcr.io/google/osv-scanner:v2.8.1
 # psql for the migration runner: the image of the local database in compose.yaml.
-PSQL_IMAGE     ?= supabase/postgres:17.12.0.005
+PSQL_IMAGE     ?= supabase/postgres:17.12.0.012
 # Plain Postgres for the portability check (test-portable-schema): no Supabase roles, schemas or extras.
-PORTABLE_PG_IMAGE ?= postgres:17.6
-K6_IMAGE       ?= grafana/k6:1.4.0
-CURL_IMAGE     ?= curlimages/curl:8.11.1
+PORTABLE_PG_IMAGE ?= postgres:17.12
+K6_IMAGE       ?= grafana/k6:1.8.3
+CURL_IMAGE     ?= curlimages/curl:8.24.0
 UID_GID        := $(shell id -u):$(shell id -g)
 
 # Host ports: the environment or `make VAR=...` first, then .env (git-ignored, see .env.example; compose reads the same file),

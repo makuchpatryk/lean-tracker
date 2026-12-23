@@ -1,6 +1,6 @@
 services:
   db:
-    image: supabase/postgres:17.12.0.005
+    image: supabase/postgres:17.12.0.012
     environment:
       POSTGRES_PASSWORD: postgres # local only, not a secret
     ports: ["${DB_HOST_PORT:-54322}:5432"]
@@ -12,7 +12,7 @@ services:
   # Per-user rate limits (SEC1, SEC2). Hosted, the API uses Upstash; locally this stands in for it. Local only: no
   # password, bound to localhost so nothing else on the network can reach it.
   redis:
-    image: redis:7.4.2-alpine
+    image: redis:7.4.12-alpine
     ports: ["127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -43,7 +43,7 @@ services:
   # Start with `make up`. Every password and key below is local only, not a secret.
   auth:
     profiles: ["auth"]
-    image: supabase/auth:v2.199.0
+    image: supabase/auth:v2.200.0
     depends_on: { db: { condition: service_healthy } }
     # GOTRUE_JWT_KEYS takes the JSON array of private JWKs; compose cannot read a file into a variable.
     command: ["sh", "-c", 'GOTRUE_JWT_KEYS="$$(cat /run/auth/jwt-keys.json)" exec auth']
@@ -77,7 +77,7 @@ services:
       retries: 30
   auth-gateway:
     profiles: ["auth"]
-    image: nginx:1.30.8-alpine
+    image: nginx:1.30.9-alpine
     depends_on: { auth: { condition: service_healthy } }
     # Stand-in for the hosted Supabase gateway: supabase_flutter calls <AUTH_URL>/auth/v1/... and the API
     # reads <AUTH_JWKS_URL> = .../auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
@@ -114,7 +114,7 @@ services:
     ports: ["127.0.0.1:${AUTH_GATEWAY_PORT:-54321}:80"]
   mailpit:
     profiles: ["auth"]
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.35.1
     ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"] # web UI; SMTP (1025) stays inside the compose network
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
