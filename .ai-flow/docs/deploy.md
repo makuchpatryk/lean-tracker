@@ -6,6 +6,63 @@ How the project is built, released and rolled back, and what the owner must set 
 
 Claude (and any script in the repo) never deploys, never uploads to a store and never creates accounts or secrets. Every step in "Owner setup" and "Release" is a user action.
 
+## Setup checklist (first release)
+
+Details of each step are in "Owner setup", names and values in "Secrets and variables".
+
+| # | Do | Sets in GitHub |
+| --- | --- | --- |
+| 1 | Supabase project (step 2) | secrets `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_ADMIN_URL`, `AUTH_JWKS_URL`, `AUTH_PUBLIC_KEY`, `AUTH_ADMIN_KEY`, `DATABASE_URL` |
+| 2 | Google Cloud (step 3) | secret `GCP_SA_KEY`; variables `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_AR_REPOSITORY`, `CLOUD_RUN_SERVICE` |
+| 3 | Upstash Redis (step 3b) | secret `REDIS_URL` |
+| 4 | Android keystore (step 6.2) | secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
+| 5 | Run **Deploy API** | then variable `API_BASE_URL` = the "Service URL" in the log of job `deploy` |
+| 6 | Run **Build mobile**, install the APK | check on the phone: sign-up mail and its link, sign-in, password reset, barcode scan, saved entry |
+
+Optional: variable `OFF_CONTACT` (set it before public use), secret `AUTH_AUDIENCE`.
+
+```sh
+gh secret set NAME                 # asks for the value; never put a secret into the command line
+gh variable set NAME --body VALUE
+gh secret list && gh variable list # names (and variable values) only
+```
+
+Outside the repo directory add `-R <owner>/<repo>`, for example when storing the keystore: `base64 -w0 upload.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R <owner>/<repo>`.
+
+A workflow reads secrets and variables when it starts, so a changed value needs a new run:
+
+| Changed | Run again |
+| --- | --- |
+| `DATABASE_URL`, `REDIS_URL`, `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`, `AUTH_AUDIENCE`, `OFF_CONTACT` | **Deploy API** |
+| `AUTH_URL`, `AUTH_PUBLIC_KEY`, `API_BASE_URL`, `ANDROID_*` | **Build mobile**, then reinstall the APK |
+| `AUTH_PROVIDER` | both |
+| Supabase dashboard settings, email templates | nothing, they apply at once |
+
+## Shipping a fix
+
+Merging deploys nothing: both workflows are started by hand, on `main`. Every change goes branch -> pull request -> green CI -> merge (see [git-rules.md](git-rules.md)).
+
+An installed APK is updated only by hand, so **the API must keep working with the previous APK**: add fields and routes, do not rename or remove them in the same release.
+
+### API only
+
+1. Change `apps/api`. A schema change is a new migration file (see "Migrations").
+2. Check locally: `make lint-go test-go` (`make run-api` to try it).
+3. Merge, then run **Deploy API**. It tests, migrates and deploys. Phones need nothing.
+
+### Mobile only
+
+1. Change `apps/mobile`. If the local database schema changes, bump `schemaVersion` in `lib/app/database.dart`, write the migration, then `make schema-dump` and `make gen`: an update must keep the data on the phone.
+2. Check on a USB phone: `make phone` (local backend).
+3. Merge, then run **Build mobile**. Install the new APK over the old one (same keystore, so the data stays).
+
+### Both
+
+1. Change the contract first: edit `apps/api/openapi.yaml`, run `make sync-contract`, then `make gen`.
+2. Change the API and the app; one pull request is fine.
+3. Merge, run **Deploy API**, wait until it is green.
+4. Only then run **Build mobile**. The other order ships an app that calls an API which is not there yet.
+
 ## Environments
 
 | Environment | API | Database and auth | Mobile |
@@ -96,11 +153,14 @@ The job `android` of `build-mobile.yml` runs `scripts/app-id.sh` first and stops
 ### 2. Supabase (hosted project)
 
 1. Create a project (Free plan). Note the project ref, the database password, the URL (`AUTH_URL`, `AUTH_ADMIN_URL`), the anon key (`AUTH_PUBLIC_KEY`) and the service-role key (`AUTH_ADMIN_KEY`).
-2. Authentication -> Providers: enable Email (confirmation required), Google and Apple.
-   - Google: an OAuth client in Google Cloud Console (type Web for Supabase, plus the Android and iOS clients for the app ids); the redirect is Supabase's callback URL shown on the provider page.
-   - Apple: a Services ID and a key from the Apple Developer account (step 5), entered on the provider page.
+2. Authentication -> Providers: enable Email, Google and Apple.
+   - Email: Confirm email on, minimum password length 8, password requirements "No requirements" (the app knows only the length), magic links and email OTP off, "Require current password when updating" off (the app does not send it).
+   - JWT Keys: the current signing key must be asymmetric (ECC P-256); the API rejects HS256.
+   - Google: an OAuth client of type Web in Google Cloud Console (the app signs in through the browser, so no Android or iOS client is needed); the redirect is Supabase's callback URL shown on the provider page.
+   - Apple: a Services ID and a key from the Apple Developer account (step 5), entered on the provider page. Until Apple is set up (step 5), the Apple button of the app fails.
 3. Authentication -> URL configuration: Site URL and Redirect URLs `<application id>://auth-callback`.
-4. Email: the built-in sender is rate limited (a few mails per hour). For friends, set up custom SMTP if sign-up mails get stuck.
+4. Email: the built-in sender is rate limited (a few mails per hour; a `429` in the Auth logs is that limit). For friends, set up custom SMTP, for example Brevo: host `smtp-relay.brevo.com`, port 587, username = the SMTP login shown by Brevo, password = an **SMTP key** (not an API key), sender = an address verified in Brevo. Turn off open and click tracking there.
+   - Templates (Authentication -> Emails -> Templates): paste `apps/auth/email-templates/confirmation.html` into "Confirm sign up" (subject `Potwierdź konto Lean Tracker / Confirm your account`) and `recovery.html` into "Reset password" (subject `Ustaw nowe hasło / Set a new password`). Paste again after every change of a template. Their image is loaded from `apps/mobile/assets/icon/splash_mascot.png` on `main`, so do not move that file.
 5. Database connection string: Project settings -> Database -> Connection string -> **Session pooler** -> `DATABASE_URL`.
 6. The Free plan pauses a project after 7 days without traffic. Resume it in the dashboard; the first request after that fails until it is up.
 
@@ -110,16 +170,16 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 
 1. Create a project, enable the APIs Cloud Run Admin and Artifact Registry.
 2. Create a Docker repository in Artifact Registry in `GCP_REGION` (name = `GCP_AR_REPOSITORY`).
-3. Create a service account for the workflow with only: `Cloud Run Admin`, `Artifact Registry Writer` and `Service Account User` (on the Cloud Run runtime account). Create a JSON key and store it as `GCP_SA_KEY`.
+3. Create a service account for the workflow with only: `Cloud Run Admin`, `Artifact Registry Writer` and `Service Account User` (on the Cloud Run runtime account, by default `<project number>-compute@developer.gserviceaccount.com`: open that account -> Principals with access -> Grant access). Create a JSON key and store it as `GCP_SA_KEY`.
 4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
-5. Set the variables from the table above. The service is created by the first run of `deploy-api`.
+5. Link a billing account to the project. Set the variables from the table above (`GCP_PROJECT_ID` is the project ID, not the project number). The service is created by the first run of `deploy-api`.
 
 ### 3b. Upstash (Redis)
 
 The API counts pushes and Open Food Facts calls per user in a shared Redis (AD13, AD16). Free of a fixed cost: the Upstash pay-as-you-go plan.
 
 1. Create a Redis database at Upstash in an EU region (the privacy policy names Upstash as a processor with a region in the EU). TLS on.
-2. Copy the `rediss://` connection URL (it holds the password) into the GitHub secret `REDIS_URL`.
+2. Put the connection URL into the GitHub secret `REDIS_URL`: `rediss://default:<password>@<endpoint>:6379`, only the URL (not the `redis-cli` command; the REST token is not the password). A wrong value stops the API at start: `REDIS_URL must be a redis:// or rediss:// URL` in the Cloud Run logs, `container failed to start` in the workflow.
 3. Set a monthly budget in the Upstash dashboard, so an attack on the push route costs at most that (20 pushes a minute per account is about 5 USD a month at pay-as-you-go).
 4. If Upstash does not answer, a push is refused with 503 and the phone retries later; a search or scan still answers from own and shared products with `off_unavailable = true`.
 
@@ -154,7 +214,7 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 ### API
 
 1. Merge to `main`, wait for CI to be green.
-2. Actions -> **Deploy API** -> Run workflow on `main`, leave `image_tag` empty.
+2. Actions -> **Deploy API** -> Run workflow on `main`.
 3. The workflow runs the tests, applies the migrations with `scripts/migrate-remote.sh`, builds and pushes the image tagged with the commit SHA and deploys it to Cloud Run, then checks `/v1/health`.
 4. If a job fails, the next ones do not run. A migration that passed stays applied: the previous API keeps working because migrations must be backward compatible.
 
@@ -174,12 +234,12 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 
 ### Rollback
 
-- **API:** run **Deploy API** with `image_tag` = a previous commit SHA that is in Artifact Registry (`gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repository>`). Tests, migrations and the build are skipped; only that image is deployed. The database stays on the newer schema (hence backward-compatible migrations).
+- **API:** in Cloud Run, open `lean-tracker-api` -> **Revisions**, pick the previous revision and send 100% of traffic to it (**Manage traffic**). That is instant and needs no build. Or `git revert` the bad commit on `main` and run **Deploy API** again. The database stays on the newer schema (hence backward-compatible migrations).
 - **Mobile:** run **Build mobile** again (a newer build); an older APK cannot be installed over a newer one. Delete a bad build from GitHub -> Releases.
 
 ## Open Food Facts (live lookup)
 
-> **Status: not deployed yet.** The hosted Supabase project and the API are not connected yet, so this section describes the target state. When the first **Deploy API** runs (with migration `0009`), update this note and confirm that the hosted database is in the state described below.
+> **Status: deployed** (first **Deploy API** with all migrations: 2026-12-23).
 
 The API asks Open Food Facts live and stores none of its products (ARCHITECTURE AD13). There is no import, so the hosted database starts with own and shared products only and nothing has to be loaded by hand.
 
