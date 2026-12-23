@@ -32,7 +32,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  build_runner: ^2.15.1
+  build_runner: ^2.17.2
   drift_dev: ^2.36.0
   swagger_parser: ^1.46.0
   retrofit_generator: ^10.3.3
