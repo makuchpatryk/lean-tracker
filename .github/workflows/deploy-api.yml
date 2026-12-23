@@ -2,18 +2,11 @@ name: Deploy API
 
 # Manual deploy of apps/api to the `test` environment (PRD 18.2): tests -> migrations -> image build -> push -> Cloud Run.
 # Each job needs the previous one, so a failure stops the later steps.
-# Rollback: run it again with `image_tag` set to an image already in Artifact Registry (a commit SHA);
-# tests, migrations and the build are skipped and only that image is deployed. The database is never rolled back.
+# Rollback: see .ai-flow/docs/deploy.md ("Rollback"). The database is never rolled back.
 # Names of the secrets and variables: .ai-flow/docs/deploy.md.
 
 on:
   workflow_dispatch:
-    inputs:
-      image_tag:
-        description: "Rollback: tag of an image already pushed (commit SHA). Empty = test, migrate, build and deploy this commit."
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
@@ -24,11 +17,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/api:${{ inputs.image_tag || github.sha }}
+  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/api:${{ github.sha }}
 
 jobs:
   test:
-    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -70,7 +63,7 @@ jobs:
         run: docker push "$IMAGE"
 
   deploy:
-    # `!failure()` lets a rollback run (test, migrate and build-push skipped) while any failure upstream still stops it.
+    # `!failure()` stops the deploy when any job upstream failed.
     needs: [test, migrate, build-push]
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
