@@ -1,6 +1,6 @@
 services:
   db:
-    image: supabase/postgres:17.12.0.012
+    image: supabase/postgres:17.12.0.013
     environment:
       POSTGRES_PASSWORD: postgres # local only, not a secret
     ports: ["${DB_HOST_PORT:-54322}:5432"]
