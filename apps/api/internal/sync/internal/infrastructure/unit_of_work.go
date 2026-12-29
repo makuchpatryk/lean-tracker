@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"example.com/lean-tracker/apps/api/internal/kernel/userlock"
 	"example.com/lean-tracker/apps/api/internal/sync/internal/application"
 	"example.com/lean-tracker/apps/api/internal/sync/internal/domain"
 )
@@ -24,10 +25,6 @@ func NewUnitOfWork(pool Pool) *UnitOfWork { return &UnitOfWork{pool: pool} }
 
 var _ application.UnitOfWork = (*UnitOfWork)(nil)
 
-// lockSQL takes the per-user advisory lock until the transaction ends. The first key names sync, so
-// the lock cannot collide with the advisory locks of other features.
-const lockSQL = `select pg_advisory_xact_lock(hashtext('lean-tracker/sync'), hashtext($1))`
-
 // Write implements application.UnitOfWork: one read-committed transaction that first takes the user's
 // advisory lock. A second push of the same user waits for the first to commit, so server_seq grows in
 // commit order and a pull cannot see a later sequence before an earlier one.
@@ -37,7 +34,7 @@ func (u *UnitOfWork) Write(ctx context.Context, userID string, fn func(applicati
 		return fmt.Errorf("sync: begin write: %w", err)
 	}
 	defer rollbackUnlessCommitted(ctx, tx, &err)
-	if _, err = tx.Exec(ctx, lockSQL, userID); err != nil {
+	if _, err = tx.Exec(ctx, userlock.SQL, userID); err != nil {
 		return fmt.Errorf("sync: lock user: %w", err)
 	}
 	if err = fn(txWithSavepoints{Querier: NewQuerier(tx), tx: tx}); err != nil {
