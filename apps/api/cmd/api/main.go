@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"example.com/lean-tracker/apps/api/internal/account"
+	"example.com/lean-tracker/apps/api/internal/auth"
 	"example.com/lean-tracker/apps/api/internal/diary"
 	"example.com/lean-tracker/apps/api/internal/kernel/clock"
 	"example.com/lean-tracker/apps/api/internal/platform/config"
@@ -59,6 +60,10 @@ func run(getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
+	authHandler, err := auth.New(cfg.AuthProvider, cfg.AuthAdminURL, cfg.AuthSecretKey, limiter)
+	if err != nil {
+		return err
+	}
 	verifier, err := jwtauth.NewVerifier(ctx, jwtauth.Settings{JWKSURL: cfg.AuthJWKSURL, Audience: cfg.AuthAudience, Issuer: cfg.AuthIssuer})
 	if err != nil {
 		return err
@@ -74,10 +79,11 @@ func run(getenv func(string) string) error {
 		ProductHandler: products.New(pool, &http.Client{}, clock.System{}, limiter, cfg.OFFContact),
 		Handler:        sync.New(pool, clock.System{}, limiter, entries, stores...),
 		AccountHandler: account.New(pool, authAdmin, clock.System{}),
+		AuthHandler:    authHandler,
 	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewHandler(verifier, userregistry.New(pool), api),
+		Handler:           auth.WithCaller(httpapi.NewHandler(verifier, userregistry.New(pool), api)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

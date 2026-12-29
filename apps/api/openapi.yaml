@@ -1,16 +1,132 @@
 openapi: 3.0.3
-info: { title: Lean Tracker API, version: 0.5.0 }
+info: { title: Lean Tracker API, version: 0.6.0 }
 servers: [{ url: http://localhost:8080 }]
 security: [{ bearerAuth: [] }]
 paths:
   /v1/health:
     get:
       operationId: getHealth
-      summary: Liveness and database ping. The only public route.
+      summary: Liveness and database ping. Public, like the sign-in routes under /v1/auth.
       security: []
       responses:
         '200': { description: API and database reachable, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
         '503': { description: Database ping failed,       content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /v1/auth/sign-up:
+    post:
+      operationId: authSignUp
+      summary: Create an account with email and password (FR-001).
+      description: >
+        The auth provider sends a confirmation email; its link opens the app with a code for /v1/auth/exchange
+        (flow signup). session is present only when the provider needs no confirmation.
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSignUp' } } } }
+      responses:
+        '200': { description: Account created, content: { application/json: { schema: { $ref: '#/components/schemas/SignUpResult' } } } }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '409': { description: An account with this email exists (EMAIL_ALREADY_REGISTERED), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/AuthRateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/sign-in:
+    post:
+      operationId: authSignIn
+      summary: Sign in with email and password (FR-001).
+      description: >
+        Every attempt counts, successful ones too - at most 10 per account and 50 per network address in 15 minutes
+        (x-login-limits on AuthSignIn), then 429 RATE_LIMITED. When the attempts cannot be counted the sign-in still
+        works and the auth provider's own limits apply.
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSignIn' } } } }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '401': { description: Email and password do not match an account (WRONG_CREDENTIALS), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: The email is not confirmed yet (EMAIL_NOT_CONFIRMED), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/AuthRateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/oauth/start:
+    post:
+      operationId: authOauthStart
+      summary: Start a Google or Apple sign-in; the app opens the returned address in the browser (FR-001).
+      description: The browser comes back to the app with a code and a state for /v1/auth/exchange.
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthOauthStart' } } } }
+      responses:
+        '200': { description: Address to open, content: { application/json: { schema: { $ref: '#/components/schemas/AuthStarted' } } } }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/exchange:
+    post:
+      operationId: authExchange
+      summary: Exchange the code of a sign-in link for a session, once (FR-001).
+      description: >
+        Used after Google or Apple, after the confirmation email and after the reset email. The state works once and for
+        10 minutes, and only with the device_key that started the flow.
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthExchange' } } } }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/ExchangeResult' } } } }
+        '400': { description: 'The body is not valid (VALIDATION_ERROR), or the link is used, expired or was started on another device (AUTH_CODE_INVALID)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/AuthRateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/refresh:
+    post:
+      operationId: authRefresh
+      summary: Exchange a refresh token for a new session.
+      description: Only a 401 ends the session. On any other answer the client keeps it and tries again later.
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthRefresh' } } } }
+      responses:
+        '200': { description: New tokens; the old refresh token is spent, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '401': { description: 'The refresh token is refused (UNAUTHORIZED), or its user no longer exists (ACCOUNT_DELETED)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/AuthRateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/reset:
+    post:
+      operationId: authReset
+      summary: Send the password reset email (FR-001).
+      description: The answer is the same whether or not the email has an account. The link opens the app with a code for /v1/auth/exchange (flow recovery).
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthReset' } } } }
+      responses:
+        '202': { description: Accepted; an email is sent when the account exists }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/password:
+    put:
+      operationId: authSetPassword
+      summary: Set a new password for the caller (FR-001).
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AuthNewPassword' } } } }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/AuthInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/AuthRateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /v1/auth/sign-out:
+    post:
+      operationId: authSignOut
+      summary: End the session of the caller's token; other devices stay signed in.
+      tags: [auth]
+      responses:
+        '204': { description: Signed out; a session that is already gone counts as success }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
   /v1/products/search:
     get:
       operationId: searchProducts
@@ -123,6 +239,15 @@ components:
         also a valid token of a deleted account (ACCOUNT_DELETED): the account was deleted on another device and the
         client must wipe its local data (FR-016).
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    AuthInvalid:
+      description: The body is not valid, or the auth provider refused a value such as a weak password (VALIDATION_ERROR)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    AuthRateLimited:
+      description: Too many attempts from this account or network address (RATE_LIMITED); try again later
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    AuthUnavailable:
+      description: The auth provider or the store of started sign-ins did not answer (AUTH_UNAVAILABLE); try again later
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     InternalError:
       description: Unexpected server error (INTERNAL_ERROR)
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -134,7 +259,92 @@ components:
         status: { type: string, enum: [ok, unavailable] }
     ErrorCode:
       type: string
-      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR, ACCOUNT_DELETED, ACCOUNT_DELETE_FAILED, QUOTA_EXCEEDED, RATE_LIMITED, REAUTH_REQUIRED, SERVICE_UNAVAILABLE] # closed list; later milestones append codes
+      enum: [UNAUTHORIZED, VALIDATION_ERROR, PRODUCT_NOT_FOUND, DUPLICATE_BARCODE, FORBIDDEN, INTERNAL_ERROR, ACCOUNT_DELETED, ACCOUNT_DELETE_FAILED, QUOTA_EXCEEDED, RATE_LIMITED, REAUTH_REQUIRED, SERVICE_UNAVAILABLE, WRONG_CREDENTIALS, EMAIL_NOT_CONFIRMED, EMAIL_ALREADY_REGISTERED, AUTH_CODE_INVALID, AUTH_UNAVAILABLE] # closed list; later milestones append codes
+    Session:
+      type: object
+      description: The tokens of a signed-in user. Never logged and never stored by the API.
+      required: [access_token, refresh_token, expires_at, user_id, reauth_method]
+      properties:
+        access_token:  { type: string }
+        refresh_token: { type: string }
+        expires_at:    { type: string, format: date-time, description: When the access token expires. }
+        user_id:       { type: string, format: uuid }
+        email:         { type: string, nullable: true }
+        reauth_method: { $ref: '#/components/schemas/ReauthMethod' }
+    ReauthMethod:
+      type: string
+      description: How the user proves who they are again before the account is deleted (FR-016).
+      enum: [password, google, apple]
+    AuthFlow:
+      type: string
+      description: What the exchanged link was for. After recovery the app asks for a new password.
+      enum: [signin, signup, recovery, reauth]
+    OauthProvider:
+      type: string
+      enum: [google, apple]
+    OauthPurpose:
+      type: string
+      enum: [signin, reauth]
+    AuthSignUp:
+      type: object
+      required: [email, password, device_key]
+      properties:
+        email:      { type: string, minLength: 3, maxLength: 254 }
+        password:   { type: string, minLength: 1, maxLength: 72, description: The auth provider decides the shortest password. }
+        device_key: { type: string, minLength: 32, maxLength: 128, description: Random secret of this app installation. Only the device that started a flow can finish it. }
+    AuthSignIn:
+      type: object
+      required: [email, password]
+      # Attempts per window (task 17), held equal to kernel/limits by a test (AD6). Not a schema keyword.
+      x-login-limits: { attempts_per_account: 10, attempts_per_ip: 50, window_minutes: 15 }
+      properties:
+        email:    { type: string, minLength: 3, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 72 }
+    AuthOauthStart:
+      type: object
+      required: [provider, purpose, device_key]
+      properties:
+        provider:   { $ref: '#/components/schemas/OauthProvider' }
+        purpose:    { $ref: '#/components/schemas/OauthPurpose' }
+        device_key: { type: string, minLength: 32, maxLength: 128 }
+    AuthExchange:
+      type: object
+      required: [code, state, device_key]
+      properties:
+        code:       { type: string, minLength: 1, maxLength: 512 }
+        state:      { type: string, minLength: 1, maxLength: 128 }
+        device_key: { type: string, minLength: 32, maxLength: 128 }
+    AuthRefresh:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string, minLength: 1, maxLength: 4096 }
+    AuthReset:
+      type: object
+      required: [email, device_key]
+      properties:
+        email:      { type: string, minLength: 3, maxLength: 254 }
+        device_key: { type: string, minLength: 32, maxLength: 128 }
+    AuthNewPassword:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 72 }
+    AuthStarted:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+    SignUpResult:
+      type: object
+      properties:
+        session: { $ref: '#/components/schemas/Session' }
+    ExchangeResult:
+      type: object
+      required: [session, flow]
+      properties:
+        session: { $ref: '#/components/schemas/Session' }
+        flow:    { $ref: '#/components/schemas/AuthFlow' }
     BaseUnit:
       type: string
       enum: [g, ml]

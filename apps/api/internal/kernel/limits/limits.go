@@ -1,6 +1,8 @@
-// Package limits holds the rule values the API enforces. Each value is mirrored in
-// apps/mobile/lib/kernel/limits and held equal to apps/api/openapi.yaml by a test (ARCHITECTURE AD6).
+// Package limits holds the rule values the API enforces. Each value is held equal to apps/api/openapi.yaml by a
+// test, and the ones the app needs too are mirrored in apps/mobile/lib/kernel/limits (ARCHITECTURE AD6).
 package limits
+
+import "time"
 
 // Daily goal ranges (BR-003): kcal is an integer from 500 to 10000; protein, fat and carbs are
 // integers from 0 to 1000 grams.
@@ -74,4 +76,31 @@ const (
 	ProductKeyMin = 5
 	ProductKeyMax = 80
 	RecentsKeep   = 20
+)
+
+// Password sign-in attempts in one window, every attempt counted (task 17). Held equal to x-login-limits of the
+// AuthSignIn schema.
+const (
+	LoginAttemptsPerAccount = 10
+	LoginAttemptsPerIP      = 50
+	LoginWindow             = 15 * time.Minute
+)
+
+// PKCEStateTTL is how long a started sign-in link can be exchanged for a session.
+const PKCEStateTTL = 10 * time.Minute
+
+// Fields of the public auth routes, held equal to the Auth* schemas. The shortest password is a setting of the
+// auth provider, not of this API.
+const (
+	EmailMin        = 3
+	EmailMax        = 254
+	PasswordMin     = 1
+	PasswordMax     = 72
+	DeviceKeyMin    = 32
+	DeviceKeyMax    = 128
+	AuthCodeMax     = 512
+	AuthStateMax    = 128
+	RefreshTokenMax = 4096
+	// AuthBodyMaxBytes caps the body of the auth routes: they are public, so nobody may send a large one.
+	AuthBodyMaxBytes = 16 << 10
 )

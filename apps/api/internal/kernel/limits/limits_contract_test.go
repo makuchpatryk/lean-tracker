@@ -2,6 +2,7 @@ package limits_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
@@ -221,6 +222,71 @@ func TestSyncUserLimitsEqualContract(t *testing.T) {
 		}
 		if int(got) != limit {
 			t.Errorf("x-user-limits.%s: contract %d, limits %d", key, int(got), limit)
+		}
+	}
+}
+
+// TestLoginLimitsEqualContract holds the sign-in limits equal to x-login-limits of the AuthSignIn schema (AD6).
+func TestLoginLimitsEqualContract(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	schema := doc.Components.Schemas["AuthSignIn"]
+	if schema == nil || schema.Value == nil {
+		t.Fatal("schema AuthSignIn missing from the contract")
+	}
+	raw, ok := schema.Value.Extensions["x-login-limits"].(map[string]any)
+	if !ok {
+		t.Fatalf("AuthSignIn has no x-login-limits object in the contract, got %T", schema.Value.Extensions["x-login-limits"])
+	}
+	want := map[string]int{
+		"attempts_per_account": limits.LoginAttemptsPerAccount,
+		"attempts_per_ip":      limits.LoginAttemptsPerIP,
+		"window_minutes":       int(limits.LoginWindow / time.Minute),
+	}
+	if len(raw) != len(want) {
+		t.Errorf("x-login-limits has %d keys, limits has %d", len(raw), len(want))
+	}
+	for key, limit := range want {
+		if got, ok := raw[key].(float64); !ok || int(got) != limit {
+			t.Errorf("x-login-limits.%s: contract %v, limits %d", key, raw[key], limit)
+		}
+	}
+}
+
+// TestAuthFieldLimitsEqualContract holds the lengths of the auth fields equal to the Auth* schemas (AD6).
+func TestAuthFieldLimitsEqualContract(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	for _, tc := range []struct {
+		schema, property string
+		min, max         uint64
+	}{
+		{"AuthSignUp", "email", limits.EmailMin, limits.EmailMax},
+		{"AuthSignUp", "password", limits.PasswordMin, limits.PasswordMax},
+		{"AuthSignUp", "device_key", limits.DeviceKeyMin, limits.DeviceKeyMax},
+		{"AuthSignIn", "email", limits.EmailMin, limits.EmailMax},
+		{"AuthSignIn", "password", limits.PasswordMin, limits.PasswordMax},
+		{"AuthOauthStart", "device_key", limits.DeviceKeyMin, limits.DeviceKeyMax},
+		{"AuthExchange", "code", 1, limits.AuthCodeMax},
+		{"AuthExchange", "state", 1, limits.AuthStateMax},
+		{"AuthExchange", "device_key", limits.DeviceKeyMin, limits.DeviceKeyMax},
+		{"AuthRefresh", "refresh_token", 1, limits.RefreshTokenMax},
+		{"AuthReset", "email", limits.EmailMin, limits.EmailMax},
+		{"AuthReset", "device_key", limits.DeviceKeyMin, limits.DeviceKeyMax},
+		{"AuthNewPassword", "password", limits.PasswordMin, limits.PasswordMax},
+	} {
+		schema := doc.Components.Schemas[tc.schema]
+		if schema == nil || schema.Value == nil || schema.Value.Properties[tc.property] == nil {
+			t.Errorf("%s.%s missing from the contract", tc.schema, tc.property)
+			continue
+		}
+		s := schema.Value.Properties[tc.property].Value
+		if s.MinLength != tc.min || s.MaxLength == nil || *s.MaxLength != tc.max {
+			t.Errorf("%s.%s length: contract %d-%v, limits %d-%d", tc.schema, tc.property, s.MinLength, s.MaxLength, tc.min, tc.max)
 		}
 	}
 }

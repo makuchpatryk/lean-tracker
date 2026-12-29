@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
 	"example.com/lean-tracker/apps/api/internal/kernel/limits"
@@ -11,8 +12,23 @@ import (
 	"example.com/lean-tracker/apps/api/internal/platform/userregistry"
 )
 
+// publicRoutes need no token: health, and the auth routes a signed-out phone calls (AD22). They are exact, so
+// a new route under /v1/auth stays closed until it is listed here. They equal the operations with
+// `security: []` in the contract; a test holds them together.
+var publicRoutes = map[string]bool{
+	"GET /v1/health":            true,
+	"POST /v1/auth/sign-up":     true,
+	"POST /v1/auth/sign-in":     true,
+	"POST /v1/auth/oauth/start": true,
+	"POST /v1/auth/exchange":    true,
+	"POST /v1/auth/refresh":     true,
+	"POST /v1/auth/reset":       true,
+}
+
+func isPublic(r *http.Request) bool { return publicRoutes[r.Method+" "+r.URL.Path] }
+
 // NewHandler returns the API handler. The JWT gate wraps the whole mux, so every request except
-// GET /v1/health needs a valid token (NFR-004): unknown paths answer 401 without one and 404 with one.
+// publicRoutes needs a valid token (NFR-004): unknown paths answer 401 without one and 404 with one.
 // Right behind it the user registry records the user and refuses a deleted account with 401
 // ACCOUNT_DELETED on every route but DELETE /v1/account, which finishes a half-done deletion (FR-016).
 // A body the generated server cannot decode and a handler error answer with the contract's JSON error,
@@ -24,17 +40,20 @@ func NewHandler(v jwtauth.TokenVerifier, users userregistry.Users, api openapi.S
 		ResponseErrorHandlerFunc: internalError,
 	})
 	openapi.HandlerWithOptions(strict, openapi.StdHTTPServerOptions{BaseRouter: mux})
-	isPublic := func(r *http.Request) bool { return r.Method == http.MethodGet && r.URL.Path == "/v1/health" }
 	isAccountDeletion := func(r *http.Request) bool { return r.Method == http.MethodDelete && r.URL.Path == "/v1/account" }
-	return jwtauth.Middleware(v, isPublic, userregistry.Middleware(users, isAccountDeletion, limitPushBody(mux)))
+	return jwtauth.Middleware(v, isPublic, userregistry.Middleware(users, isAccountDeletion, limitBody(mux)))
 }
 
-// limitPushBody caps the body of POST /v1/sync/push at 1 MB. A body over the cap fails the generated
-// decoder like malformed JSON, so it answers 400 VALIDATION_ERROR without being read to the end.
-func limitPushBody(next http.Handler) http.Handler {
+// limitBody caps the body of POST /v1/sync/push at 1 MB and of the auth routes at 16 KB. A body over the cap
+// fails the generated decoder like malformed JSON, so it answers 400 VALIDATION_ERROR without being read to
+// the end.
+func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.Path == "/v1/sync/push" {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/sync/push":
 			r.Body = http.MaxBytesReader(w, r.Body, limits.SyncPushBodyMaxBytes)
+		case strings.HasPrefix(r.URL.Path, "/v1/auth/"):
+			r.Body = http.MaxBytesReader(w, r.Body, limits.AuthBodyMaxBytes)
 		}
 		next.ServeHTTP(w, r)
 	})

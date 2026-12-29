@@ -37,6 +37,9 @@ services:
       # a hosted project. `make run-api` fills it with the local key from .cache/auth/ unless it is already exported.
       AUTH_ADMIN_URL: ${AUTH_ADMIN_URL:-http://auth-gateway}
       AUTH_ADMIN_KEY: ${AUTH_ADMIN_KEY:-}
+      # The `apikey` of the sign-in calls (AD22), a secret on a hosted project. The local GoTrue does not check it;
+      # `make run-api` fills it like AUTH_ADMIN_KEY.
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
       OFF_CONTACT: ${OFF_CONTACT:-} # optional: contact in the User-Agent of calls to Open Food Facts
   # Local Supabase Auth (PRD D-71): GoTrue on our database, behind an nginx gateway that serves the
   # same /auth/v1 paths as a hosted project, with Mailpit catching the confirmation and reset mails.
@@ -59,6 +62,9 @@ services:
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      # The API passes the address of the phone on, so the limits of GoTrue count each user and not the API (AD22).
+      # Hosted: Authentication -> Rate Limits -> "Enable IP address forwarding".
+      GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED: "true"
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_EXP: "3600"
@@ -79,8 +85,8 @@ services:
     profiles: ["auth"]
     image: nginx:1.30.9-alpine
     depends_on: { auth: { condition: service_healthy } }
-    # Stand-in for the hosted Supabase gateway: supabase_flutter calls <AUTH_URL>/auth/v1/... and the API
-    # reads <AUTH_JWKS_URL> = .../auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
+    # Stand-in for the hosted Supabase gateway: the API calls <AUTH_ADMIN_URL>/auth/v1/... and reads
+    # <AUTH_JWKS_URL> = .../auth/v1/.well-known/jwks.json, but GoTrue serves its routes without that prefix.
     # The config is written at start (no file to keep); `$$` keeps compose from reading nginx variables.
     command:
       - sh
