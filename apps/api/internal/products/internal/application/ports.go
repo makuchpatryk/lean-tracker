@@ -10,9 +10,9 @@ import (
 	"example.com/lean-tracker/apps/api/internal/products/internal/domain"
 )
 
-// ErrOFFUnavailable means Open Food Facts was not asked or did not answer: the API's own rate limit or
-// the user's budget refused the call, the budget could not be counted, or Open Food Facts failed, timed out or rate limited the API (AD13). The use cases
-// turn it, like any other OFF error, into the off_unavailable flag; it is never an API error.
+// ErrOFFUnavailable means Open Food Facts was not asked or did not answer: the API's own rate limit or the
+// user's budget refused the call, a limit could not be counted, or Open Food Facts failed, timed out or rate
+// limited the API (AD13). The use cases turn it, like any other OFF error, into the off_unavailable flag; it is never an API error.
 var ErrOFFUnavailable = errors.New("products: Open Food Facts is unavailable")
 
 // Repository reads the own and shared products of the database for the user-facing use cases. Every
@@ -37,8 +37,13 @@ type OFFCatalog interface {
 	ByBarcode(ctx context.Context, userID, code string) (*domain.Product, error)
 }
 
-// RateLimiter counts calls per key and says whether a call is within limit calls per window. It is shared by
-// all instances of the API (Redis). An error means it could not count.
+// RateLimiter counts calls per key and says whether a call is within limit calls per window. It also keeps the
+// pause towards Open Food Facts. It is shared by all instances of the API (Redis), so the limits hold for all
+// of them together. An error means it could not count or look up.
 type RateLimiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
+	// Put keeps value under key for ttl; false when the key already holds one.
+	Put(ctx context.Context, key, value string, ttl time.Duration) (bool, error)
+	// Has reports whether key holds a value that has not expired.
+	Has(ctx context.Context, key string) (bool, error)
 }

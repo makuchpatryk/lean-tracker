@@ -97,6 +97,78 @@ func TestAllowReturnsErrorWhenRedisIsDown(t *testing.T) {
 	}
 }
 
+func TestTakeReturnsAStoredValueOnce(t *testing.T) {
+	l := openTest(t)
+	key := "test:" + uuid.NewString()
+	if stored, err := l.Put(context.Background(), key, "value", time.Minute); err != nil || !stored {
+		t.Fatalf("Put() = %v, %v, want stored", stored, err)
+	}
+
+	value, found, err := l.Take(context.Background(), key)
+	if err != nil || !found || value != "value" {
+		t.Fatalf("first Take() = %q, %v, %v, want the value", value, found, err)
+	}
+	if value, found, err := l.Take(context.Background(), key); err != nil || found || value != "" {
+		t.Fatalf("second Take() = %q, %v, %v, want nothing", value, found, err)
+	}
+}
+
+func TestPutKeepsTheFirstValueAndExpires(t *testing.T) {
+	l := openTest(t)
+	key := "test:" + uuid.NewString()
+	if _, err := l.Put(context.Background(), key, "first", 30*time.Second); err != nil {
+		t.Fatal(err)
+	}
+
+	stored, err := l.Put(context.Background(), key, "second", time.Hour)
+
+	if err != nil || stored {
+		t.Fatalf("second Put() = %v, %v, want not stored", stored, err)
+	}
+	ttl, err := l.client.PTTL(context.Background(), key).Result()
+	if err != nil || ttl <= 0 || ttl > 30*time.Second {
+		t.Fatalf("ttl = %v, %v, want within (0, 30s]", ttl, err)
+	}
+	if value, _, _ := l.Take(context.Background(), key); value != "first" {
+		t.Fatalf("value = %q, want first", value)
+	}
+}
+
+func TestHasFollowsTheKey(t *testing.T) {
+	l := openTest(t)
+	key := "test:" + uuid.NewString()
+	if has, err := l.Has(context.Background(), key); err != nil || has {
+		t.Fatalf("Has() before Put = %v, %v, want false", has, err)
+	}
+	if _, err := l.Put(context.Background(), key, "1", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := l.Has(context.Background(), key); err != nil || !has {
+		t.Fatalf("Has() after Put = %v, %v, want true", has, err)
+	}
+}
+
+func TestStoreErrorsNameNoSecretOfTheKey(t *testing.T) {
+	l, err := Open("redis://127.0.0.1:1") // nothing listens on port 1
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = l.Close() }()
+	const key = "pkce:secret-state"
+	_, putErr := l.Put(context.Background(), key, "secret-value", time.Minute)
+	_, _, takeErr := l.Take(context.Background(), key)
+	_, hasErr := l.Has(context.Background(), key)
+	for name, err := range map[string]error{"Put": putErr, "Take": takeErr, "Has": hasErr} {
+		if err == nil {
+			t.Errorf("%s: err = nil, want an error", name)
+			continue
+		}
+		if strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: error leaks the key or the value: %q", name, err)
+		}
+	}
+}
+
 func TestErrorNamesNoUserID(t *testing.T) {
 	l, err := Open("redis://127.0.0.1:1")
 	if err != nil {

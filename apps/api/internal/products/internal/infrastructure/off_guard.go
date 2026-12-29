@@ -15,9 +15,9 @@ import (
 )
 
 // Limits towards Open Food Facts (Q10, Q12, Q17; SEC2). They are constants of the adapter, not configuration.
-// The global brake counts in memory, and the API runs on one Cloud Run instance, so it holds for the whole API
-// (deploy-api.yml: --max-instances 1). The per-user budget counts in the shared limiter, so one user can use
-// only their part of it. Open Food Facts documents 10 searches and 100 product reads a minute per IP: the
+// The global brake, the pause and the per-user budget live in the shared limiter (Redis), so they hold for all
+// instances of the API together and one user can use only their part of the brake. The cache of answers is in
+// memory, one per instance. Open Food Facts documents 10 searches and 100 product reads a minute per IP: the
 // search brake of 30 is above that and has to be agreed with them before the first public use (deploy.md).
 const (
 	guardSearchesPerMinute = 30
@@ -30,6 +30,10 @@ const (
 	guardSearchTTL  = time.Hour
 	guardCodeTTL    = 24 * time.Hour
 	guardCacheLimit = 2000
+
+	guardSearchKey = "off-search-all"
+	guardCodeKey   = "off-code-all"
+	guardPauseKey  = "off-pause"
 )
 
 // offSource asks Open Food Facts; *OFFClient implements it. The guard adds the user to it (application.OFFCatalog).
@@ -38,11 +42,11 @@ type offSource interface {
 	ByBarcode(ctx context.Context, code string) (*domain.Product, error)
 }
 
-// OFFGuard wraps an Open Food Facts source with an in-memory cache, a budget per user and a global brake, so
+// OFFGuard wraps an Open Food Facts source with an in-memory cache and, in the shared limiter, a budget per user, a global brake and a pause, so
 // that the traffic to Open Food Facts stays small and under its limits and one user cannot use up what the
 // others need (SEC2). Only successful answers are cached, empty ones too: a product Open Food Facts does not
-// have is not asked again within the TTL. A cached answer costs no budget. A call the budget or the brake
-// refuses, or whose budget cannot be counted (limiter down), returns application.ErrOFFUnavailable without
+// have is not asked again within the TTL. A cached answer costs no budget. A call the pause, the
+// budget or the brake refuses, or that cannot be counted (limiter down), returns application.ErrOFFUnavailable without
 // asking. It implements application.OFFCatalog and is safe for concurrent use.
 type OFFGuard struct {
 	next    offSource
@@ -50,13 +54,9 @@ type OFFGuard struct {
 	clock   clock.Clock
 	limit   int
 
-	mu          sync.Mutex
-	entries     map[string]*list.Element // key -> element of order; the front is the most recently used
-	order       *list.List
-	windowStart time.Time
-	searches    int
-	codes       int
-	pausedUntil time.Time
+	mu      sync.Mutex
+	entries map[string]*list.Element // key -> element of order; the front is the most recently used
+	order   *list.List
 }
 
 // guardEntry is one cached answer.
@@ -67,7 +67,7 @@ type guardEntry struct {
 	product  *domain.Product  // a barcode answer; nil when Open Food Facts has none
 }
 
-// NewOFFGuard returns the guard in front of next, counting the budget of each user in limiter.
+// NewOFFGuard returns the guard in front of next, counting the calls of each user and of all together in limiter.
 func NewOFFGuard(next offSource, limiter application.RateLimiter, clk clock.Clock) *OFFGuard {
 	return &OFFGuard{
 		next: next, limiter: limiter, clock: clk, limit: guardCacheLimit,
@@ -87,12 +87,12 @@ func (g *OFFGuard) Search(ctx context.Context, userID, query string) ([]domain.P
 	if e, ok := g.cached(key); ok {
 		return e.products, nil
 	}
-	if !g.userAllowed(ctx, "off-search:"+userID, guardUserSearchesPerMinute) || !g.allow(&g.searches, guardSearchesPerMinute) {
+	if g.paused(ctx) || !g.allowed(ctx, "off-search:"+userID, guardUserSearchesPerMinute) || !g.allowed(ctx, guardSearchKey, guardSearchesPerMinute) {
 		return nil, application.ErrOFFUnavailable
 	}
 	products, err := g.next.Search(ctx, query)
 	if err != nil {
-		g.afterError(err)
+		g.afterError(ctx, err)
 		return nil, err
 	}
 	g.store(guardEntry{key: key, products: products}, guardSearchTTL)
@@ -105,28 +105,39 @@ func (g *OFFGuard) ByBarcode(ctx context.Context, userID, code string) (*domain.
 	if e, ok := g.cached(key); ok {
 		return e.product, nil
 	}
-	if !g.userAllowed(ctx, "off-code:"+userID, guardUserCodesPerMinute) || !g.allow(&g.codes, guardCodesPerMinute) {
+	if g.paused(ctx) || !g.allowed(ctx, "off-code:"+userID, guardUserCodesPerMinute) || !g.allowed(ctx, guardCodeKey, guardCodesPerMinute) {
 		return nil, application.ErrOFFUnavailable
 	}
 	product, err := g.next.ByBarcode(ctx, code)
 	if err != nil {
-		g.afterError(err)
+		g.afterError(ctx, err)
 		return nil, err
 	}
 	g.store(guardEntry{key: key, product: product}, guardCodeTTL)
 	return product, nil
 }
 
-// userAllowed spends one call of the user's budget. A limiter that cannot count refuses the call (the answer
-// then comes from the database alone, off_unavailable), so a broken limiter never lets one user through
-// unlimited. The cause is logged without the key, which holds the user id.
-func (g *OFFGuard) userAllowed(ctx context.Context, key string, perMinute int) bool {
+// allowed spends one call of the budget under key: a user's own, or the brake of the whole API. A limiter that
+// cannot count refuses the call (the answer then comes from the database alone, off_unavailable), so a broken
+// limiter never lets calls through unlimited. The cause is logged without the key, which can hold the user id.
+func (g *OFFGuard) allowed(ctx context.Context, key string, perMinute int) bool {
 	ok, err := g.limiter.Allow(ctx, key, perMinute, time.Minute)
 	if err != nil {
-		slog.WarnContext(ctx, "open food facts budget not counted, call refused", "error", err)
+		slog.WarnContext(ctx, "open food facts call not counted, refused", "error", err)
 		return false
 	}
 	return ok
+}
+
+// paused reports whether the API sends nothing to Open Food Facts after an HTTP 429. When that cannot be
+// looked up the call is refused, like a call that cannot be counted.
+func (g *OFFGuard) paused(ctx context.Context) bool {
+	paused, err := g.limiter.Has(ctx, guardPauseKey)
+	if err != nil {
+		slog.WarnContext(ctx, "open food facts pause not known, call refused", "error", err)
+		return true
+	}
+	return paused
 }
 
 // cached returns the live entry for key and marks it most recently used; an expired one is dropped.
@@ -164,31 +175,13 @@ func (g *OFFGuard) store(e guardEntry, ttl time.Duration) {
 	}
 }
 
-// allow counts one real call in counter and says whether it may go: not during a pause and not past perMinute in
-// the current minute. Cache hits never come here, so they cost nothing.
-func (g *OFFGuard) allow(counter *int, perMinute int) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	now := g.clock.Now()
-	if now.Before(g.pausedUntil) {
-		return false
-	}
-	if now.Sub(g.windowStart) >= time.Minute {
-		g.windowStart, g.searches, g.codes = now, 0, 0
-	}
-	if *counter >= perMinute {
-		return false
-	}
-	*counter++
-	return true
-}
-
-// afterError starts the pause when Open Food Facts rate limited the API.
-func (g *OFFGuard) afterError(err error) {
+// afterError starts the pause of the whole API when Open Food Facts rate limited it. The pause is written even
+// when the caller has gone away: the next request must see it.
+func (g *OFFGuard) afterError(ctx context.Context, err error) {
 	if !errors.Is(err, ErrOFFRateLimited) {
 		return
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.pausedUntil = g.clock.Now().Add(guardPause)
+	if _, err := g.limiter.Put(context.WithoutCancel(ctx), guardPauseKey, "1", guardPause); err != nil {
+		slog.WarnContext(ctx, "open food facts pause not stored", "error", err)
+	}
 }
