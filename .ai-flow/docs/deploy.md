@@ -48,14 +48,13 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 | Name | Used by | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | `deploy-api` (migrations and the Cloud Run env) | Supabase **pooler** URL in **session mode** (port 5432): `postgres://postgres.<ref>:<db password>@<pooler host>:5432/postgres`. GitHub runners have only IPv4, the direct host is IPv6 only. |
-| `REDIS_URL` | `deploy-api` (Cloud Run env) | Upstash Redis URL of the per-user rate limits (SEC1, SEC2): `rediss://default:<password>@<host>:6379`. Holds a password, so it is a secret. The API does not start without it. Create it before the next run of **Deploy API** (step 3b). |
-| `AUTH_PROVIDER` | `deploy-api`, `build-mobile` | `supabase` (the only provider with adapters today; not secret, kept with the rest). |
+| `REDIS_URL` | `deploy-api` (Cloud Run env) | Upstash Redis URL of the rate limits (SEC1, SEC2, sign-in attempts) and the started sign-ins (AD22): `rediss://default:<password>@<host>:6379`. Holds a password, so it is a secret. The API does not start without it. Create it before the next run of **Deploy API** (step 3b). |
+| `AUTH_PROVIDER` | `deploy-api` | `supabase` (the only provider with adapters today; not secret, kept with the rest). |
 | `AUTH_JWKS_URL` | `deploy-api` (Cloud Run env) | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_AUDIENCE` | `deploy-api` (Cloud Run env) | Optional: the required `aud` of access tokens. Not set: `authenticated` (Supabase). |
-| `AUTH_ADMIN_URL` | `deploy-api` (Cloud Run env) | supabase: the project URL `https://<ref>.supabase.co` (the adapter calls `/auth/v1/admin/users/<id>`). |
+| `AUTH_ADMIN_URL` | `deploy-api` (Cloud Run env) | supabase: the project URL `https://<ref>.supabase.co` (the adapters call `/auth/v1/admin/users/<id>` and the sign-in routes under `/auth/v1`). |
 | `AUTH_ADMIN_KEY` | `deploy-api` (Cloud Run env) | supabase: the service-role key; lets the API delete users (FR-016). |
-| `AUTH_URL` | `build-mobile` | supabase: the project URL `https://<ref>.supabase.co` |
-| `AUTH_PUBLIC_KEY` | `build-mobile` | supabase: the anon (publishable) key; public by design but kept here with the rest. |
+| `AUTH_SECRET_KEY` | `deploy-api` (Cloud Run env) | supabase: a secret API key (`sb_secret_...`, Project settings -> API keys). The API sends it as `apikey` with every sign-in call; Supabase accepts the address of the user (`Sb-Forwarded-For`) only with it (AD22). It gives full access to Auth, like the service-role key. The API does not start without it: create it before the next run of **Deploy API**. |
 | `GCP_SA_KEY` | `deploy-api` | JSON key of the deploy service account (roles below). |
 | `ANDROID_KEYSTORE_BASE64` | `build-mobile` | signing keystore, `base64 -w0 upload.jks` (create it with the `keytool` command in step 6.2; keep the file, a new key means users must uninstall the app first) |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-mobile` | keystore passwords and key alias |
@@ -76,6 +75,8 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 | `API_BASE_URL` | `https://lean-tracker-api-xxxx.a.run.app` | `build-mobile` (the URL the app calls; known after the first API deploy) |
 | `OFF_CONTACT` | `owner@example.com` (optional) | `deploy-api` (contact in the User-Agent of the Open Food Facts calls; empty: none) |
 
+`AUTH_URL` and `AUTH_PUBLIC_KEY` are not used any more: the app signs in through the API (AD22). Delete them from GitHub once the first app built after task 17 is installed; the older app has them built in and keeps working against Supabase directly until then.
+
 ## Owner setup (once, in this order)
 
 Nothing here is automated. The task is not closed until the workflows have run on these accounts.
@@ -88,6 +89,7 @@ The application id is `io.github.makuchpatryk.leantracker`. A store fixes the id
 - `apps/mobile/android/app/src/main/AndroidManifest.xml` (deep link scheme)
 - `apps/mobile/ios/Runner.xcodeproj/project.pbxproj` (6 places, including `RunnerTests`) and `apps/mobile/ios/Runner/Info.plist` (URL name and scheme)
 - `apps/mobile/lib/app/config.dart` (`AppConfig.authCallbackUrl`: `<application id>://auth-callback`)
+- `apps/api/internal/auth/internal/infrastructure/gotrue/gotrue.go` (`callbackURL`, the deep link the API asks the provider to come back to)
 - `compose.yaml` (`GOTRUE_SITE_URL`, `GOTRUE_URI_ALLOW_LIST`)
 - the hosted Supabase project: Site URL and Redirect URLs (step 2.3)
 
@@ -95,11 +97,12 @@ The job `android` of `build-mobile.yml` runs `scripts/app-id.sh` first and stops
 
 ### 2. Supabase (hosted project)
 
-1. Create a project (Free plan). Note the project ref, the database password, the URL (`AUTH_URL`, `AUTH_ADMIN_URL`), the anon key (`AUTH_PUBLIC_KEY`) and the service-role key (`AUTH_ADMIN_KEY`).
+1. Create a project (Free plan). Note the project ref, the database password, the URL (`AUTH_ADMIN_URL`), the service-role key (`AUTH_ADMIN_KEY`) and a secret API key (`AUTH_SECRET_KEY`).
 2. Authentication -> Providers: enable Email (confirmation required), Google and Apple.
    - Google: an OAuth client in Google Cloud Console (type Web for Supabase, plus the Android and iOS clients for the app ids); the redirect is Supabase's callback URL shown on the provider page.
    - Apple: a Services ID and a key from the Apple Developer account (step 5), entered on the provider page.
-3. Authentication -> URL configuration: Site URL and Redirect URLs `<application id>://auth-callback`.
+3. Authentication -> URL configuration: Site URL and Redirect URLs `<application id>://auth-callback`. The API adds `?state=...` to the link; Supabase accepts it because the Site URL has the same host, so keep the Site URL set to the deep link.
+   - Authentication -> Rate Limits -> turn on **Enable IP address forwarding**, before the first deploy of the API with AD22. Without it Supabase counts every sign-in of every user as one address (the API) and soon answers 429.
 4. Email: the built-in sender is rate limited (a few mails per hour). For friends, set up custom SMTP if sign-up mails get stuck.
 5. Database connection string: Project settings -> Database -> Connection string -> **Session pooler** -> `DATABASE_URL`.
 6. The Free plan pauses a project after 7 days without traffic. Resume it in the dashboard; the first request after that fails until it is up.
@@ -116,12 +119,12 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 
 ### 3b. Upstash (Redis)
 
-The API counts pushes and Open Food Facts calls per user in a shared Redis (AD13, AD16). Free of a fixed cost: the Upstash pay-as-you-go plan.
+The API counts pushes, Open Food Facts calls and sign-in attempts in a shared Redis and keeps the started sign-ins there (AD13, AD16, AD22). Free of a fixed cost: the Upstash pay-as-you-go plan.
 
 1. Create a Redis database at Upstash in an EU region (the privacy policy names Upstash as a processor with a region in the EU). TLS on.
 2. Copy the `rediss://` connection URL (it holds the password) into the GitHub secret `REDIS_URL`.
 3. Set a monthly budget in the Upstash dashboard, so an attack on the push route costs at most that (20 pushes a minute per account is about 5 USD a month at pay-as-you-go).
-4. If Upstash does not answer, a push is refused with 503 and the phone retries later; a search or scan still answers from own and shared products with `off_unavailable = true`.
+4. If Upstash does not answer, a push is refused with 503 and the phone retries later; a search or scan still answers from own and shared products with `off_unavailable = true`; sign-in with a password works, but sign-up, Google, Apple and the password reset answer 503 until it is back.
 
 ### 4. Branch protection
 
@@ -158,6 +161,12 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 3. The workflow runs the tests, applies the migrations with `scripts/migrate-remote.sh`, builds and pushes the image tagged with the commit SHA and deploys it to Cloud Run, then checks `/v1/health`.
 4. If a job fails, the next ones do not run. A migration that passed stays applied: the previous API keeps working because migrations must be backward compatible.
 
+The first deploy with sign-in through the API (AD22) needs this order: set `AUTH_SECRET_KEY`, turn on IP address forwarding (step 2.3), deploy the API, then build the app. The older app keeps working meanwhile, because it talks to Supabase directly. After the deploy check:
+
+- **The address of the user.** Call `POST /v1/auth/sign-in` with a made-up `X-Forwarded-For: 1.2.3.4` and look at the Auth logs in Supabase: the address must be yours, not `1.2.3.4`. The API takes the last entry, which Cloud Run appends.
+- **The links.** Sign up, reset the password and sign in with Google and Apple on a phone: the link must come back with both `code` and `state`.
+- **Refresh token reuse.** Authentication -> Sessions: note the reuse interval. A phone that loses the answer of a refresh repeats it with the same token, which works only within that time.
+
 ### Migrations
 
 - Forward-only files `apps/api/db/migrations/NNNN_name.sql`, applied in name order, one transaction per file, recorded in `public.schema_migrations(name, applied_at)`. An applied file is skipped on the next run; the runner stores the name, not a checksum, so **never edit an applied file**, add a new one.
@@ -170,7 +179,7 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 
 1. Make sure the API is deployed and `API_BASE_URL` is set.
 2. Actions -> **Build mobile** -> Run workflow on `main`.
-3. The workflow builds a signed APK and publishes it as the GitHub Release `build-<run number>` (asset `lean-tracker-<run number>.apk`). On the phone: open the release page, download the APK and install it (allow "install unknown apps" for the browser once). The repository is public, so the APK is downloadable by anyone with the link; it holds only the public anon key and the API URL. An update installs over the previous build only when it is signed with the same keystore.
+3. The workflow builds a signed APK and publishes it as the GitHub Release `build-<run number>` (asset `lean-tracker-<run number>.apk`). On the phone: open the release page, download the APK and install it (allow "install unknown apps" for the browser once). The repository is public, so the APK is downloadable by anyone with the link; it holds only the API URL and no key. An update installs over the previous build only when it is signed with the same keystore.
 
 ### Rollback
 
@@ -183,7 +192,7 @@ For the APK in a GitHub Release only steps 2 and 5 are needed; the rest is for G
 
 The API asks Open Food Facts live and stores none of its products (ARCHITECTURE AD13). There is no import, so the hosted database starts with own and shared products only and nothing has to be loaded by hand.
 
-- **Limits.** The API keeps an in-memory cache and a global brake towards Open Food Facts (30 searches and 80 codes a minute); their values are constants in the adapter. They are per process, so **Deploy API** passes `--max-instances 1` to Cloud Run. Raising the instance count needs the cache and the global brake in the shared Redis first (a separate task). On top of the brake each user has a budget of 15 searches and 30 codes a minute, counted in Redis (`REDIS_URL`), so one account cannot use up the brake. **Check the limits with Open Food Facts before the first public use**: they document 10 searches and 100 product reads a minute per IP, and the search brake is above that.
+- **Limits.** The API keeps an in-memory cache and a global brake towards Open Food Facts (30 searches and 80 codes a minute, 5 minutes of pause after HTTP 429); their values are constants in the adapter. The brake and the pause are counted in Redis (`REDIS_URL`) for all instances together; only the cache is per instance. **Deploy API** still passes `--max-instances 1` to Cloud Run: raising it needs no code change, but more instances mean more real calls, because each fills its own cache. On top of the brake each user has a budget of 15 searches and 30 codes a minute, so one account cannot use up the brake. **Check the limits with Open Food Facts before the first public use**: they document 10 searches and 100 product reads a minute per IP, and the search brake is above that.
 - **Contact.** Optional repository variable `OFF_CONTACT` (for example an email address): it goes into the User-Agent of the calls (`LeanTracker/1.0 (<contact>)`). Empty leaves the parentheses out. Open Food Facts asks every client to name itself, so set it before the first public use.
 - **Migration `0009`** deletes the Open Food Facts rows the old import wrote (none on a fresh hosted database) and drops their unique index.
 
@@ -202,7 +211,7 @@ Run against the hosted `test` environment and write the result here. A threshold
 `API_TOKEN` is an access token of a test user (it lasts one hour; do not commit or paste it anywhere):
 
 ```sh
-curl -s "$AUTH_URL/auth/v1/token?grant_type=password" -H "apikey: $AUTH_PUBLIC_KEY" \
+curl -s "$API_BASE_URL/v1/auth/sign-in" \
   -H 'Content-Type: application/json' -d '{"email":"<test user>","password":"<password>"}'
 ```
 
@@ -210,13 +219,13 @@ Take `access_token` from the answer.
 
 ## Changing the auth provider or the database
 
-Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one adapter on each side.
+Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one adapter in two modules of the API. The app does not know the provider (AD22).
 
 - **Database.** Any Postgres 13+ with the `pg_trgm` extension (the migrations create it; the role needs the right to). Point `DATABASE_URL` at it and run the migrations (`make db-migrate-remote`). The guarded `revoke` blocks skip the Supabase roles where they do not exist. `make test-portable-schema` proves the schema on plain Postgres.
 - **Auth provider.** The provider must issue JWTs signed with ES256 or RS256, published as a JWKS, with a UUID `sub`. Then:
   0. Tokens: the account deletion asks for a recent sign-in, so the provider's access token must carry the sign-in time as an `auth_time` claim (seconds since the epoch) or as `amr` entries with a `timestamp` (what Supabase issues). A provider with neither makes `DELETE /v1/account` answer 403 `REAUTH_REQUIRED` for every user.
-  1. API: a new adapter of `application.AuthAdmin` in `apps/api/internal/account/internal/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`.
-  2. Mobile: a new `AuthAdapter` and a new `AuthProvider` value with its cases in `initAuth` and `createAuthGateway` (`apps/mobile/lib/auth/infrastructure/auth_factory.dart`); set `AUTH_PROVIDER`, `AUTH_URL`, `AUTH_PUBLIC_KEY` in the build.
+  1. API: a new adapter of `application.AuthAdmin` in `apps/api/internal/account/internal/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value, and a new adapter of `application.Provider` in `apps/api/internal/auth/internal/infrastructure/` with its case in `auth.New`; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`, `AUTH_SECRET_KEY`.
+  2. Mobile: nothing. The app keeps calling `/v1/auth/*`; the users sign in once more.
   3. Users: the user ids are the provider's `sub`; existing rows in `public.users` keep working only if the new provider keeps the same ids. Otherwise the users start empty.
 
 ## What Claude may run

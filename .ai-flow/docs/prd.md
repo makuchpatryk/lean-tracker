@@ -276,7 +276,7 @@
 
 ### FR-001: Registration and login
 - **Implements:** BP-006, BR-001
-- **Description:** The system must support sign-up and sign-in with email + password, Google and Apple through Supabase Auth. The system must require passwords of at least 8 characters. The system must provide password reset by email.
+- **Description:** The system must support sign-up and sign-in with email + password, Google and Apple through the API and Supabase Auth. The system must require passwords of at least 8 characters. The system must provide password reset by email.
 - **Inputs / validation:** email (valid format), password (≥ 8 characters).
 - **Edge cases:** Apple sign-in must be offered on iOS and Android; session must persist across app restarts.
 - **Acceptance criteria:**
@@ -520,8 +520,8 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | server_seq | bigint | yes | default `nextval('sync_seq')` | pull cursor, raised on every write (D-77) |
 
 ## 14. Auth & Access Control
-- **Method:** Supabase Auth (email + password, Google, Apple). The Flutter app signs in through `supabase_flutter`. The Go API must verify the Supabase JWT (signature through project JWKS, `exp`, `aud`) on every request and read `user_id` from `sub`.
-- **Session:** Supabase access token with refresh token stored in secure storage; the app refreshes automatically.
+- **Method:** Supabase Auth (email + password, Google, Apple). The Flutter app signs in through the Go API (`/v1/auth/*`), which calls Supabase Auth; the app never calls it (AD22). At most 10 password attempts per account and 50 per network address in 15 minutes. The Go API must verify the Supabase JWT (signature through project JWKS, `exp`, `aud`) on every request except the public ones (health and the auth routes a signed-out user calls) and read `user_id` from `sub`.
+- **Session:** Supabase access token with refresh token stored in secure storage; the app refreshes it automatically through the API. Only a clear refusal ends the session; without an answer the user stays signed in.
 - **Data access:** Go connects to Postgres as the Supabase `postgres` role (D-62). That role bypasses Row Level Security, so isolation rests on every query on user tables filtering by `user_id` from the JWT. Row Level Security must be enabled on all tables with no policies for `anon` and `authenticated` roles, so direct access through Supabase REST is denied.
 - **Access matrix:**
 | Resource / Action | User (owner) | User (other) |
@@ -534,8 +534,8 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 | Service | Purpose | Data exchanged | Failure handling |
 |---------|---------|----------------|------------------|
 | Open Food Facts | Product data for barcode lookup and name search | Asked live by the API (Search-a-licious for names, the product API for codes), with an in-memory cache (search 1 h, code 24 h), a global brake (30 searches and 80 codes a minute, 5 min pause after HTTP 429) and a budget per user (15 searches and 30 codes a minute, counted in a shared Redis) (FR-007, D-79, security task 13) | The API answers 200 with `off_unavailable = true` when Open Food Facts fails, times out, is braked or the user's budget is used up; the app never calls Open Food Facts |
-| Upstash Redis | Per-user rate limits: sync pushes (20 a minute) and the Open Food Facts budget | Account identifier and a counter that expires within a minute | A push is refused with 503 and the phone retries; Open Food Facts is skipped with `off_unavailable = true` |
-| Supabase Auth | Sign-in, tokens, deletion | Credentials, JWT, admin delete | Errors displayed per UF-001 |
+| Upstash Redis | Rate limits: sync pushes (20 a minute), the Open Food Facts budget and brake, sign-in attempts; started sign-ins (PKCE) | Account identifier and a counter that expires within a minute; for sign-in a hash of the email, the network address (15 minutes) and the data of a started sign-in (10 minutes) | A push is refused with 503 and the phone retries; Open Food Facts is skipped with `off_unavailable = true`; password sign-in works, sign-up, Google, Apple and reset answer 503 |
+| Supabase Auth | Sign-in, tokens, deletion; called by the API only | Credentials, JWT, network address of the user, admin delete | Errors displayed per UF-001 |
 | Google and Apple sign-in | Social login | OAuth tokens via Supabase | Error "Sign-in failed. Try again." |
 
 ## 16. Platforms & UI
@@ -560,7 +560,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 - **Verification:** Manual measurement after deploy.
 
 ### NFR-004: Security
-- **Requirement:** All traffic must use HTTPS. The Supabase service role key must exist only as a Cloud Run environment secret. The app must not contain any secret except the Supabase anon key and URL. Every API endpoint except health check must require a valid JWT.
+- **Requirement:** All traffic must use HTTPS. The Supabase service role key and secret key must exist only as Cloud Run environment secrets. The app must not contain any secret or any Supabase key. Every API endpoint except the health check and the public auth routes (sign-up, sign-in, OAuth start, exchange, refresh, reset) must require a valid JWT. Passwords and tokens that pass through the API must not be stored or logged.
 - **Verification:** Unit tests for the JWT middleware; repository secret scan in CI.
 
 ### NFR-007: Scale
@@ -574,7 +574,7 @@ All tables are in Postgres (hosted on Supabase; the schema needs no Supabase tab
 ## 18. Tech Stack
 | Layer | Choice | Version (if fixed) |
 |-------|--------|--------------------|
-| Frontend | Flutter (Dart), Material 3, `flutter_riverpod` (state), `go_router` (routing), Drift (SQLite), supabase_flutter, `mobile_scanner` (barcode scan) and `app_settings` (opens system settings), local notifications plugin | latest stable at project start |
+| Frontend | Flutter (Dart), Material 3, `flutter_riverpod` (state), `go_router` (routing), Drift (SQLite), `app_links` and `url_launcher` (sign-in links and pages), `mobile_scanner` (barcode scan) and `app_settings` (opens system settings), local notifications plugin | latest stable at project start |
 | Backend | Go REST API on `net/http` (`pgx` for Postgres, `golang-jwt` + `keyfunc` for JWT/JWKS), OpenAPI 3 contract, server generated with `oapi-codegen` (strict std-http), Dart client generated with `swagger_parser` (`dio` + `retrofit`) | latest stable Go at project start |
 | Database | Supabase Postgres (Free plan) + Supabase Auth | — |
 | Hosting / Deployment | Google Cloud Run (Docker container) for the Go API; TestFlight and Google Play internal testing for the app | — |
@@ -604,7 +604,7 @@ Everything in this section is built in M8 (D-61), except the lint and unit-test 
 - **Pipeline on every push and pull request (GitHub Actions):** lint (`make lint`), Go unit tests, Flutter unit tests (`make test`), repository secret scan (`gitleaks` over the whole history, `make secret-scan`, job `secrets`). A failure must block merging into `main`.
 - **API deployment:** a manually triggered GitHub Actions workflow (`workflow_dispatch`) run on `main`. It must execute in this order: (1) run tests, (2) apply SQL migrations from `/apps/api/db/migrations` to the `test` Supabase project, (3) build the Go container image, (4) push the image to a container registry, (5) deploy it to Cloud Run. If any step fails, the workflow must stop and must not execute later steps.
 - **Migrations:** forward-only SQL files, numbered in ascending order, applied by the pipeline with a psql runner (`scripts/migrate-remote.sh`) that records applied files in `public.schema_migrations` and skips them on the next run. A migration must not be edited after it has been applied. The Supabase CLI is not used: the `NNNN_*.sql` file names do not match its timestamp format and it cannot be repeated safely on them (M8 deviation, tech plan Q2).
-- **Secrets:** stored in GitHub Secrets and injected into Cloud Run as environment variables at deploy time. Required secrets: `DATABASE_URL`, `REDIS_URL` (Upstash, rate limits), `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY` (provider-neutral names, AD19; deploy.md lists them). Secrets must not appear in the repository or in workflow logs.
+- **Secrets:** stored in GitHub Secrets and injected into Cloud Run as environment variables at deploy time. Required secrets: `DATABASE_URL`, `REDIS_URL` (Upstash, rate limits), `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`, `AUTH_SECRET_KEY` (provider-neutral names, AD19; deploy.md lists them). Secrets must not appear in the repository or in workflow logs.
 - **Google Cloud access:** the workflow authenticates with a service account JSON key stored in GitHub Secrets. The service account must have only the roles required to deploy to Cloud Run and push images.
 - **Mobile builds:** a manually triggered GitHub Actions workflow that builds the Android app bundle and the iOS archive and uploads them to Google Play internal testing and TestFlight. Signing keys, keystore, passwords and store credentials must be stored in GitHub Secrets.
 - **Rollback:** the API must be rolled back by redeploying a previous container image through the same workflow with an image tag input.
