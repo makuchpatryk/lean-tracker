@@ -1,12 +1,12 @@
 package main
 
 import (
-	"example.com/lean-tracker/apps/api/internal/account"
-	"example.com/lean-tracker/apps/api/internal/auth"
-	"example.com/lean-tracker/apps/api/internal/gen/openapi"
-	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
-	"example.com/lean-tracker/apps/api/internal/products"
-	"example.com/lean-tracker/apps/api/internal/sync"
+	"example.com/lean-tracker/apps/api/gen/openapi"
+	"example.com/lean-tracker/apps/api/modules/account"
+	"example.com/lean-tracker/apps/api/modules/auth"
+	"example.com/lean-tracker/apps/api/modules/products"
+	"example.com/lean-tracker/apps/api/modules/sync"
+	"example.com/lean-tracker/apps/api/platform/httpapi"
 )
 
 // apiServer is the whole generated API: each embedded handler brings its own routes, and the method

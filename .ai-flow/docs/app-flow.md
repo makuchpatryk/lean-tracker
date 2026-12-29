@@ -338,9 +338,9 @@ flowchart TD
 | Add an entry | `apps/mobile/lib/diary/application/add_entry.dart` |
 | Reminders | `apps/mobile/lib/reminders/application/reschedule_reminders.dart` |
 | Sign-out and account deletion | `apps/mobile/lib/sync/application/sign_out.dart`, `account/application/delete_account.dart` |
-| Server sync rules | `apps/api/internal/sync/internal/application/push.go`, `domain/lww.go` |
-| API wiring | `apps/api/cmd/api/main.go`, `apps/api/internal/platform/httpapi/router.go` |
-| Users and deleted accounts (API) | `apps/api/internal/platform/userregistry/`, `apps/api/db/migrations/0000_users.sql` |
+| Server sync rules | `apps/api/modules/sync/application/push.go`, `domain/lww.go` |
+| API wiring | `apps/api/cmd/api/main.go`, `apps/api/platform/httpapi/router.go` |
+| Users and deleted accounts (API) | `apps/api/platform/userregistry/`, `apps/api/db/migrations/0000_users.sql` |
 | Session and sign-in links (phone) | `apps/mobile/lib/auth/infrastructure/api_auth_gateway.dart`, `auth_callback.dart` |
-| Sign-in (API) | `apps/api/internal/auth/` |
-| Auth provider adapters (API) | `apps/api/internal/auth/internal/infrastructure/gotrue/`, `apps/api/internal/account/internal/infrastructure/auth_admin.go` |
+| Sign-in (API) | `apps/api/modules/auth/` |
+| Auth provider adapters (API) | `apps/api/modules/auth/infrastructure/gotrue/`, `apps/api/modules/account/infrastructure/auth_admin.go` |

@@ -89,7 +89,7 @@ The application id is `io.github.makuchpatryk.leantracker`. A store fixes the id
 - `apps/mobile/android/app/src/main/AndroidManifest.xml` (deep link scheme)
 - `apps/mobile/ios/Runner.xcodeproj/project.pbxproj` (6 places, including `RunnerTests`) and `apps/mobile/ios/Runner/Info.plist` (URL name and scheme)
 - `apps/mobile/lib/app/config.dart` (`AppConfig.authCallbackUrl`: `<application id>://auth-callback`)
-- `apps/api/internal/auth/internal/infrastructure/gotrue/gotrue.go` (`callbackURL`, the deep link the API asks the provider to come back to)
+- `apps/api/modules/auth/infrastructure/gotrue/gotrue.go` (`callbackURL`, the deep link the API asks the provider to come back to)
 - `compose.yaml` (`GOTRUE_SITE_URL`, `GOTRUE_URI_ALLOW_LIST`)
 - the hosted Supabase project: Site URL and Redirect URLs (step 2.3)
 
@@ -224,7 +224,7 @@ Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one
 - **Database.** Any Postgres 13+ with the `pg_trgm` extension (the migrations create it; the role needs the right to). Point `DATABASE_URL` at it and run the migrations (`make db-migrate-remote`). The guarded `revoke` blocks skip the Supabase roles where they do not exist. `make test-portable-schema` proves the schema on plain Postgres.
 - **Auth provider.** The provider must issue JWTs signed with ES256 or RS256, published as a JWKS, with a UUID `sub`. Then:
   0. Tokens: the account deletion asks for a recent sign-in, so the provider's access token must carry the sign-in time as an `auth_time` claim (seconds since the epoch) or as `amr` entries with a `timestamp` (what Supabase issues). A provider with neither makes `DELETE /v1/account` answer 403 `REAUTH_REQUIRED` for every user.
-  1. API: a new adapter of `application.AuthAdmin` in `apps/api/internal/account/internal/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value, and a new adapter of `application.Provider` in `apps/api/internal/auth/internal/infrastructure/` with its case in `auth.New`; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`, `AUTH_SECRET_KEY`.
+  1. API: a new adapter of `application.AuthAdmin` in `apps/api/modules/account/infrastructure/` and a new case in `NewAuthAdmin` for its `AUTH_PROVIDER` value, and a new adapter of `application.Provider` in `apps/api/modules/auth/infrastructure/` with its case in `auth.New`; set `AUTH_PROVIDER`, `AUTH_JWKS_URL`, `AUTH_AUDIENCE`, `AUTH_ISSUER` (recommended), `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY`, `AUTH_SECRET_KEY`.
   2. Mobile: nothing. The app keeps calling `/v1/auth/*`; the users sign in once more.
   3. Users: the user ids are the provider's `sub`; existing rows in `public.users` keep working only if the new provider keeps the same ids. Otherwise the users start empty.
 

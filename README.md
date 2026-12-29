@@ -22,14 +22,14 @@
 | Mobile app | Flutter (Android, iOS) | [`apps/mobile`](apps/mobile) |
 | API | Go, owns the OpenAPI contract and SQL migrations | [`apps/api`](apps/api) |
 | Database | PostgreSQL (Docker locally, Supabase hosted) | [`apps/api/db`](apps/api/db) |
-| Rate limits, started sign-ins | Redis (Docker locally, Upstash hosted) | [`apps/api/internal/platform/ratelimit`](apps/api/internal/platform/ratelimit) |
+| Rate limits, started sign-ins | Redis (Docker locally, Upstash hosted) | [`apps/api/platform/ratelimit`](apps/api/platform/ratelimit) |
 | Auth | Supabase Auth (GoTrue) behind the API, a configurable provider | [`apps/auth`](apps/auth) |
 
 ## Repository layout
 
 ```
 apps/
-├── api/        Go API: openapi.yaml (the contract), db/ (migrations), cmd/, internal/
+├── api/        Go API: openapi.yaml (the contract), db/ (migrations), cmd/, modules/, platform/, kernel/, gen/
 ├── auth/       Branded email templates (PL + EN) for the auth stack
 └── mobile/     Flutter app: lib/, android/, ios/, assets/
 .ai-flow/docs/  PRD, architecture, code quality, deploy, privacy policy
@@ -82,7 +82,7 @@ Quick single-package loops:
 
 ```sh
 make test-dart T=test/diary                      # one Dart package, relative to apps/mobile
-make test-go T=./internal/settings/...           # one Go package, relative to apps/api
+make test-go T=./modules/settings/...           # one Go package, relative to apps/api
 ```
 
 > **Contract changes:** edit `apps/api/openapi.yaml`, run `make sync-contract`, then `make gen`. The `check-contract` CI job fails if the mobile copy drifts.
