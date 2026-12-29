@@ -30,6 +30,16 @@ enum ErrorCode {
   reauthRequired('REAUTH_REQUIRED'),
   @JsonValue('SERVICE_UNAVAILABLE')
   serviceUnavailable('SERVICE_UNAVAILABLE'),
+  @JsonValue('WRONG_CREDENTIALS')
+  wrongCredentials('WRONG_CREDENTIALS'),
+  @JsonValue('EMAIL_NOT_CONFIRMED')
+  emailNotConfirmed('EMAIL_NOT_CONFIRMED'),
+  @JsonValue('EMAIL_ALREADY_REGISTERED')
+  emailAlreadyRegistered('EMAIL_ALREADY_REGISTERED'),
+  @JsonValue('AUTH_CODE_INVALID')
+  authCodeInvalid('AUTH_CODE_INVALID'),
+  @JsonValue('AUTH_UNAVAILABLE')
+  authUnavailable('AUTH_UNAVAILABLE'),
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);
 

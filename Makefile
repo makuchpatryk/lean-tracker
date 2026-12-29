@@ -101,11 +101,11 @@ types:
 test-fast:
 	$(FLUTTER_RUN) 'flutter test --no-pub --exclude-tags widget $(FLUTTER_FIX)'
 
-# Write apps/mobile/env/local.json from the root .env (ports, MOBILE_HOST, MOBILE_AUTH_PUBLIC_KEY); see scripts/mobile-env.sh.
+# Write apps/mobile/env/local.json from the root .env (PORT, MOBILE_HOST); see scripts/mobile-env.sh.
 mobile-env:
 	sh scripts/mobile-env.sh
 
-# Run the app on a USB phone: start the backend, forward its ports over the cable and `flutter run`; see scripts/phone.sh.
+# Run the app on a USB phone: start the backend, forward the API port over the cable and `flutter run`; see scripts/phone.sh.
 # `make phone SERIAL=<serial>` picks a phone when several are connected.
 phone: up run-api
 	sh scripts/phone.sh $(SERIAL)
@@ -179,6 +179,8 @@ test-portable-schema:
 	$(call apply-migrations,docker exec -i $(PORTABLE_PG_NAME) psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -f -); \
 	$(GO_RUN) --network host -e REQUIRE_TEST_DB=1 -e 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:$(PORTABLE_PG_PORT)/postgres?sslmode=disable' -e 'TEST_REDIS_URL=redis://localhost:$(REDIS_HOST_PORT)' $(GO_IMAGE) go test -count=1 $(or $(T),./...)
 
-# The API needs the auth admin key: an exported AUTH_ADMIN_KEY wins, otherwise the local service-role token is used.
+# The API needs the auth admin key and the auth secret key: an exported AUTH_ADMIN_KEY or AUTH_SECRET_KEY wins,
+# otherwise the local service-role token is used for both (the local Auth does not check the secret key).
 run-api: service-role-key
-	AUTH_ADMIN_KEY="$${AUTH_ADMIN_KEY:-$$(cat .cache/auth/service-role.jwt)}" docker compose --profile app up --build -d --wait
+	AUTH_ADMIN_KEY="$${AUTH_ADMIN_KEY:-$$(cat .cache/auth/service-role.jwt)}" \
+	AUTH_SECRET_KEY="$${AUTH_SECRET_KEY:-$$(cat .cache/auth/service-role.jwt)}" docker compose --profile app up --build -d --wait

@@ -1,6 +1,6 @@
 import 'auth_gateway.dart';
 
-/// Signs in with Google or Apple through Supabase's browser OAuth (FR-001, PRD D-72).
+/// Signs in with Google or Apple through OAuth in the browser (FR-001, PRD D-72).
 class SignInWithProvider {
   const SignInWithProvider(this._gateway);
 

@@ -22,12 +22,13 @@ type ProductHandler = transport.Handler
 // DB is what the module needs from the database; *pgxpool.Pool satisfies it.
 type DB = infrastructure.DB
 
-// RateLimiter counts the Open Food Facts calls of each user; cmd/api fills it with a shared counter (Redis).
+// RateLimiter counts the Open Food Facts calls of each user and of the whole API; cmd/api fills it with a
+// shared counter (Redis).
 type RateLimiter = application.RateLimiter
 
 // New builds the module from a database handle, an HTTP client for Open Food Facts, a clock, the limiter of
-// the per-user Open Food Facts budget and the optional contact for the User-Agent. The module builds its own adapters (Postgres, the Open Food Facts
-// client behind a cache and a brake) because Go's internal/ rule hides products/internal/infrastructure
+// the calls to Open Food Facts and the optional contact for the User-Agent. The module builds its own
+// adapters (Postgres, the Open Food Facts client behind a cache and a brake) because Go's internal/ rule hides products/internal/infrastructure
 // from cmd/api, which stays the composition root by creating the pool, the client and the clock and
 // passing them in (ARCHITECTURE AD11).
 func New(db DB, httpClient *http.Client, clk clock.Clock, limiter RateLimiter, offContact string) *ProductHandler {

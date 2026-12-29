@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lean_tracker/app/http_client.dart';
+import 'package:lean_tracker/network/missing_token.dart';
 
 import '../support/fakes.dart';
 
@@ -77,6 +78,32 @@ void main() {
     expect((await request('/v1/sync/pull', 401, 'UNAUTHORIZED')).$1, 0);
     expect((await request('/v1/sync/pull', 500, 'ACCOUNT_DELETED')).$1, 0);
   });
+
+  test(
+    'a request without a token is marked, one with a token is not',
+    () async {
+      for (final (token, marked) in [(null, true), ('access', false)]) {
+        final dio = createApiDio(
+          FakeAuthGateway()..token = token,
+          baseUrl: 'http://api.test',
+          onAccountDeleted: () {},
+        )..httpClientAdapter = _FixedAdapter(401, {'code': 'UNAUTHORIZED'});
+
+        await expectLater(
+          dio.get<Object?>('/v1/sync/pull'),
+          throwsA(
+            isA<DioException>()
+                .having(wasWithoutToken, 'marked', marked)
+                .having(
+                  (e) => e.requestOptions.headers['Authorization'],
+                  'header',
+                  token == null ? isNull : 'Bearer access',
+                ),
+          ),
+        );
+      }
+    },
+  );
 
   test('the error still reaches the caller', () async {
     final dio = createApiDio(

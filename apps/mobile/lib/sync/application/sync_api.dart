@@ -29,12 +29,12 @@ final class ApiOk<T> extends ApiResult<T> {
   final T value;
 }
 
-/// No network or a timeout.
+/// No network, a timeout, or a session that could not be refreshed now.
 final class ApiOffline<T> extends ApiResult<T> {
   const ApiOffline();
 }
 
-/// The session is over (401): the user has to sign in again.
+/// The session is over (401 to a request with a token): the user has to sign in again.
 final class ApiUnauthorized<T> extends ApiResult<T> {
   const ApiUnauthorized();
 }

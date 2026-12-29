@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"example.com/lean-tracker/apps/api/internal/account/internal/application"
+	"example.com/lean-tracker/apps/api/internal/kernel/userlock"
 )
 
 // DB is what the repository needs from the database; *pgxpool.Pool satisfies it.
@@ -24,12 +25,6 @@ type UserData struct{ db DB }
 func NewUserData(db DB) *UserData { return &UserData{db: db} }
 
 var _ application.UserData = (*UserData)(nil)
-
-// syncLockSQL takes the per-user advisory lock that every sync push holds for its whole transaction
-// (the same keys as lockSQL in sync/internal/infrastructure; account does not import sync, AD3). A push
-// that is running finishes before the rows go, and a push that starts later waits and then finds the
-// account deleted, so no push can leave rows behind a deletion (BR-016).
-const syncLockSQL = `select pg_advisory_xact_lock(hashtext('lean-tracker/sync'), hashtext($1))`
 
 // deletes lists every table that holds a user's rows with its owner column. Own products go with the
 // rest, shared ones too: a deleted account leaves nothing behind (BR-016). Open Food Facts rows have
@@ -62,8 +57,8 @@ func (u *UserData) IsDeleted(ctx context.Context, userID string) (bool, error) {
 	return deleted, nil
 }
 
-// DeleteAll implements application.UserData: the lock, every delete and the tombstone run in one
-// transaction.
+// DeleteAll implements application.UserData: the user lock (a running sync push finishes first), every
+// delete and the tombstone run in one transaction.
 func (u *UserData) DeleteAll(ctx context.Context, userID string) (err error) {
 	tx, err := u.db.Begin(ctx)
 	if err != nil {
@@ -74,7 +69,7 @@ func (u *UserData) DeleteAll(ctx context.Context, userID string) (err error) {
 			_ = tx.Rollback(ctx)
 		}
 	}()
-	if _, err = tx.Exec(ctx, syncLockSQL, userID); err != nil {
+	if _, err = tx.Exec(ctx, userlock.SQL, userID); err != nil {
 		return fmt.Errorf("lock user: %w", err)
 	}
 	for _, statement := range deletes {

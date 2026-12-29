@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/auth.dart';
 import '../ui/theme.dart';
 import 'app.dart';
 import 'config.dart';
 import 'providers.dart';
 
-/// Starts the app: checks the build-time config, restores the session from secure storage (PKCE
-/// flow, FR-001 criterion 3), then runs [LeanTrackerApp].
+/// Starts the app: checks the build-time config, then runs [LeanTrackerApp]. The auth gateway restores the
+/// session from the secure storage (FR-001 criterion 3); the start screen shows until it has.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   final missing = AppConfig.missingKeys;
@@ -16,7 +15,6 @@ Future<void> bootstrap() async {
     runApp(ConfigErrorApp(missingKeys: missing));
     return;
   }
-  await initAuth(AppConfig.authSettings);
   runApp(
     ProviderScope(overrides: appOverrides(), child: const LeanTrackerApp()),
   );

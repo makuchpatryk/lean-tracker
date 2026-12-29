@@ -21,11 +21,15 @@ class LeanTrackerApp extends ConsumerWidget {
 
   static const supportedLocales = [Locale('en'), Locale('pl')];
 
+  /// Shows a message that belongs to no screen (a sign-in link that failed).
+  static final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _SyncLifecycle(
       child: MaterialApp.router(
         routerConfig: ref.watch(routerProvider),
+        scaffoldMessengerKey: messengerKey,
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         theme: lightTheme(),
         darkTheme: darkTheme(),
@@ -61,6 +65,7 @@ class _SyncLifecycle extends ConsumerStatefulWidget {
 class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
   late final AppLifecycleListener _listener;
   StreamSubscription<void>? _accountGone;
+  StreamSubscription<AuthFailure>? _linkFailures;
 
   @override
   void initState() {
@@ -87,11 +92,23 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle> {
         .read(authGatewayProvider)
         .accountGone
         .listen((_) => ref.read(accountGoneProvider).handle());
+    // A used or expired sign-in link says so on whatever screen the user is; nothing else changes.
+    _linkFailures = ref.read(authGatewayProvider).linkFailures.listen((
+      failure,
+    ) {
+      final messenger = LeanTrackerApp.messengerKey.currentState;
+      if (messenger == null || !messenger.mounted) return;
+      final l10n = AppLocalizations.of(messenger.context);
+      messenger.showSnackBar(
+        SnackBar(content: Text(authFailureText(l10n, failure))),
+      );
+    });
   }
 
   @override
   void dispose() {
     unawaited(_accountGone?.cancel());
+    unawaited(_linkFailures?.cancel());
     _listener.dispose();
     super.dispose();
   }

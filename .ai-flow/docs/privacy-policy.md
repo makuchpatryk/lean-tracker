@@ -21,7 +21,7 @@ The app is a private project of **{{CONTACT_NAME}}**, who decides why and how yo
 
 | Data | Why | Where it is kept |
 | --- | --- | --- |
-| Email address and password, or the Google / Apple account identifier you sign in with | To create your account and sign you in | Supabase Auth (hosted). The password is stored as a hash; the app never sees it after sign-in. |
+| Email address and password, or the Google / Apple account identifier you sign in with | To create your account and sign you in | Supabase Auth (hosted). Your password goes through our server (Google Cloud) to Supabase each time you sign in; our server does not store or log it. Supabase stores it as a hash. |
 | Daily goals (kcal, protein, fat, carbohydrates) | To show what is left for the day | Your phone, and the server for sync |
 | Diary entries: the product name, brand, nutrition values, quantity, meal, date | To keep your food diary and the weekly summary | Your phone, and the server for sync |
 | Your own products, favorites and recently used products | To add food quickly | Your phone, and the server for sync. An own product is private unless you mark it as shared; a shared product is visible to other users of the app (name, brand, nutrition values, barcode). |
@@ -29,12 +29,14 @@ The app is a private project of **{{CONTACT_NAME}}**, who decides why and how yo
 | Barcode scans | To find a product | The camera image is processed on the phone and is **not stored or sent**. Only the barcode number is sent to the server to look the product up. |
 | Technical data of requests (IP address, time) | To run and protect the service | Logs of the hosting providers (Google Cloud, Supabase) for a limited time |
 | Request counters per account (your account identifier and a count) | To limit how often one account can sync or search, so one account cannot slow the service for the others | Upstash (EU); a counter expires within a minute |
+| Sign-in attempts: your network (IP) address, a hash of your email address and a count | To stop someone from guessing passwords | Upstash (EU); expires within 15 minutes |
+| A started sign-in with Google, Apple or a link from an email: random keys, without your name or email | To make sure that a sign-in link works only on the phone that asked for it | Upstash (EU); deleted when the link is used, at most after 10 minutes |
 
 The app has **no analytics, no advertising, no tracking and no third-party SDKs that collect data**. Product data comes from Open Food Facts (open database, ODbL). When you search by name or scan a barcode, our server asks Open Food Facts for it: the server sends the words you typed (from 3 characters on) and the barcode, and nothing that identifies you or your account; the request leaves our server, not your phone. Products the server gets back are kept on your phone, in a cache of up to 10 000 products, for offline use; the server does not store them. The cache is deleted when you sign out or delete your account.
 
 ### Who processes the data
 
-- **Supabase** (database and sign-in), **Google Cloud Run** (the API), **Upstash** (a Redis service in the EU that counts requests per account to protect the service from abuse; it holds your account identifier and a counter that expires within a minute, and none of your diary, products or goals), **Google** or **Apple** if you choose to sign in with them.
+- **Supabase** (database and sign-in; it also gets your IP address from our server, to limit sign-in attempts), **Google Cloud Run** (the API), **Upstash** (a Redis service in the EU that counts requests and sign-in attempts to protect the service from abuse and keeps a started sign-in for up to 10 minutes; it holds your account identifier, or for sign-in your IP address and a hash of your email, with counters that expire within 15 minutes, and none of your diary, products or goals), **Google** or **Apple** if you choose to sign in with them.
 - **Open Food Facts** (a non-profit open food database) receives the search words and barcodes you look up, from our server, without your identity.
 - Data is not sold and not given to anyone else.
 
@@ -63,7 +65,7 @@ Aplikacja jest prywatnym projektem: **{{CONTACT_NAME}}** decyduje, po co i jak p
 
 | Dane | Po co | Gdzie są przechowywane |
 | --- | --- | --- |
-| Adres e-mail i hasło albo identyfikator konta Google / Apple, którym się logujesz | Założenie konta i logowanie | Supabase Auth (hosting). Hasło jest przechowywane jako skrót; aplikacja nie widzi go po zalogowaniu. |
+| Adres e-mail i hasło albo identyfikator konta Google / Apple, którym się logujesz | Założenie konta i logowanie | Supabase Auth (hosting). Przy każdym logowaniu hasło przechodzi przez nasz serwer (Google Cloud) do Supabase; nasz serwer go nie zapisuje ani nie loguje. Supabase przechowuje je jako skrót. |
 | Dzienne cele (kcal, białko, tłuszcz, węglowodany) | Pokazanie, ile zostało do końca dnia | Telefon oraz serwer (synchronizacja) |
 | Wpisy w dzienniku: nazwa produktu, marka, wartości odżywcze, ilość, posiłek, data | Prowadzenie dziennika i tygodniowe podsumowanie | Telefon oraz serwer (synchronizacja) |
 | Własne produkty, ulubione i ostatnio używane | Szybkie dodawanie jedzenia | Telefon oraz serwer (synchronizacja). Własny produkt jest prywatny, dopóki go nie udostępnisz; udostępniony produkt widzą inni użytkownicy aplikacji (nazwa, marka, wartości odżywcze, kod kreskowy). |
@@ -71,12 +73,14 @@ Aplikacja jest prywatnym projektem: **{{CONTACT_NAME}}** decyduje, po co i jak p
 | Skany kodów kreskowych | Znalezienie produktu | Obraz z kamery jest przetwarzany na telefonie i **nie jest zapisywany ani wysyłany**. Na serwer trafia tylko numer kodu, aby wyszukać produkt. |
 | Dane techniczne żądań (adres IP, czas) | Działanie i ochrona usługi | Logi dostawców hostingu (Google Cloud, Supabase) przez ograniczony czas |
 | Liczniki żądań na konto (identyfikator konta i liczba) | Ograniczenie, jak często jedno konto może synchronizować lub wyszukiwać, aby jedno konto nie spowalniało usługi innym | Upstash (UE); licznik wygasa w ciągu minuty |
+| Próby logowania: adres sieciowy (IP), skrót adresu e-mail i liczba prób | Ochrona przed zgadywaniem haseł | Upstash (UE); wygasa w ciągu 15 minut |
+| Rozpoczęte logowanie przez Google, Apple lub link z e-maila: losowe klucze, bez imienia i adresu e-mail | Pewność, że link do logowania zadziała tylko na telefonie, który o niego poprosił | Upstash (UE); usuwane po użyciu linku, najpóźniej po 10 minutach |
 
 Aplikacja **nie ma analityki, reklam, śledzenia ani zewnętrznych SDK zbierających dane**. Dane o produktach pochodzą z Open Food Facts (otwarta baza, licencja ODbL). Gdy szukasz po nazwie albo skanujesz kod kreskowy, nasz serwer pyta o nie Open Food Facts: wysyła wpisane przez Ciebie słowa (od 3 znaków) i kod kreskowy, bez niczego, co identyfikuje Ciebie lub Twoje konto; zapytanie wychodzi z naszego serwera, nie z telefonu. Produkty, które serwer dostanie z powrotem, zostają na telefonie w pamięci podręcznej do 10 000 produktów, do pracy offline; serwer ich nie przechowuje. Pamięć podręczna jest usuwana, gdy się wylogujesz lub usuniesz konto.
 
 ### Kto przetwarza dane
 
-- **Supabase** (baza danych i logowanie), **Google Cloud Run** (API), **Upstash** (usługa Redis w UE, która zlicza żądania na konto, aby chronić usługę przed nadużyciami; przechowuje identyfikator Twojego konta i licznik wygasający w ciągu minuty, a nie Twój dziennik, produkty ani cele), a po wybraniu logowania także **Google** lub **Apple**.
+- **Supabase** (baza danych i logowanie; dostaje też od naszego serwera Twój adres IP, aby ograniczać próby logowania), **Google Cloud Run** (API), **Upstash** (usługa Redis w UE, która zlicza żądania i próby logowania, aby chronić usługę przed nadużyciami, i przechowuje rozpoczęte logowanie do 10 minut; ma identyfikator Twojego konta, a przy logowaniu adres IP i skrót adresu e-mail, z licznikami wygasającymi w ciągu 15 minut, a nie Twój dziennik, produkty ani cele), a po wybraniu logowania także **Google** lub **Apple**.
 - **Open Food Facts** (otwarta baza produktów spożywczych, fundacja non-profit) otrzymuje od naszego serwera wpisane przez Ciebie frazy i kody kreskowe, bez Twojej tożsamości.
 - Dane nie są sprzedawane ani przekazywane nikomu innemu.
 

@@ -41,44 +41,63 @@ func (f *fakeCatalog) ByBarcode(context.Context, string) (*domain.Product, error
 
 const offUser = "user-a"
 
-// fakeBudget is a RateLimiter that counts calls per key without a window (a test fixes the time with the
-// guard's clock only) and records what it was asked.
-type fakeBudget struct {
+// sharedLimiter stands in for the Redis limiter: fixed windows and expiring values that follow the test's
+// clock. Two guards given the same one behave like two instances of the API.
+type sharedLimiter struct {
+	clk     *manualClock
 	counts  map[string]int
-	asked   []string
+	expires map[string]time.Time
 	limits  map[string]int
 	windows map[time.Duration]bool
+	asked   []string
 	err     error
 }
 
-func (b *fakeBudget) Allow(_ context.Context, key string, limit int, window time.Duration) (bool, error) {
-	if b.counts == nil {
-		b.counts, b.limits, b.windows = map[string]int{}, map[string]int{}, map[time.Duration]bool{}
-	}
-	b.asked = append(b.asked, key)
-	b.limits[key] = limit
-	b.windows[window] = true
-	if b.err != nil {
-		return false, b.err
-	}
-	b.counts[key]++
-	return b.counts[key] <= limit, nil
+func newSharedLimiter(clk *manualClock) *sharedLimiter {
+	return &sharedLimiter{clk: clk, counts: map[string]int{}, expires: map[string]time.Time{}, limits: map[string]int{}, windows: map[time.Duration]bool{}}
 }
 
-// allowAll is a RateLimiter with an unlimited budget, for tests of the cache and the global brake.
-type allowAll struct{}
+func (l *sharedLimiter) live(key string) bool { return l.clk.now.Before(l.expires[key]) }
 
-func (allowAll) Allow(context.Context, string, int, time.Duration) (bool, error) { return true, nil }
+func (l *sharedLimiter) Allow(_ context.Context, key string, limit int, window time.Duration) (bool, error) {
+	l.asked = append(l.asked, key)
+	l.limits[key] = limit
+	l.windows[window] = true
+	if l.err != nil {
+		return false, l.err
+	}
+	if !l.live(key) {
+		l.counts[key], l.expires[key] = 0, l.clk.now.Add(window)
+	}
+	l.counts[key]++
+	return l.counts[key] <= limit, nil
+}
+
+func (l *sharedLimiter) Put(_ context.Context, key, _ string, ttl time.Duration) (bool, error) {
+	if l.err != nil {
+		return false, l.err
+	}
+	if l.live(key) {
+		return false, nil
+	}
+	l.expires[key] = l.clk.now.Add(ttl)
+	return true, nil
+}
+
+func (l *sharedLimiter) Has(_ context.Context, key string) (bool, error) {
+	return l.err == nil && l.live(key), l.err
+}
 
 func newGuard() (*infrastructure.OFFGuard, *fakeCatalog, *manualClock) {
 	catalog := &fakeCatalog{}
 	clk := &manualClock{now: offNow}
-	return infrastructure.NewOFFGuard(catalog, allowAll{}, clk), catalog, clk
+	return infrastructure.NewOFFGuard(catalog, newSharedLimiter(clk), clk), catalog, clk
 }
 
-func newBudgetedGuard() (*infrastructure.OFFGuard, *fakeCatalog, *fakeBudget) {
-	catalog, budget := &fakeCatalog{}, &fakeBudget{}
-	return infrastructure.NewOFFGuard(catalog, budget, &manualClock{now: offNow}), catalog, budget
+func newBudgetedGuard() (*infrastructure.OFFGuard, *fakeCatalog, *sharedLimiter) {
+	catalog, clk := &fakeCatalog{}, &manualClock{now: offNow}
+	budget := newSharedLimiter(clk)
+	return infrastructure.NewOFFGuard(catalog, budget, clk), catalog, budget
 }
 
 func TestOFFGuardServesRepeatedSearchFromCache(t *testing.T) {
@@ -127,7 +146,8 @@ func TestOFFGuardCachesBarcodeForADayIncludingMissingProducts(t *testing.T) {
 
 func TestOFFGuardDropsTheLeastRecentlyUsedAnswer(t *testing.T) {
 	catalog := &fakeCatalog{}
-	guard := infrastructure.NewOFFGuard(catalog, allowAll{}, &manualClock{now: offNow}).WithCacheLimit(2)
+	clk := &manualClock{now: offNow}
+	guard := infrastructure.NewOFFGuard(catalog, newSharedLimiter(clk), clk).WithCacheLimit(2)
 	ctx := context.Background()
 	_, _ = guard.ByBarcode(ctx, offUser, "11111111")
 	_, _ = guard.ByBarcode(ctx, offUser, "22222222")
@@ -242,8 +262,8 @@ func TestOFFGuardChargesNoBudgetForACachedAnswer(t *testing.T) { // SEC2
 		}
 	}
 
-	if len(budget.asked) != 1 {
-		t.Fatalf("budget asked %d times for one real call and 39 cache hits; want 1", len(budget.asked))
+	if len(budget.asked) != 2 { // the user's budget and the global brake
+		t.Fatalf("limiter asked %d times for one real call and 39 cache hits; want 2", len(budget.asked))
 	}
 }
 
@@ -292,6 +312,30 @@ func TestOFFGuardPausesFiveMinutesAfter429(t *testing.T) {
 	clk.advance(2 * time.Minute)
 	if _, err := guard.Search(ctx, offUser, "other"); err != nil {
 		t.Errorf("after the pause the search must go: %v", err)
+	}
+}
+
+func TestOFFGuardSharesTheBrakeAndThePauseBetweenInstances(t *testing.T) { // task 17
+	clk := &manualClock{now: offNow}
+	limiter := newSharedLimiter(clk)
+	catalogA, catalogB := &fakeCatalog{}, &fakeCatalog{}
+	a, b := infrastructure.NewOFFGuard(catalogA, limiter, clk), infrastructure.NewOFFGuard(catalogB, limiter, clk)
+	ctx := context.Background()
+	for i := 0; i < 30; i++ {
+		if _, err := a.Search(ctx, fmt.Sprintf("user-%d", i), fmt.Sprintf("query %d", i)); err != nil {
+			t.Fatalf("search %d: %v", i, err)
+		}
+	}
+
+	if _, err := b.Search(ctx, "user-b", "skyr"); !errors.Is(err, application.ErrOFFUnavailable) || catalogB.searches != 0 {
+		t.Fatalf("31st search on another instance: err = %v, asked %d times; want ErrOFFUnavailable and 0", err, catalogB.searches)
+	}
+
+	catalogA.err = infrastructure.ErrOFFRateLimited
+	_, _ = a.ByBarcode(ctx, offUser, "11111111")
+	clk.advance(2 * time.Minute)
+	if _, err := b.ByBarcode(ctx, offUser, "22222222"); !errors.Is(err, application.ErrOFFUnavailable) || catalogB.codes != 0 {
+		t.Errorf("during the pause of another instance: err = %v, asked %d times; want ErrOFFUnavailable and 0", err, catalogB.codes)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"example.com/lean-tracker/apps/api/internal/account/internal/infrastructure"
+	"example.com/lean-tracker/apps/api/internal/kernel/userlock"
 	"example.com/lean-tracker/apps/api/internal/platform/testdb"
 )
 
@@ -222,6 +223,56 @@ func TestDeleteAllOfAUserWithoutARowMarksTheAccountDeleted(t *testing.T) {
 
 	if deletedAt(t, pool, user) == nil {
 		t.Fatal("deleted_at is null, want the account marked deleted")
+	}
+}
+
+// waitForLockWaiter returns once a session of the database waits for an advisory lock.
+func waitForLockWaiter(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for {
+		var waiting bool
+		err := pool.QueryRow(ctx, `select exists (select 1 from pg_locks l join pg_database d on d.oid = l.database
+		  where d.datname = current_database() and l.locktype = 'advisory' and not l.granted)`).Scan(&waiting)
+		if err != nil {
+			t.Fatalf("nobody waits for the user lock: %v", err)
+		}
+		if waiting {
+			return
+		}
+	}
+}
+
+func TestDeleteAllWaitsForARunningSyncAndLeavesNoneOfItsRows(t *testing.T) { // BR-016
+	pool := freshDatabase(t)
+	user := newUser(t, pool)
+	ctx := context.Background()
+	push, err := pool.Begin(ctx) // stands in for a sync push: it holds the same lock
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = push.Rollback(ctx) }()
+	if _, err := push.Exec(ctx, userlock.SQL, user); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- infrastructure.NewUserData(pool).DeleteAll(ctx, user) }()
+	waitForLockWaiter(t, pool)
+
+	if _, err := push.Exec(ctx, `insert into public.meals (user_id, id, name, position, updated_at)
+	  values ($1::uuid, 'breakfast', null, 0, now())`, user); err != nil {
+		t.Fatal(err)
+	}
+	if err := push.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil {
+		t.Fatalf("DeleteAll() = %v", err)
+	}
+	if got := countRows(t, pool, user); got != 0 {
+		t.Errorf("rows left behind the deletion = %d, want 0", got)
 	}
 }
 

@@ -1,4 +1,4 @@
-/// A syntactically valid email address, trimmed (FR-001). Whether it is registered is Supabase's call.
+/// A syntactically valid email address, trimmed (FR-001). Whether it is registered is the server's call.
 final class Email {
   const Email._(this.value);
 

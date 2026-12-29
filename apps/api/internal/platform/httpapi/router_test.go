@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/golang-jwt/jwt/v5"
 
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
@@ -45,6 +46,10 @@ func (testAPI) DeleteAccount(context.Context, openapi.DeleteAccountRequestObject
 	return openapi.DeleteAccount204Response{}, nil
 }
 
+func (testAPI) AuthSignIn(context.Context, openapi.AuthSignInRequestObject) (openapi.AuthSignInResponseObject, error) {
+	return openapi.AuthSignIn200JSONResponse{}, nil
+}
+
 // fakeUsers is the user registry with a fixed answer: every user is active, or every account deleted.
 type fakeUsers struct{ active bool }
 
@@ -72,7 +77,7 @@ func newRouterFor(t *testing.T, users userregistry.Users) (handler http.Handler,
 	return httpapi.NewHandler(verifier, users, newTestAPI(fakePinger{})), valid
 }
 
-func TestRouterRequiresJWTOnEverythingExceptHealth(t *testing.T) { // NFR-004, M1 definition of done
+func TestRouterRequiresJWTOnPrivateAndUnknownPaths(t *testing.T) { // NFR-004, M1 definition of done
 	jwksURL, sign := jwttest.NewIssuer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -122,6 +127,67 @@ func TestRouterRequiresJWTOnEverythingExceptHealth(t *testing.T) { // NFR-004, M
 
 			if rec.Code != tt.want {
 				t.Fatalf("%s %s = %d, want %d", tt.method, tt.path, rec.Code, tt.want)
+			}
+		})
+	}
+}
+
+// noUsers fails the test when the user registry is asked.
+type noUsers struct{ t *testing.T }
+
+func (n noUsers) Ensure(context.Context, string) (bool, error) {
+	n.t.Error("the user registry was asked on a public route")
+	return true, nil
+}
+
+// TestRouterOpensExactlyThePublicRoutesOfTheContract calls every operation without a token: the ones with
+// `security: []` pass the gate, the rest answer 401. An empty body stops an auth route at 400, before a handler.
+func TestRouterOpensExactlyThePublicRoutesOfTheContract(t *testing.T) { // NFR-004, AD22
+	doc, err := openapi3.NewLoader().LoadFromFile("../../../openapi.yaml")
+	if err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	handler, _ := newRouterFor(t, noUsers{t})
+	public := 0
+	for path, item := range doc.Paths.Map() {
+		for method, operation := range item.Operations() {
+			isPublic := operation.Security != nil && len(*operation.Security) == 0
+			if isPublic {
+				public++
+			}
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, path, nil))
+
+			if open := rec.Code != http.StatusUnauthorized; open != isPublic {
+				t.Errorf("%s %s without a token = %d, public in the contract = %v", method, path, rec.Code, isPublic)
+			}
+		}
+	}
+	if public != 7 {
+		t.Errorf("public operations = %d, want health and 6 auth routes", public)
+	}
+}
+
+func TestRouterRefusesAnAuthBodyOverTheLimit(t *testing.T) {
+	handler, _ := newRouter(t)
+	for _, tc := range []struct {
+		name string
+		body string
+		want int
+	}{
+		{"over the limit", `{"email":"` + strings.Repeat("x", limits.AuthBodyMaxBytes) + `","password":"p"}`, http.StatusBadRequest},
+		{"small body", `{"email":"a@b.co","password":"password"}`, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/auth/sign-in", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
 			}
 		})
 	}

@@ -16,7 +16,7 @@ import 'package:lean_tracker/kernel/uuid.dart';
 import 'package:lean_tracker/settings/settings.dart';
 import 'package:lean_tracker/summary/application/week_summary.dart';
 
-/// Records calls and answers with [result]. [emit] plays the part of the SDK's status stream.
+/// Records calls and answers with [result]. [emit] plays a change of the status.
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({
     AuthStatus initial = AuthStatus.signedOut,
@@ -44,8 +44,11 @@ class FakeAuthGateway implements AuthGateway {
   @override
   AuthStatus get current => _current;
 
+  /// The access token of the session, or null when there is none.
+  String? token;
+
   @override
-  Future<String?> accessToken() async => null;
+  Future<String?> accessToken() async => token;
 
   @override
   ReauthMethod? reauthMethod = ReauthMethod.password;
@@ -57,6 +60,14 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   Stream<void> get accountGone => _accountGone.stream;
+
+  final _linkFailures = StreamController<AuthFailure>.broadcast();
+
+  /// Plays a sign-in link that did not work.
+  void emitLinkFailure(AuthFailure failure) => _linkFailures.add(failure);
+
+  @override
+  Stream<AuthFailure> get linkFailures => _linkFailures.stream;
 
   /// What re-authentication answers.
   AuthResult reauthResult = const AuthOk();

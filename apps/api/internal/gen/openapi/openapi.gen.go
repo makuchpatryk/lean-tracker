@@ -17,6 +17,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AuthFlow.
+const (
+	AuthFlowReauth   AuthFlow = "reauth"
+	AuthFlowRecovery AuthFlow = "recovery"
+	AuthFlowSignin   AuthFlow = "signin"
+	AuthFlowSignup   AuthFlow = "signup"
+)
+
+// Valid indicates whether the value is a known member of the AuthFlow enum.
+func (e AuthFlow) Valid() bool {
+	switch e {
+	case AuthFlowReauth:
+		return true
+	case AuthFlowRecovery:
+		return true
+	case AuthFlowSignin:
+		return true
+	case AuthFlowSignup:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BaseUnit.
 const (
 	BaseUnitG  BaseUnit = "g"
@@ -37,18 +61,23 @@ func (e BaseUnit) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeACCOUNTDELETED      ErrorCode = "ACCOUNT_DELETED"
-	ErrorCodeACCOUNTDELETEFAILED ErrorCode = "ACCOUNT_DELETE_FAILED"
-	ErrorCodeDUPLICATEBARCODE    ErrorCode = "DUPLICATE_BARCODE"
-	ErrorCodeFORBIDDEN           ErrorCode = "FORBIDDEN"
-	ErrorCodeINTERNALERROR       ErrorCode = "INTERNAL_ERROR"
-	ErrorCodePRODUCTNOTFOUND     ErrorCode = "PRODUCT_NOT_FOUND"
-	ErrorCodeQUOTAEXCEEDED       ErrorCode = "QUOTA_EXCEEDED"
-	ErrorCodeRATELIMITED         ErrorCode = "RATE_LIMITED"
-	ErrorCodeREAUTHREQUIRED      ErrorCode = "REAUTH_REQUIRED"
-	ErrorCodeSERVICEUNAVAILABLE  ErrorCode = "SERVICE_UNAVAILABLE"
-	ErrorCodeUNAUTHORIZED        ErrorCode = "UNAUTHORIZED"
-	ErrorCodeVALIDATIONERROR     ErrorCode = "VALIDATION_ERROR"
+	ErrorCodeACCOUNTDELETED         ErrorCode = "ACCOUNT_DELETED"
+	ErrorCodeACCOUNTDELETEFAILED    ErrorCode = "ACCOUNT_DELETE_FAILED"
+	ErrorCodeAUTHCODEINVALID        ErrorCode = "AUTH_CODE_INVALID"
+	ErrorCodeAUTHUNAVAILABLE        ErrorCode = "AUTH_UNAVAILABLE"
+	ErrorCodeDUPLICATEBARCODE       ErrorCode = "DUPLICATE_BARCODE"
+	ErrorCodeEMAILALREADYREGISTERED ErrorCode = "EMAIL_ALREADY_REGISTERED"
+	ErrorCodeEMAILNOTCONFIRMED      ErrorCode = "EMAIL_NOT_CONFIRMED"
+	ErrorCodeFORBIDDEN              ErrorCode = "FORBIDDEN"
+	ErrorCodeINTERNALERROR          ErrorCode = "INTERNAL_ERROR"
+	ErrorCodePRODUCTNOTFOUND        ErrorCode = "PRODUCT_NOT_FOUND"
+	ErrorCodeQUOTAEXCEEDED          ErrorCode = "QUOTA_EXCEEDED"
+	ErrorCodeRATELIMITED            ErrorCode = "RATE_LIMITED"
+	ErrorCodeREAUTHREQUIRED         ErrorCode = "REAUTH_REQUIRED"
+	ErrorCodeSERVICEUNAVAILABLE     ErrorCode = "SERVICE_UNAVAILABLE"
+	ErrorCodeUNAUTHORIZED           ErrorCode = "UNAUTHORIZED"
+	ErrorCodeVALIDATIONERROR        ErrorCode = "VALIDATION_ERROR"
+	ErrorCodeWRONGCREDENTIALS       ErrorCode = "WRONG_CREDENTIALS"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -58,7 +87,15 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeACCOUNTDELETEFAILED:
 		return true
+	case ErrorCodeAUTHCODEINVALID:
+		return true
+	case ErrorCodeAUTHUNAVAILABLE:
+		return true
 	case ErrorCodeDUPLICATEBARCODE:
+		return true
+	case ErrorCodeEMAILALREADYREGISTERED:
+		return true
+	case ErrorCodeEMAILNOTCONFIRMED:
 		return true
 	case ErrorCodeFORBIDDEN:
 		return true
@@ -77,6 +114,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeUNAUTHORIZED:
 		return true
 	case ErrorCodeVALIDATIONERROR:
+		return true
+	case ErrorCodeWRONGCREDENTIALS:
 		return true
 	default:
 		return false
@@ -101,6 +140,42 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for OauthProvider.
+const (
+	OauthProviderApple  OauthProvider = "apple"
+	OauthProviderGoogle OauthProvider = "google"
+)
+
+// Valid indicates whether the value is a known member of the OauthProvider enum.
+func (e OauthProvider) Valid() bool {
+	switch e {
+	case OauthProviderApple:
+		return true
+	case OauthProviderGoogle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OauthPurpose.
+const (
+	OauthPurposeReauth OauthPurpose = "reauth"
+	OauthPurposeSignin OauthPurpose = "signin"
+)
+
+// Valid indicates whether the value is a known member of the OauthPurpose enum.
+func (e OauthPurpose) Valid() bool {
+	switch e {
+	case OauthPurposeReauth:
+		return true
+	case OauthPurposeSignin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProductSource.
 const (
 	ProductSourceOff ProductSource = "off"
@@ -113,6 +188,27 @@ func (e ProductSource) Valid() bool {
 	case ProductSourceOff:
 		return true
 	case ProductSourceOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReauthMethod.
+const (
+	ReauthMethodApple    ReauthMethod = "apple"
+	ReauthMethodGoogle   ReauthMethod = "google"
+	ReauthMethodPassword ReauthMethod = "password"
+)
+
+// Valid indicates whether the value is a known member of the ReauthMethod enum.
+func (e ReauthMethod) Valid() bool {
+	switch e {
+	case ReauthMethodApple:
+		return true
+	case ReauthMethodGoogle:
+		return true
+	case ReauthMethodPassword:
 		return true
 	default:
 		return false
@@ -191,6 +287,60 @@ func (e SyncRejectionCode) Valid() bool {
 	}
 }
 
+// AuthExchange defines model for AuthExchange.
+type AuthExchange struct {
+	Code      string `json:"code"`
+	DeviceKey string `json:"device_key"`
+	State     string `json:"state"`
+}
+
+// AuthFlow What the exchanged link was for. After recovery the app asks for a new password.
+type AuthFlow string
+
+// AuthNewPassword defines model for AuthNewPassword.
+type AuthNewPassword struct {
+	Password string `json:"password"`
+}
+
+// AuthOauthStart defines model for AuthOauthStart.
+type AuthOauthStart struct {
+	DeviceKey string        `json:"device_key"`
+	Provider  OauthProvider `json:"provider"`
+	Purpose   OauthPurpose  `json:"purpose"`
+}
+
+// AuthRefresh defines model for AuthRefresh.
+type AuthRefresh struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+// AuthReset defines model for AuthReset.
+type AuthReset struct {
+	DeviceKey string `json:"device_key"`
+	Email     string `json:"email"`
+}
+
+// AuthSignIn defines model for AuthSignIn.
+type AuthSignIn struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// AuthSignUp defines model for AuthSignUp.
+type AuthSignUp struct {
+	// DeviceKey Random secret of this app installation. Only the device that started a flow can finish it.
+	DeviceKey string `json:"device_key"`
+	Email     string `json:"email"`
+
+	// Password The auth provider decides the shortest password.
+	Password string `json:"password"`
+}
+
+// AuthStarted defines model for AuthStarted.
+type AuthStarted struct {
+	Url string `json:"url"`
+}
+
 // BaseUnit defines model for BaseUnit.
 type BaseUnit string
 
@@ -203,6 +353,15 @@ type Error struct {
 // ErrorCode defines model for ErrorCode.
 type ErrorCode string
 
+// ExchangeResult defines model for ExchangeResult.
+type ExchangeResult struct {
+	// Flow What the exchanged link was for. After recovery the app asks for a new password.
+	Flow AuthFlow `json:"flow"`
+
+	// Session The tokens of a signed-in user. Never logged and never stored by the API.
+	Session Session `json:"session"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -210,6 +369,12 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// OauthProvider defines model for OauthProvider.
+type OauthProvider string
+
+// OauthPurpose defines model for OauthPurpose.
+type OauthPurpose string
 
 // Product defines model for Product.
 type Product struct {
@@ -241,6 +406,29 @@ type ProductList struct {
 
 // ProductSource defines model for ProductSource.
 type ProductSource string
+
+// ReauthMethod How the user proves who they are again before the account is deleted (FR-016).
+type ReauthMethod string
+
+// Session The tokens of a signed-in user. Never logged and never stored by the API.
+type Session struct {
+	AccessToken string  `json:"access_token"`
+	Email       *string `json:"email"`
+
+	// ExpiresAt When the access token expires.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// ReauthMethod How the user proves who they are again before the account is deleted (FR-016).
+	ReauthMethod ReauthMethod       `json:"reauth_method"`
+	RefreshToken string             `json:"refresh_token"`
+	UserId       openapi_types.UUID `json:"user_id"`
+}
+
+// SignUpResult defines model for SignUpResult.
+type SignUpResult struct {
+	// Session The tokens of a signed-in user. Never logged and never stored by the API.
+	Session *Session `json:"session,omitempty"`
+}
 
 // SyncChanges defines model for SyncChanges.
 type SyncChanges struct {
@@ -395,6 +583,15 @@ type SyncSettings struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// AuthInvalid defines model for AuthInvalid.
+type AuthInvalid = Error
+
+// AuthRateLimited defines model for AuthRateLimited.
+type AuthRateLimited = Error
+
+// AuthUnavailable defines model for AuthUnavailable.
+type AuthUnavailable = Error
+
 // InternalError defines model for InternalError.
 type InternalError = Error
 
@@ -426,6 +623,27 @@ type SyncPullParams struct {
 	EntriesFrom *string `form:"entries_from,omitempty" json:"entries_from,omitempty"`
 }
 
+// AuthExchangeJSONRequestBody defines body for AuthExchange for application/json ContentType.
+type AuthExchangeJSONRequestBody = AuthExchange
+
+// AuthOauthStartJSONRequestBody defines body for AuthOauthStart for application/json ContentType.
+type AuthOauthStartJSONRequestBody = AuthOauthStart
+
+// AuthSetPasswordJSONRequestBody defines body for AuthSetPassword for application/json ContentType.
+type AuthSetPasswordJSONRequestBody = AuthNewPassword
+
+// AuthRefreshJSONRequestBody defines body for AuthRefresh for application/json ContentType.
+type AuthRefreshJSONRequestBody = AuthRefresh
+
+// AuthResetJSONRequestBody defines body for AuthReset for application/json ContentType.
+type AuthResetJSONRequestBody = AuthReset
+
+// AuthSignInJSONRequestBody defines body for AuthSignIn for application/json ContentType.
+type AuthSignInJSONRequestBody = AuthSignIn
+
+// AuthSignUpJSONRequestBody defines body for AuthSignUp for application/json ContentType.
+type AuthSignUpJSONRequestBody = AuthSignUp
+
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody = SyncPush
 
@@ -434,7 +652,31 @@ type ServerInterface interface {
 	// DeleteAccount Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
 	// (DELETE /v1/account)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
-	// GetHealth Liveness and database ping. The only public route.
+	// AuthExchange Exchange the code of a sign-in link for a session, once (FR-001).
+	// (POST /v1/auth/exchange)
+	AuthExchange(w http.ResponseWriter, r *http.Request)
+	// AuthOauthStart Start a Google or Apple sign-in; the app opens the returned address in the browser (FR-001).
+	// (POST /v1/auth/oauth/start)
+	AuthOauthStart(w http.ResponseWriter, r *http.Request)
+	// AuthSetPassword Set a new password for the caller (FR-001).
+	// (PUT /v1/auth/password)
+	AuthSetPassword(w http.ResponseWriter, r *http.Request)
+	// AuthRefresh Exchange a refresh token for a new session.
+	// (POST /v1/auth/refresh)
+	AuthRefresh(w http.ResponseWriter, r *http.Request)
+	// AuthReset Send the password reset email (FR-001).
+	// (POST /v1/auth/reset)
+	AuthReset(w http.ResponseWriter, r *http.Request)
+	// AuthSignIn Sign in with email and password (FR-001).
+	// (POST /v1/auth/sign-in)
+	AuthSignIn(w http.ResponseWriter, r *http.Request)
+	// AuthSignOut End the session of the caller's token; other devices stay signed in.
+	// (POST /v1/auth/sign-out)
+	AuthSignOut(w http.ResponseWriter, r *http.Request)
+	// AuthSignUp Create an account with email and password (FR-001).
+	// (POST /v1/auth/sign-up)
+	AuthSignUp(w http.ResponseWriter, r *http.Request)
+	// GetHealth Liveness and database ping. Public, like the sign-in routes under /v1/auth.
 	// (GET /v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// GetProductsByBarcode Candidates for a barcode - own, then shared, then live Open Food Facts (FR-005).
@@ -468,6 +710,118 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthExchange operation middleware
+func (siw *ServerInterfaceWrapper) AuthExchange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthExchange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthOauthStart operation middleware
+func (siw *ServerInterfaceWrapper) AuthOauthStart(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthOauthStart(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthSetPassword operation middleware
+func (siw *ServerInterfaceWrapper) AuthSetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthSetPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthRefresh operation middleware
+func (siw *ServerInterfaceWrapper) AuthRefresh(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthRefresh(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthReset operation middleware
+func (siw *ServerInterfaceWrapper) AuthReset(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthReset(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthSignIn operation middleware
+func (siw *ServerInterfaceWrapper) AuthSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthSignOut operation middleware
+func (siw *ServerInterfaceWrapper) AuthSignOut(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthSignOut(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthSignUp operation middleware
+func (siw *ServerInterfaceWrapper) AuthSignUp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthSignUp(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -790,6 +1144,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/sign-up", wrapper.AuthSignUp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/sign-in", wrapper.AuthSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/oauth/start", wrapper.AuthOauthStart)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/exchange", wrapper.AuthExchange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/refresh", wrapper.AuthRefresh)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/reset", wrapper.AuthReset)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/auth/password", wrapper.AuthSetPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/sign-out", wrapper.AuthSignOut)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/search", wrapper.SearchProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/barcode/{code}", wrapper.GetProductsByBarcode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sync/push", wrapper.SyncPush)
@@ -799,6 +1161,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	return m
 }
+
+type AuthInvalidJSONResponse Error
+
+type AuthRateLimitedJSONResponse Error
+
+type AuthUnavailableJSONResponse Error
 
 type InternalErrorJSONResponse Error
 
@@ -871,6 +1239,639 @@ func (response DeleteAccount502JSONResponse) VisitDeleteAccountResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthExchangeRequestObject struct {
+	Body *AuthExchangeJSONRequestBody
+}
+
+type AuthExchangeResponseObject interface {
+	VisitAuthExchangeResponse(w http.ResponseWriter) error
+}
+
+type AuthExchange200JSONResponse ExchangeResult
+
+func (response AuthExchange200JSONResponse) VisitAuthExchangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthExchange400JSONResponse Error
+
+func (response AuthExchange400JSONResponse) VisitAuthExchangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthExchange429JSONResponse struct{ AuthRateLimitedJSONResponse }
+
+func (response AuthExchange429JSONResponse) VisitAuthExchangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthRateLimitedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthExchange500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthExchange500JSONResponse) VisitAuthExchangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthExchange503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthExchange503JSONResponse) VisitAuthExchangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthOauthStartRequestObject struct {
+	Body *AuthOauthStartJSONRequestBody
+}
+
+type AuthOauthStartResponseObject interface {
+	VisitAuthOauthStartResponse(w http.ResponseWriter) error
+}
+
+type AuthOauthStart200JSONResponse AuthStarted
+
+func (response AuthOauthStart200JSONResponse) VisitAuthOauthStartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthOauthStart400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthOauthStart400JSONResponse) VisitAuthOauthStartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthOauthStart500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthOauthStart500JSONResponse) VisitAuthOauthStartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthOauthStart503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthOauthStart503JSONResponse) VisitAuthOauthStartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSetPasswordRequestObject struct {
+	Body *AuthSetPasswordJSONRequestBody
+}
+
+type AuthSetPasswordResponseObject interface {
+	VisitAuthSetPasswordResponse(w http.ResponseWriter) error
+}
+
+type AuthSetPassword204Response struct {
+}
+
+func (response AuthSetPassword204Response) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AuthSetPassword400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthSetPassword400JSONResponse) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSetPassword401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AuthSetPassword401JSONResponse) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSetPassword429JSONResponse struct{ AuthRateLimitedJSONResponse }
+
+func (response AuthSetPassword429JSONResponse) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthRateLimitedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSetPassword500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthSetPassword500JSONResponse) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSetPassword503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthSetPassword503JSONResponse) VisitAuthSetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefreshRequestObject struct {
+	Body *AuthRefreshJSONRequestBody
+}
+
+type AuthRefreshResponseObject interface {
+	VisitAuthRefreshResponse(w http.ResponseWriter) error
+}
+
+type AuthRefresh200JSONResponse Session
+
+func (response AuthRefresh200JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefresh400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthRefresh400JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefresh401JSONResponse Error
+
+func (response AuthRefresh401JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefresh429JSONResponse struct{ AuthRateLimitedJSONResponse }
+
+func (response AuthRefresh429JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthRateLimitedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefresh500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthRefresh500JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRefresh503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthRefresh503JSONResponse) VisitAuthRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthResetRequestObject struct {
+	Body *AuthResetJSONRequestBody
+}
+
+type AuthResetResponseObject interface {
+	VisitAuthResetResponse(w http.ResponseWriter) error
+}
+
+type AuthReset202Response struct {
+}
+
+func (response AuthReset202Response) VisitAuthResetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type AuthReset400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthReset400JSONResponse) VisitAuthResetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthReset500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthReset500JSONResponse) VisitAuthResetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthReset503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthReset503JSONResponse) VisitAuthResetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignInRequestObject struct {
+	Body *AuthSignInJSONRequestBody
+}
+
+type AuthSignInResponseObject interface {
+	VisitAuthSignInResponse(w http.ResponseWriter) error
+}
+
+type AuthSignIn200JSONResponse Session
+
+func (response AuthSignIn200JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthSignIn400JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn401JSONResponse Error
+
+func (response AuthSignIn401JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn403JSONResponse Error
+
+func (response AuthSignIn403JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn429JSONResponse struct{ AuthRateLimitedJSONResponse }
+
+func (response AuthSignIn429JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthRateLimitedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthSignIn500JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignIn503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthSignIn503JSONResponse) VisitAuthSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignOutRequestObject struct {
+}
+
+type AuthSignOutResponseObject interface {
+	VisitAuthSignOutResponse(w http.ResponseWriter) error
+}
+
+type AuthSignOut204Response struct {
+}
+
+func (response AuthSignOut204Response) VisitAuthSignOutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AuthSignOut401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AuthSignOut401JSONResponse) VisitAuthSignOutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignOut500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthSignOut500JSONResponse) VisitAuthSignOutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignOut503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthSignOut503JSONResponse) VisitAuthSignOutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUpRequestObject struct {
+	Body *AuthSignUpJSONRequestBody
+}
+
+type AuthSignUpResponseObject interface {
+	VisitAuthSignUpResponse(w http.ResponseWriter) error
+}
+
+type AuthSignUp200JSONResponse SignUpResult
+
+func (response AuthSignUp200JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUp400JSONResponse struct{ AuthInvalidJSONResponse }
+
+func (response AuthSignUp400JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthInvalidJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUp409JSONResponse Error
+
+func (response AuthSignUp409JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUp429JSONResponse struct{ AuthRateLimitedJSONResponse }
+
+func (response AuthSignUp429JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthRateLimitedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUp500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AuthSignUp500JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthSignUp503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AuthSignUp503JSONResponse) VisitAuthSignUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AuthUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1277,7 +2278,31 @@ type StrictServerInterface interface {
 	// DeleteAccount Delete the caller's account and all their data, at once and for good (FR-016, BR-016).
 	// (DELETE /v1/account)
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
-	// GetHealth Liveness and database ping. The only public route.
+	// AuthExchange Exchange the code of a sign-in link for a session, once (FR-001).
+	// (POST /v1/auth/exchange)
+	AuthExchange(ctx context.Context, request AuthExchangeRequestObject) (AuthExchangeResponseObject, error)
+	// AuthOauthStart Start a Google or Apple sign-in; the app opens the returned address in the browser (FR-001).
+	// (POST /v1/auth/oauth/start)
+	AuthOauthStart(ctx context.Context, request AuthOauthStartRequestObject) (AuthOauthStartResponseObject, error)
+	// AuthSetPassword Set a new password for the caller (FR-001).
+	// (PUT /v1/auth/password)
+	AuthSetPassword(ctx context.Context, request AuthSetPasswordRequestObject) (AuthSetPasswordResponseObject, error)
+	// AuthRefresh Exchange a refresh token for a new session.
+	// (POST /v1/auth/refresh)
+	AuthRefresh(ctx context.Context, request AuthRefreshRequestObject) (AuthRefreshResponseObject, error)
+	// AuthReset Send the password reset email (FR-001).
+	// (POST /v1/auth/reset)
+	AuthReset(ctx context.Context, request AuthResetRequestObject) (AuthResetResponseObject, error)
+	// AuthSignIn Sign in with email and password (FR-001).
+	// (POST /v1/auth/sign-in)
+	AuthSignIn(ctx context.Context, request AuthSignInRequestObject) (AuthSignInResponseObject, error)
+	// AuthSignOut End the session of the caller's token; other devices stay signed in.
+	// (POST /v1/auth/sign-out)
+	AuthSignOut(ctx context.Context, request AuthSignOutRequestObject) (AuthSignOutResponseObject, error)
+	// AuthSignUp Create an account with email and password (FR-001).
+	// (POST /v1/auth/sign-up)
+	AuthSignUp(ctx context.Context, request AuthSignUpRequestObject) (AuthSignUpResponseObject, error)
+	// GetHealth Liveness and database ping. Public, like the sign-in routes under /v1/auth.
 	// (GET /v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// GetProductsByBarcode Candidates for a barcode - own, then shared, then live Open Food Facts (FR-005).
@@ -1356,6 +2381,247 @@ func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
 		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthExchange operation middleware
+func (sh *strictHandler) AuthExchange(w http.ResponseWriter, r *http.Request) {
+	var request AuthExchangeRequestObject
+
+	var body AuthExchangeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthExchange(ctx, request.(AuthExchangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthExchange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthExchangeResponseObject); ok {
+		if err := validResponse.VisitAuthExchangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthOauthStart operation middleware
+func (sh *strictHandler) AuthOauthStart(w http.ResponseWriter, r *http.Request) {
+	var request AuthOauthStartRequestObject
+
+	var body AuthOauthStartJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthOauthStart(ctx, request.(AuthOauthStartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthOauthStart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthOauthStartResponseObject); ok {
+		if err := validResponse.VisitAuthOauthStartResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthSetPassword operation middleware
+func (sh *strictHandler) AuthSetPassword(w http.ResponseWriter, r *http.Request) {
+	var request AuthSetPasswordRequestObject
+
+	var body AuthSetPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthSetPassword(ctx, request.(AuthSetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthSetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthSetPasswordResponseObject); ok {
+		if err := validResponse.VisitAuthSetPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthRefresh operation middleware
+func (sh *strictHandler) AuthRefresh(w http.ResponseWriter, r *http.Request) {
+	var request AuthRefreshRequestObject
+
+	var body AuthRefreshJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthRefresh(ctx, request.(AuthRefreshRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthRefresh")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthRefreshResponseObject); ok {
+		if err := validResponse.VisitAuthRefreshResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthReset operation middleware
+func (sh *strictHandler) AuthReset(w http.ResponseWriter, r *http.Request) {
+	var request AuthResetRequestObject
+
+	var body AuthResetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthReset(ctx, request.(AuthResetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthReset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthResetResponseObject); ok {
+		if err := validResponse.VisitAuthResetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthSignIn operation middleware
+func (sh *strictHandler) AuthSignIn(w http.ResponseWriter, r *http.Request) {
+	var request AuthSignInRequestObject
+
+	var body AuthSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthSignIn(ctx, request.(AuthSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthSignInResponseObject); ok {
+		if err := validResponse.VisitAuthSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthSignOut operation middleware
+func (sh *strictHandler) AuthSignOut(w http.ResponseWriter, r *http.Request) {
+	var request AuthSignOutRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthSignOut(ctx, request.(AuthSignOutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthSignOut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthSignOutResponseObject); ok {
+		if err := validResponse.VisitAuthSignOutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthSignUp operation middleware
+func (sh *strictHandler) AuthSignUp(w http.ResponseWriter, r *http.Request) {
+	var request AuthSignUpRequestObject
+
+	var body AuthSignUpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthSignUp(ctx, request.(AuthSignUpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthSignUp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthSignUpResponseObject); ok {
+		if err := validResponse.VisitAuthSignUpResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

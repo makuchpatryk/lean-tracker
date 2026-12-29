@@ -61,7 +61,7 @@ abstract final class Limits {
   static const int productKeyMin = 5;
   static const int productKeyMax = 80;
 
-  /// Shortest password Supabase Auth accepts (FR-001, D-41). App-side only: it is an Auth setting, not
+  /// Shortest password the auth provider accepts (FR-001, D-41). App-side only: it is a setting of the provider, not
   /// part of the API contract.
   static const int passwordMinLength = 8;
 }

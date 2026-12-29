@@ -2,6 +2,7 @@ package main
 
 import (
 	"example.com/lean-tracker/apps/api/internal/account"
+	"example.com/lean-tracker/apps/api/internal/auth"
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
 	"example.com/lean-tracker/apps/api/internal/platform/httpapi"
 	"example.com/lean-tracker/apps/api/internal/products"
@@ -14,6 +15,7 @@ type apiServer struct {
 	*httpapi.HealthServer
 	*products.ProductHandler
 	*account.AccountHandler
+	*auth.AuthHandler
 	*sync.Handler
 }
 

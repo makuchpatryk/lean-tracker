@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"example.com/lean-tracker/apps/api/internal/gen/openapi"
@@ -60,6 +62,40 @@ func TestEnsureCreatesTheRowOfANewUserAndReportsItActive(t *testing.T) {
 	}
 	if got := rowCount(t, pool, id); got != 1 {
 		t.Errorf("rows = %d, want 1", got)
+	}
+}
+
+// countingDB counts the statements that reach the pool.
+type countingDB struct {
+	*pgxpool.Pool
+	reads, writes int
+}
+
+func (c *countingDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	c.reads++
+	return c.Pool.QueryRow(ctx, sql, args...)
+}
+
+func (c *countingDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	c.writes++
+	return c.Pool.Exec(ctx, sql, args...)
+}
+
+func TestEnsureOfAKnownUserIsOneReadAndNoWrite(t *testing.T) { // task 17
+	pool := openDB(t)
+	id := newID(t, pool)
+	if _, err := userregistry.New(pool).Ensure(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	db := &countingDB{Pool: pool}
+
+	active, err := userregistry.New(db).Ensure(context.Background(), id)
+
+	if err != nil || !active {
+		t.Fatalf("Ensure() = %v, %v, want true, nil", active, err)
+	}
+	if db.reads != 1 || db.writes != 0 {
+		t.Errorf("reads = %d, writes = %d, want 1 and 0", db.reads, db.writes)
 	}
 }
 

@@ -30,16 +30,14 @@ flowchart LR
   GW -->|"/auth/v1/... and /verify"| Auth
   Auth --> DB
   API --> DB
-  API -->|"rate limits"| Redis
-  API -->|"JWKS"| GW
+  API -->|"rate limits, started sign-ins"| Redis
+  API -->|"sign-in calls, JWKS"| GW
   Auth -->|"SMTP :1025"| Mail
 
   ADB --- Emu
   ADB --- Phone
-  Emu -.->|"adb reverse 8080, 54321"| GW
-  Emu -.->|"adb reverse"| API
-  Phone -.->|"adb reverse 8080, 54321"| GW
-  Phone -.->|"adb reverse"| API
+  Emu -.->|"adb reverse 8080"| API
+  Phone -.->|"adb reverse 8080"| API
 ```
 
 Note: `adb reverse` is per device and disappears when the device restarts or the cable is reconnected. Set it again every
@@ -62,7 +60,7 @@ flowchart TD
   P3 --> P2
   P2 -->|"device"| R
 
-  R["adb -s SERIAL reverse<br/>tcp:8080 and tcp:54321"] --> F["cd apps/mobile<br/>flutter run -d SERIAL<br/>--dart-define-from-file=env/local.json"]
+  R["adb -s SERIAL reverse<br/>tcp:8080"] --> F["cd apps/mobile<br/>flutter run -d SERIAL<br/>--dart-define-from-file=env/local.json"]
   F --> G(["App running<br/>r = hot reload, R = hot restart, q = quit"])
 ```
 
@@ -78,14 +76,16 @@ Without network access to Open Food Facts the search shows own and shared produc
 sequenceDiagram
   autonumber
   actor U as User
-  participant App as App<br/>(auth adapter: supabase_flutter)
+  participant App as App
+  participant API as API :8080
   participant GW as Gateway :54321
   participant Auth as Auth (GoTrue)
   participant DB as Postgres
   participant MP as Mailpit
 
   U->>App: sign up (email, password)
-  App->>GW: POST /auth/v1/signup
+  App->>API: POST /v1/auth/sign-up
+  API->>GW: POST /auth/v1/signup
   GW->>Auth: signup
   Auth->>DB: save user (unconfirmed)
   Auth->>MP: confirmation email with link
@@ -94,9 +94,11 @@ sequenceDiagram
   GW->>Auth: /verify
   Auth->>DB: account confirmed
   U->>App: sign in (email, password)
-  App->>GW: POST /auth/v1/token
+  App->>API: POST /v1/auth/sign-in
+  API->>GW: POST /auth/v1/token
   GW->>Auth: check password
-  Auth-->>App: JWT (access + refresh token)
+  Auth-->>API: JWT (access + refresh token)
+  API-->>App: session
   Note over App: token kept in flutter_secure_storage
 ```
 
@@ -165,9 +167,9 @@ Locally the service-role key lives in `.cache/auth/service-role.jwt`, which is g
 
 ```mermaid
 flowchart LR
-  L["env/local.json"] -->|"flutter run<br/>--dart-define-from-file"| App["App<br/>AUTH_URL, API_BASE_URL"]
-  App -->|"127.0.0.1:54321<br/>127.0.0.1:8080"| Dev["Port on the device"]
-  Dev ==>|"adb reverse"| Lap["Same ports on the laptop"]
+  L["env/local.json"] -->|"flutter run<br/>--dart-define-from-file"| App["App<br/>API_BASE_URL"]
+  App -->|"127.0.0.1:8080"| Dev["Port on the device"]
+  Dev ==>|"adb reverse"| Lap["Same port on the laptop"]
 ```
 
 On the hosted environment (Supabase, Cloud Run) the flow is the same. Only the addresses change, and Supabase sends the
@@ -209,17 +211,14 @@ New one: Android Studio → *Virtual Device Manager* → *Create Device* → x86
 
 ### 4. App configuration
 
-`make mobile-env` (repo root) writes `apps/mobile/env/local.json` (git-ignored, no secrets) from the root `.env`: the ports,
-`AUTH_PROVIDER`, `MOBILE_HOST` (default `127.0.0.1`, right for `adb reverse`) and `MOBILE_AUTH_PUBLIC_KEY`. With the defaults it is:
+`make mobile-env` (repo root) writes `apps/mobile/env/local.json` (git-ignored, no secrets) from the root `.env`: `PORT` and
+`MOBILE_HOST` (default `127.0.0.1`, right for `adb reverse`). With the defaults it is:
 ```json
 {
-  "AUTH_PROVIDER": "supabase",
-  "AUTH_URL": "http://127.0.0.1:54321",
-  "AUTH_PUBLIC_KEY": "local-anon-key-any-non-empty",
   "API_BASE_URL": "http://127.0.0.1:8080"
 }
 ```
-The local Auth does not check the public (anon) key, so any non-empty value works. A `local.json` with the old `SUPABASE_URL` and `SUPABASE_ANON_KEY` names (before task 06) must be renamed, or the app shows the configuration screen.
+The app signs in through the API, so it needs no address or key of Auth. The `AUTH_*` keys of an older `local.json` are ignored.
 
 ### 5. Test account
 
@@ -251,9 +250,8 @@ emulator -avd Medium_Phone_API_37.0 -no-audio &
 adb wait-for-device
 adb shell getprop sys.boot_completed      # wait until it returns 1
 
-# 3. Ports to the backend
+# 3. Port to the backend
 adb reverse tcp:8080 tcp:8080
-adb reverse tcp:54321 tcp:54321
 
 # 4. App
 cd apps/mobile
@@ -270,11 +268,10 @@ During `flutter run`: `r` hot reload, `R` hot restart, `q` quit.
    ```sh
    adb devices -l       # status "device"; "unauthorized" = accept the prompt on the phone
    ```
-4. Backend and ports:
+4. Backend and port:
    ```sh
    cd ~/projects/lean-tracker && make up && make run-api
    adb -s <serial> reverse tcp:8080 tcp:8080
-   adb -s <serial> reverse tcp:54321 tcp:54321
    ```
 5. App:
    ```sh
@@ -285,9 +282,9 @@ Steps 4 and 5 in one command, from the repo root (after steps 1 to 3):
 ```sh
 make phone                    # make up, make run-api, adb reverse, flutter run on the phone
 make phone SERIAL=<serial>    # pick a phone when several are connected
-REVERSE_ONLY=1 sh scripts/phone.sh   # only the adb reverse rules (cable replugged, app still running)
+REVERSE_ONLY=1 sh scripts/phone.sh   # only the adb reverse rule (cable replugged, app still running)
 ```
-`scripts/phone.sh` finds adb (`PATH`, then `$ANDROID_HOME` or `~/Android/Sdk`), takes the first connected phone (not an emulator) and reads the ports from `.env`.
+`scripts/phone.sh` finds adb (`PATH`, then `$ANDROID_HOME` or `~/Android/Sdk`), takes the first connected phone (not an emulator) and reads the port from `.env`.
 
 When the emulator and the phone are connected at the same time, always pass `-d` and `adb -s`.
 
@@ -295,7 +292,9 @@ When the emulator and the phone are connected at the same time, always pass `-d`
 
 Locally, all emails (sign-up confirmation, password reset) go to Mailpit at `http://127.0.0.1:8025`, reachable only from
 the laptop. Open links on the laptop. The browser will show an error when redirecting to
-`io.github.makuchpatryk.leantracker://auth-callback`, but the account is already confirmed.
+`io.github.makuchpatryk.leantracker://auth-callback`, but the account is already confirmed: sign in with the password. A reset link must open on the phone that asked for it
+(the API checks it, and it works for 10 minutes): copy the address the browser was sent to, with its `code` and `state`, and
+run `adb shell am start -a android.intent.action.VIEW -d '<address>'`.
 
 ## Common problems
 
@@ -304,7 +303,8 @@ the laptop. Open links on the laptop. The browser will show an error when redire
 | `/dev/kvm is not found` | VT-x disabled in BIOS, or no restart after changing it. See *Virtualization*. |
 | `adb devices` empty, phone visible in `lsusb` as MTP | USB debugging off. Turn it on and reconnect the cable. |
 | `unauthorized` | Accept the *Allow USB debugging?* prompt on the phone. |
-| App cannot reach the API or Auth | `adb reverse` missing after a device restart. Set both ports again. |
+| App cannot reach the API | `adb reverse` missing after a device restart. Set the port again. |
+| Sign-in fails with "No connection" although the API runs | The API cannot reach Auth or Redis: `make up`, then `make run-api`. |
 | `make up`: `failed to bind host port 0.0.0.0:54322` | Stale containers after a restart. `make down` (without `-v`, data is kept), then `make up`. |
 | Auth fails: `password authentication failed for user "supabase_auth_admin"` | Old role password in the volume. `docker compose exec -T db psql -U supabase_admin -d postgres -c "ALTER ROLE supabase_auth_admin PASSWORD 'postgres';"` |
 | Confirmation link returns 404 | Gateway has no `/verify` route. It is in `compose.yaml`; run `make up` again after the change. |

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Run the app on a USB phone against the local stack: find adb and the phone, forward the API and Auth ports to the
+# Run the app on a USB phone against the local stack: find adb and the phone, forward the API port to the
 # laptop (`adb reverse`), then `flutter run`. Run from the repo root (`make phone` also starts the backend first).
-# The rules vanish when the cable is unplugged or the phone restarts, so this runs on every start.
+# The rule vanishes when the cable is unplugged or the phone restarts, so this runs on every start.
 #   sh scripts/phone.sh [SERIAL]     SERIAL, or ANDROID_SERIAL, picks one phone when several are connected
 #   REVERSE_ONLY=1 sh scripts/phone.sh   only set the forwarding, do not start flutter
 set -eu
@@ -31,9 +31,7 @@ fi
 echo "phone: $serial"
 
 api=$(val PORT 8080)
-auth=$(val AUTH_GATEWAY_PORT 54321)
 adb -s "$serial" reverse "tcp:$api" "tcp:$api"
-adb -s "$serial" reverse "tcp:$auth" "tcp:$auth"
 adb -s "$serial" reverse --list
 
 [ -z "${REVERSE_ONLY:-}" ] || exit 0

@@ -22,8 +22,8 @@
 | Mobile app | Flutter (Android, iOS) | [`apps/mobile`](apps/mobile) |
 | API | Go, owns the OpenAPI contract and SQL migrations | [`apps/api`](apps/api) |
 | Database | PostgreSQL (Docker locally, Supabase hosted) | [`apps/api/db`](apps/api/db) |
-| Rate limits | Redis (Docker locally, Upstash hosted) | [`apps/api/internal/platform/ratelimit`](apps/api/internal/platform/ratelimit) |
-| Auth | Supabase Auth (GoTrue) behind a configurable provider | [`apps/auth`](apps/auth) |
+| Rate limits, started sign-ins | Redis (Docker locally, Upstash hosted) | [`apps/api/internal/platform/ratelimit`](apps/api/internal/platform/ratelimit) |
+| Auth | Supabase Auth (GoTrue) behind the API, a configurable provider | [`apps/auth`](apps/auth) |
 
 ## Repository layout
 
@@ -59,7 +59,7 @@ cd apps/mobile
 flutter run --dart-define-from-file=env/local.json
 ```
 
-On a USB phone, `make phone` starts the backend, forwards its ports over the cable and runs the app. Use `make phone SERIAL=<serial>` when several devices are connected.
+On a USB phone, `make phone` starts the backend, forwards the API port over the cable and runs the app. Use `make phone SERIAL=<serial>` when several devices are connected.
 
 ## Common commands
 
@@ -93,14 +93,14 @@ make test-go T=./internal/settings/...           # one Go package, relative to a
 
 Copy `.env.example` to `.env` at the repo root. Compose and the Makefile read it.
 
-- **Auth provider:** `AUTH_PROVIDER` (today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL` and `AUTH_ADMIN_KEY`. Optional: `AUTH_AUDIENCE`, `AUTH_ISSUER`. Compose fills the local stack's values when they are empty.
+- **Auth provider:** `AUTH_PROVIDER` (today `supabase`), described by `AUTH_JWKS_URL`, `AUTH_ADMIN_URL`, `AUTH_ADMIN_KEY` and `AUTH_SECRET_KEY`. Optional: `AUTH_AUDIENCE`, `AUTH_ISSUER`. Compose fills the local stack's values when they are empty.
 - **Rate limits:** `REDIS_URL` is required: `redis://` locally (`redis://localhost:6379` on the host), `rediss://` on Upstash. The API does not start without it. A password in the URL is a secret.
 - **Host ports:** `PORT`, `DB_HOST_PORT`, `REDIS_HOST_PORT`, `AUTH_GATEWAY_PORT`, `MAILPIT_PORT`, `PORTABLE_PG_PORT`. Running the API on the host also needs `PORT`, `DATABASE_URL` and `REDIS_URL`.
 - **Email deep link:** `AUTH_REDIRECT_URL`.
 
 > **Warning:** an unreachable `AUTH_JWKS_URL` still starts the API, which then rejects every token.
 >
-> `AUTH_ADMIN_KEY` is a secret. It lets the API delete users at the auth provider (account deletion). Locally, `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless you export one. Hosted, it is a secret of the API deployment.
+> `AUTH_ADMIN_KEY` is a secret. It lets the API delete users at the auth provider (account deletion). Locally, `make run-api` uses the key from `.cache/auth/service-role.jwt` (written by `make service-role-key`) unless you export one. Hosted, it is a secret of the API deployment. `AUTH_SECRET_KEY` is a secret too: the API sends it with every sign-in call. `make run-api` fills it the same way.
 
 ### Mobile
 
@@ -108,10 +108,7 @@ Copy `.env.example` to `.env` at the repo root. Compose and the Makefile read it
 
 | Key | Meaning |
 | --- | --- |
-| `AUTH_PROVIDER` | Auth provider the app signs in with |
-| `AUTH_URL` | Auth base URL |
-| `AUTH_PUBLIC_KEY` | Public (anon) key |
-| `API_BASE_URL` | API base URL |
+| `API_BASE_URL` | API base URL. The app signs in through the API and holds no key |
 
 Nothing secret goes in the repo.
 
@@ -122,10 +119,10 @@ Nothing secret goes in the repo.
 - **Emails:** confirmation and reset mails land in Mailpit at <http://127.0.0.1:8025>. Their templates are [`apps/auth/email-templates`](apps/auth/email-templates), served by the gateway.
 - **Hosted project:** paste the same HTML into the Auth dashboard templates. Gmail hides inline images, so point the `<img>` at a public URL.
 - **Emulator and simulator hosts:**
-  - Android emulator: `10.0.2.2`, e.g. `AUTH_URL=http://10.0.2.2:54321`, `API_BASE_URL=http://10.0.2.2:8080`
+  - Android emulator: `10.0.2.2`, e.g. `API_BASE_URL=http://10.0.2.2:8080`
   - iOS simulator: `127.0.0.1`
-- **Anon key:** `AUTH_PUBLIC_KEY` can be any non-empty value locally. The local Auth does not check it.
-- **Running the API on the host** against this stack: set `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`, `AUTH_ADMIN_URL=http://127.0.0.1:54321` and `REDIS_URL=redis://localhost:6379`. Compose already points at the gateway and at Redis.
+- **Secret key:** `AUTH_SECRET_KEY` can be any non-empty value locally. The local Auth does not check it.
+- **Running the API on the host** against this stack: set `AUTH_PROVIDER=supabase`, `AUTH_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`, `AUTH_ADMIN_URL=http://127.0.0.1:54321`, `AUTH_ADMIN_KEY` and `AUTH_SECRET_KEY` (the content of `.cache/auth/service-role.jwt`) and `REDIS_URL=redis://localhost:6379`. Compose already points at the gateway and at Redis.
 - **Users:** the API keeps its own `public.users` table. A row is created on the first authenticated request, so any valid token of the configured provider works. A deleted account stays as a tombstone and gets `401 ACCOUNT_DELETED`.
 - **Google and Apple sign-in** work only against the hosted Supabase project.
 

@@ -10,6 +10,7 @@ import '../../gen/models/sync_recent.dart';
 import '../../gen/models/sync_settings.dart';
 import '../../gen/sync/sync_client.dart';
 import '../../network/dio_errors.dart';
+import '../../network/missing_token.dart';
 import '../application/sync_api.dart';
 
 typedef Rows = Map<String, List<Map<String, Object?>>>;
@@ -17,7 +18,8 @@ typedef Rows = Map<String, List<Map<String, Object?>>>;
 /// [SyncApi] over the generated sync client. Rows cross this boundary as contract JSON; the generated
 /// models check their shape on the way. Bodies are never logged (CODE_QUALITY: security and privacy). A
 /// failed call becomes an [ApiResult], never an exception (AD5): no network or a timeout is offline, a
-/// 401 is unauthorized, everything else is failed.
+/// 401 is unauthorized, everything else is failed. A 401 to a request without a token is offline too: the
+/// session could not be refreshed now, which is no reason to stop.
 class ApiSync implements SyncApi {
   const ApiSync(this._client);
 
@@ -93,6 +95,9 @@ class ApiSync implements SyncApi {
   /// Chosen from the Dio type and the status, never from message text (AD5).
   static ApiResult<T> _failure<T>(DioException e) => switch (e.type) {
     _ when isOffline(e) => const ApiOffline(),
+    DioExceptionType.badResponse
+        when e.response?.statusCode == 401 && wasWithoutToken(e) =>
+      const ApiOffline(),
     DioExceptionType.badResponse when e.response?.statusCode == 401 =>
       _isAccountDeleted(e.response?.data)
           ? const ApiAccountDeleted()

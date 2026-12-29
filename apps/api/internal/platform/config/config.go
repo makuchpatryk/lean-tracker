@@ -29,11 +29,15 @@ type Config struct {
 	AuthAudience string // AUTH_AUDIENCE, the required `aud` of access tokens, default "authenticated"
 	AuthIssuer   string // AUTH_ISSUER, optional: when set, the `iss` of access tokens must equal it
 
-	// AuthAdminURL is the base URL of the provider's admin API, used to delete a user (FR-016); for
-	// supabase the project URL without a path.
+	// AuthAdminURL is the base URL of the provider's API, used to delete a user (FR-016) and for the sign-in
+	// calls (AD22); for supabase the project URL without a path.
 	AuthAdminURL string // AUTH_ADMIN_URL, required, absolute http(s) URL
 	// AuthAdminKey authorises account deletion at the provider. A secret: only from the environment, never logged.
 	AuthAdminKey string // AUTH_ADMIN_KEY, required
+	// AuthSecretKey is sent as the `apikey` of the sign-in calls to the provider; with it the provider accepts
+	// the address of the user from the API (AD22). For supabase the secret key (sb_secret_...), which gives full
+	// access to Auth. A secret: only from the environment, never logged.
+	AuthSecretKey string // AUTH_SECRET_KEY, required
 
 	// OFFContact is put into the User-Agent of the calls to Open Food Facts, which asks every client to say
 	// who it is. Optional: empty leaves it out.
@@ -48,12 +52,13 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL: getenv("DATABASE_URL"),
 		RedisURL:    getenv("REDIS_URL"),
 
-		AuthProvider: getenv("AUTH_PROVIDER"),
-		AuthJWKSURL:  getenv("AUTH_JWKS_URL"),
-		AuthAudience: getenv("AUTH_AUDIENCE"),
-		AuthIssuer:   getenv("AUTH_ISSUER"),
-		AuthAdminURL: getenv("AUTH_ADMIN_URL"),
-		AuthAdminKey: getenv("AUTH_ADMIN_KEY"),
+		AuthProvider:  getenv("AUTH_PROVIDER"),
+		AuthJWKSURL:   getenv("AUTH_JWKS_URL"),
+		AuthAudience:  getenv("AUTH_AUDIENCE"),
+		AuthIssuer:    getenv("AUTH_ISSUER"),
+		AuthAdminURL:  getenv("AUTH_ADMIN_URL"),
+		AuthAdminKey:  getenv("AUTH_ADMIN_KEY"),
+		AuthSecretKey: getenv("AUTH_SECRET_KEY"),
 
 		OFFContact: getenv("OFF_CONTACT"),
 	}
@@ -79,6 +84,9 @@ func Load(getenv func(string) string) (Config, error) {
 	problems = appendURLProblem(problems, "AUTH_ADMIN_URL", cfg.AuthAdminURL)
 	if cfg.AuthAdminKey == "" {
 		problems = append(problems, errors.New("AUTH_ADMIN_KEY is required"))
+	}
+	if cfg.AuthSecretKey == "" {
+		problems = append(problems, errors.New("AUTH_SECRET_KEY is required"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
