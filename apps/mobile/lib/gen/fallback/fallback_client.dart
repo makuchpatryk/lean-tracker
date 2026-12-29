@@ -13,7 +13,7 @@ part 'fallback_client.g.dart';
 abstract class FallbackClient {
   factory FallbackClient(Dio dio, {String? baseUrl}) = _FallbackClient;
 
-  /// Liveness and database ping. The only public route.
+  /// Liveness and database ping. Public, like the sign-in routes under /v1/auth.
   @GET('/v1/health')
   Future<Health> getHealth();
 }

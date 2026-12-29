@@ -4,10 +4,10 @@ import 'sync_api.dart';
 enum SyncOutcome {
   ok,
 
-  /// No network or a timeout: try again later.
+  /// No network, a timeout, or a session that could not be refreshed now: try again later.
   offline,
 
-  /// The session is over (401): nothing is retried until the user signs in again.
+  /// The session is over (401 to a request with a token): nothing is retried until the user signs in again.
   unauthorized,
 
   /// The server failed or answered something unexpected.

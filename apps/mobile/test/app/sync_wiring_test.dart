@@ -41,7 +41,7 @@ void main() {
     await DriftEntryRepository(db, 'u2').save(entryOf(id: 'e-u2'));
     container = ProviderContainer(
       overrides: [
-        // The real wiring, except the Supabase gateway: a provider can be overridden once per container.
+        // The real wiring, except the auth gateway: a provider can be overridden once per container.
         ...appOverrides().where((o) => o.origin != authGatewayProvider),
         appDatabaseProvider.overrideWithValue(db),
         authGatewayProvider.overrideWithValue(gateway),

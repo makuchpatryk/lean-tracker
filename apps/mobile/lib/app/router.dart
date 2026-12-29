@@ -65,8 +65,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const NewPasswordScreen(),
       ),
       GoRoute(path: Routes.goals, builder: (_, _) => const GoalsScreen()),
-      // The custom-scheme link also reaches go_router, as "/" or "/auth-callback"; the auth SDK
-      // exchanges the code on its own, and the guard picks the screen once the session is known.
+      // The custom-scheme link also reaches go_router, as "/" or "/auth-callback"; the auth
+      // gateway exchanges the code on its own, and the guard picks the screen once the session is known.
       GoRoute(path: '/', redirect: (_, _) => Routes.start),
       GoRoute(path: Routes.authCallback, redirect: (_, _) => Routes.start),
       StatefulShellRoute.indexedStack(

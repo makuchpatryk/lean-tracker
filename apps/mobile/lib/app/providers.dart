@@ -34,7 +34,13 @@ import 'sync_adapters.dart';
 /// The real adapters, for the root `ProviderScope`. Tests build their own list with fakes.
 List<Override> appOverrides() => [
   authGatewayProvider.overrideWith((ref) {
-    final gateway = createAuthGateway(AppConfig.authSettings);
+    final gateway = ApiAuthGateway(
+      dio: createAuthDio(baseUrl: AppConfig.apiBaseUrl),
+      store: const AuthSessionStore(),
+      openPage: openAuthPage,
+      callbackUrl: AppConfig.authCallbackUrl,
+      links: authLinks(),
+    );
     ref.onDispose(gateway.dispose);
     return gateway;
   }),

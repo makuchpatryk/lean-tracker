@@ -31,7 +31,8 @@ final class SyncStatus {
 /// Decides when to sync (FR-013): a push about a second after the number of pending changes changes, a
 /// full cycle at start, on resume and on "Sync now", and a retry with a growing wait (2 to 20 s) after a
 /// cycle that failed, only while the app is in the foreground. One cycle runs at a time; a request made
-/// meanwhile joins it. After a 401 it stops retrying: nothing helps until the user signs in again.
+/// meanwhile joins it. After a 401 to a request with a token it stops retrying: nothing
+/// helps until the user signs in again. A request that had no token is retried like an offline one.
 class SyncEngine implements SyncRunner {
   SyncEngine({
     required this._sources,

@@ -184,6 +184,20 @@ void main() {
     },
   );
 
+  testWidgets('a sign-in link that does not work says so on any screen', (
+    tester,
+  ) async {
+    final gateway = FakeAuthGateway(initial: AuthStatus.awaitingConfirmation);
+    await pumpApp(tester, gateway: gateway);
+
+    gateway.emitLinkFailure(const UnknownAuthFailure());
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+    expect(find.text('Check your email'), findsOneWidget);
+  });
+
   testWidgets('the bottom bar has Diary, Summary and Settings (UF-005)', (
     tester,
   ) async {

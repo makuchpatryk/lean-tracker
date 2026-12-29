@@ -10,6 +10,7 @@ import 'package:lean_tracker/gen/models/sync_rejection_code.dart';
 import 'package:lean_tracker/gen/models/sync_changes.dart';
 import 'package:lean_tracker/gen/models/sync_settings.dart';
 import 'package:lean_tracker/gen/sync/sync_client.dart';
+import 'package:lean_tracker/network/missing_token.dart';
 import 'package:lean_tracker/sync/application/sync_api.dart';
 import 'package:lean_tracker/sync/infrastructure/api_sync.dart';
 
@@ -284,6 +285,18 @@ void main() {
         );
       });
     }
+
+    test(
+      '401 to a request without a token is offline, so sync tries again',
+      () async {
+        final error = _dioError(DioExceptionType.badResponse, status: 401);
+        markWithoutToken(error.requestOptions);
+        client.error = error;
+
+        expect(await api.push({}), isA<ApiOffline<PushResponse>>());
+        expect(await api.pull(cursor: 0), isA<ApiOffline<PullPage>>());
+      },
+    );
 
     test('401 is unauthorized', () async {
       client.error = _dioError(DioExceptionType.badResponse, status: 401);

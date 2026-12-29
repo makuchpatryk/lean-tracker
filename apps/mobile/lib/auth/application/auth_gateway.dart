@@ -25,8 +25,8 @@ final class AuthError extends AuthResult {
 /// the account has one, otherwise the provider it was created with.
 enum ReauthMethod { password, google, apple }
 
-/// What the app needs from the identity service. Declared here, implemented in `infrastructure`
-/// (one adapter per provider, picked by `AUTH_PROVIDER`), so use cases and screens never see the SDK.
+/// What the app needs to sign in. Declared here, implemented in `infrastructure` over the API's auth routes
+/// (AD22), so use cases and screens know neither the API client nor the auth provider.
 abstract interface class AuthGateway {
   /// Every change of [AuthStatus], after the first restored session.
   Stream<AuthStatus> get status;
@@ -36,7 +36,8 @@ abstract interface class AuthGateway {
   /// The signed-in user's id, or null when signed out. Scopes the local data to one user (BR-001).
   String? get currentUserId;
 
-  /// The current access token (refreshed by the SDK), or null when signed out.
+  /// The current access token, refreshed when it is about to end. Null when signed out, and when it has
+  /// ended and the API does not answer: then the user stays signed in and the call goes without a token.
   Future<String?> accessToken();
 
   Future<AuthResult> signUp(Email email, Password password);
@@ -57,7 +58,11 @@ abstract interface class AuthGateway {
   /// with the session; [ReauthTimedOut] when that does not happen in time.
   Future<AuthResult> reauthenticateWithProvider(SocialProvider provider);
 
-  /// Fires once when the stored session belongs to a user that no longer exists (deleted on another
-  /// phone, FR-016). The session is already gone when it fires.
+  /// Fires when the session belongs to a user that no longer exists (deleted on another phone, FR-016). The
+  /// listener wipes the data of the user and signs out; until then [currentUserId] stays.
   Stream<void> get accountGone;
+
+  /// Why a link from an email or the browser did not sign the user in, when no call waits for it. The session
+  /// is not changed by it.
+  Stream<AuthFailure> get linkFailures;
 }

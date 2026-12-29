@@ -29,5 +29,10 @@ const _$ErrorCodeEnumMap = {
   ErrorCode.rateLimited: 'RATE_LIMITED',
   ErrorCode.reauthRequired: 'REAUTH_REQUIRED',
   ErrorCode.serviceUnavailable: 'SERVICE_UNAVAILABLE',
+  ErrorCode.wrongCredentials: 'WRONG_CREDENTIALS',
+  ErrorCode.emailNotConfirmed: 'EMAIL_NOT_CONFIRMED',
+  ErrorCode.emailAlreadyRegistered: 'EMAIL_ALREADY_REGISTERED',
+  ErrorCode.authCodeInvalid: 'AUTH_CODE_INVALID',
+  ErrorCode.authUnavailable: 'AUTH_UNAVAILABLE',
   ErrorCode.$unknown: r'$unknown',
 };
