@@ -37,7 +37,7 @@ gen: gen-go gen-dart
 lint: lint-go lint-dart
 test: test-go test-dart
 
-# Quick loop: `make test-dart T=test/diary` or `make test-go T=./internal/settings/...` runs one package.
+# Quick loop: `make test-dart T=test/diary` or `make test-go T=./modules/settings/...` runs one package.
 # T is relative to the app (apps/mobile for Dart, apps/api for Go); empty means everything.
 #
 # `make -j2 check` runs Go and Flutter side by side. Go lint and tests share no state with Flutter.
@@ -67,7 +67,7 @@ vuln:
 	docker run --rm -v $(CURDIR)/apps/mobile/pubspec.lock:/pubspec.lock:ro $(OSV_SCANNER_IMAGE) scan source --lockfile /pubspec.lock
 
 gen-go:
-	$(GO_RUN) $(GO_IMAGE) go generate ./internal/gen/...
+	$(GO_RUN) $(GO_IMAGE) go generate ./gen/...
 
 gen-dart:
 	$(FLUTTER_RUN) 'flutter pub get && flutter gen-l10n && dart run swagger_parser && dart run build_runner build --delete-conflicting-outputs && dart run drift_dev schema generate drift_schemas test/app/generated_migrations $(FLUTTER_FIX)'

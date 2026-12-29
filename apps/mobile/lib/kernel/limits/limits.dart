@@ -1,4 +1,4 @@
-/// Rule values the app enforces. The goal and product ranges are mirrored from the API (apps/api/internal/kernel/limits)
+/// Rule values the app enforces. The goal and product ranges are mirrored from the API (apps/api/kernel/limits)
 /// and held equal to `openapi.yaml` by test/kernel/limits_contract_test.dart (ARCHITECTURE AD6).
 abstract final class Limits {
   /// Daily energy goal in kcal (BR-003).
