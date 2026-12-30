@@ -31,7 +31,7 @@ GO_RUN = docker run --rm --user $(UID_GID) -e HOME=/tmp \
 FLUTTER_RUN = docker run --rm -e PUB_CACHE=/work/.cache/pub -v $(CURDIR):/work -v $(CURDIR)/.cache/dartserver:/root/.dartServer -w /work/apps/mobile $(FLUTTER_IMAGE) sh -c
 FLUTTER_FIX = ; status=$$?; chown -R $(UID_GID) /work/apps/mobile /work/.cache/pub /root/.dartServer; exit $$status
 
-.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart types test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan vuln db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start
+.PHONY: mobile-env phone gen gen-go gen-dart schema-dump lint lint-go lint-dart types test test-go test-dart check check-go check-dart test-fast auth-keys service-role-key up down db-migrate db-reset test-go-db run-api sync-contract check-contract secret-scan vuln db-migrate-remote test-migrate-remote test-portable-schema load-barcode cold-start gcp-observability
 
 gen: gen-go gen-dart
 lint: lint-go lint-dart
@@ -151,6 +151,11 @@ load-barcode:
 
 cold-start:
 	docker run --rm -e API_BASE_URL -e IDLE_WAIT_SECONDS -v $(CURDIR)/scripts:/scripts:ro --entrypoint sh $(CURL_IMAGE) /scripts/cold-start.sh
+
+# Logs and alerts of the hosted API (AD23): the owner runs it with their own gcloud login, so it is not in Docker. Needs
+# GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_SERVICE and ALERT_EMAIL in the environment; see deploy.md. Safe to repeat.
+gcp-observability:
+	sh scripts/gcp-observability.sh
 
 # Local data is disposable: drop the volumes, migrate an empty Postgres, then start the auth stack (it runs after our migrations).
 db-reset:

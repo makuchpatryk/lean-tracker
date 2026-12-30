@@ -68,12 +68,14 @@ The auth names are provider-neutral (`AUTH_*`, AD19); the values below are those
 
 | Name | Example | Used by |
 | --- | --- | --- |
-| `GCP_PROJECT_ID` | `lean-tracker-test` | `deploy-api` |
+| `GCP_PROJECT_ID` | `lean-tracker-test` | `deploy-api` (also the Cloud Run env: the API names the trace of its log lines with it, AD23) |
 | `GCP_REGION` | `europe-central2` | `deploy-api` (Artifact Registry and Cloud Run) |
 | `GCP_AR_REPOSITORY` | `lean-tracker` | `deploy-api` (Artifact Registry repository name) |
 | `CLOUD_RUN_SERVICE` | `lean-tracker-api` | `deploy-api` |
 | `API_BASE_URL` | `https://lean-tracker-api-xxxx.a.run.app` | `build-mobile` (the URL the app calls; known after the first API deploy) |
 | `OFF_CONTACT` | `owner@example.com` (optional) | `deploy-api` (contact in the User-Agent of the Open Food Facts calls; empty: none) |
+
+`APP_VERSION` is not set in GitHub: `deploy-api` passes the image tag (a commit SHA, on a rollback the one of `image_tag`) to Cloud Run, and every log line of the API carries it as `version`.
 
 `AUTH_URL` and `AUTH_PUBLIC_KEY` are not used any more: the app signs in through the API (AD22). Delete them from GitHub once the first app built after task 17 is installed; the older app has them built in and keeps working against Supabase directly until then.
 
@@ -111,7 +113,7 @@ Migrations are applied by the workflow (`make db-migrate-remote`): do not run SQ
 
 ### 3. Google Cloud
 
-1. Create a project, enable the APIs Cloud Run Admin and Artifact Registry.
+1. Create a project, enable the APIs Cloud Run Admin, Artifact Registry and Cloud Monitoring (step 3c).
 2. Create a Docker repository in Artifact Registry in `GCP_REGION` (name = `GCP_AR_REPOSITORY`).
 3. Create a service account for the workflow with only: `Cloud Run Admin`, `Artifact Registry Writer` and `Service Account User` (on the Cloud Run runtime account). Create a JSON key and store it as `GCP_SA_KEY`.
 4. The service allows unauthenticated calls (`--allow-unauthenticated`: the API checks the JWT itself, `/v1/health` is public). If an organization policy forbids public services, relax it for this project.
@@ -125,6 +127,27 @@ The API counts pushes, Open Food Facts calls and sign-in attempts in a shared Re
 2. Copy the `rediss://` connection URL (it holds the password) into the GitHub secret `REDIS_URL`.
 3. Set a monthly budget in the Upstash dashboard, so an attack on the push route costs at most that (20 pushes a minute per account is about 5 USD a month at pay-as-you-go).
 4. If Upstash does not answer, a push is refused with 503 and the phone retries later; a search or scan still answers from own and shared products with `off_unavailable = true`; sign-in with a password works, but sign-up, Google, Apple and the password reset answer 503 until it is back.
+
+### 3c. Logs and alerts
+
+`scripts/gcp-observability.sh` sets up Cloud Logging and Cloud Monitoring (AD23). Run it from the repository with your own `gcloud` login (`gcloud auth login`; an owner or editor of the project). It uses `gcloud beta`, which asks to install that component on the first run.
+
+```sh
+GCP_PROJECT_ID=... GCP_REGION=... CLOUD_RUN_SERVICE=... ALERT_EMAIL=... make gcp-observability
+```
+
+It makes:
+
+- **A log filter.** An exclusion in the sink `_Default`: the request log Cloud Run writes for `/v1/products/` is not stored, because its URL holds the search words and the barcode. The API's own access log still has a line for each of these requests, with the route and no URL. Logs stored before the exclusion stay until their 30 days are over.
+- **An uptime check** of `/v1/health` every 15 minutes, from every checking region. Each call can wake the service up; an outage can be noticed with a delay of over 15 minutes.
+- **Two mail alerts** to `ALERT_EMAIL`: the health check fails in two or more regions, and the API answered at least one 5xx in 5 minutes. Alerts on metrics are announced to be paid from 2027-09-01 (about 0.35 USD a month for the 5xx alert).
+
+Run it **before the first deploy**, so no search is ever logged: it sets the filter and stops with "no service ... yet". Run it again after the deploy for the uptime check and the alerts. It is safe to repeat: it updates what it made before (the uptime check stays as it is). If an alert is refused because its metric does not exist yet, wait 10 minutes and repeat. A new `ALERT_EMAIL` gets its own channel and both alerts move to it; delete the old channel in Cloud Monitoring.
+
+Then check:
+
+- Search for a product in the app. In Logs Explorer `log_id("run.googleapis.com/requests") AND httpRequest.requestUrl:"/v1/products/"` must find nothing newer than the filter. A filter with a mistake fails silently, so do not skip this.
+- Cloud Monitoring -> Alerting -> Notification channels -> send a test notification to the mail channel, and confirm that the mail came.
 
 ### 4. Branch protection
 
@@ -166,6 +189,17 @@ The first deploy with sign-in through the API (AD22) needs this order: set `AUTH
 - **The address of the user.** Call `POST /v1/auth/sign-in` with a made-up `X-Forwarded-For: 1.2.3.4` and look at the Auth logs in Supabase: the address must be yours, not `1.2.3.4`. The API takes the last entry, which Cloud Run appends.
 - **The links.** Sign up, reset the password and sign in with Google and Apple on a phone: the link must come back with both `code` and `state`.
 - **Refresh token reuse.** Authentication -> Sessions: note the reuse interval. A phone that loses the answer of a refresh repeats it with the same token, which works only within that time.
+
+### Reading the logs
+
+Google Cloud Console -> Logs Explorer, resource "Cloud Run Revision". Logs are kept for 30 days.
+
+- **What failed:** `severity>=ERROR`. The access log (`jsonPayload.message="request"`) has `method`, `route`, `status`, `duration_ms`, `user_id` and `version`; a panic has its `stack`.
+- **All lines of one request:** open a line and choose "Show entries for this trace" (field `trace`).
+- **One account:** `jsonPayload.user_id="<uuid>"` (the id in `public.users`). The logs never hold an email.
+- **One route:** `jsonPayload.route="GET /v1/products/search"`.
+
+Locally the same lines are in `docker compose logs api`, with `trace_id` instead of `trace`.
 
 ### Migrations
 
@@ -231,4 +265,4 @@ Nothing in the schema or the modules depends on Supabase (AD19); Supabase is one
 ## What Claude may run
 
 - Allowed: `make` targets that work locally (`gen`, `lint`, `test`, `db-migrate`, `test-go-db`, `test-migrate-remote`, `test-portable-schema`, `secret-scan`, `vuln`), and the scripts above against local services.
-- Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, anything that needs a secret from the list above, and any Open Food Facts import tool against a hosted database.
+- Never: the workflows, `gcloud`, store uploads, `make db-migrate-remote`, `make load-barcode` or `make cold-start` against a hosted environment, `make gcp-observability`, anything that needs a secret from the list above, and any Open Food Facts import tool against a hosted database.

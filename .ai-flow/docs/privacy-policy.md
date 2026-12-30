@@ -27,7 +27,7 @@ The app is a private project of **{{CONTACT_NAME}}**, who decides why and how yo
 | Your own products, favorites and recently used products | To add food quickly | Your phone, and the server for sync. An own product is private unless you mark it as shared; a shared product is visible to other users of the app (name, brand, nutrition values, barcode). |
 | Meal reminder times | To show daily notifications | **Only on your phone.** They are not sent to the server. |
 | Barcode scans | To find a product | The camera image is processed on the phone and is **not stored or sent**. Only the barcode number is sent to the server to look the product up. |
-| Technical data of requests (IP address, time) | To run and protect the service | Logs of the hosting providers (Google Cloud, Supabase) for a limited time |
+| Technical data of requests (IP address, time, which function of the service was called and with what result, your account identifier; not your email) | To run and protect the service and to find errors | Logs of the hosting providers (Google Cloud, Supabase) for a limited time; in Google Cloud up to 30 days |
 | Request counters per account (your account identifier and a count) | To limit how often one account can sync or search, so one account cannot slow the service for the others | Upstash (EU); a counter expires within a minute |
 | Sign-in attempts: your network (IP) address, a hash of your email address and a count | To stop someone from guessing passwords | Upstash (EU); expires within 15 minutes |
 | A started sign-in with Google, Apple or a link from an email: random keys, without your name or email | To make sure that a sign-in link works only on the phone that asked for it | Upstash (EU); deleted when the link is used, at most after 10 minutes |
@@ -42,11 +42,11 @@ The app has **no analytics, no advertising, no tracking and no third-party SDKs 
 
 ### How long we keep it
 
-Until you delete your account. Sign-in tokens live on your phone until you sign out.
+Until you delete your account. Sign-in tokens live on your phone until you sign out. The technical logs of our server, which hold your account identifier, are deleted after at most 30 days; this also applies after you delete your account, so they can outlive it by up to 30 days.
 
 ### Your rights
 
-- **Delete your data:** Settings → Delete account. After you confirm your identity, all your rows on the server and your sign-in account are deleted, and the data on the phone is erased. This cannot be undone.
+- **Delete your data:** Settings → Delete account. After you confirm your identity, all your rows on the server and your sign-in account are deleted, and the data on the phone is erased; only the technical logs stay for up to 30 days (see above). This cannot be undone.
 - **Access, correction, a copy of your data, objection, a complaint** to your data protection authority (in Poland: the President of the Personal Data Protection Office, UODO): write to **{{CONTACT_EMAIL}}**.
 
 ### Changes
@@ -71,7 +71,7 @@ Aplikacja jest prywatnym projektem: **{{CONTACT_NAME}}** decyduje, po co i jak p
 | Własne produkty, ulubione i ostatnio używane | Szybkie dodawanie jedzenia | Telefon oraz serwer (synchronizacja). Własny produkt jest prywatny, dopóki go nie udostępnisz; udostępniony produkt widzą inni użytkownicy aplikacji (nazwa, marka, wartości odżywcze, kod kreskowy). |
 | Godziny przypomnień o posiłkach | Codzienne powiadomienia | **Tylko na telefonie.** Nie są wysyłane na serwer. |
 | Skany kodów kreskowych | Znalezienie produktu | Obraz z kamery jest przetwarzany na telefonie i **nie jest zapisywany ani wysyłany**. Na serwer trafia tylko numer kodu, aby wyszukać produkt. |
-| Dane techniczne żądań (adres IP, czas) | Działanie i ochrona usługi | Logi dostawców hostingu (Google Cloud, Supabase) przez ograniczony czas |
+| Dane techniczne żądań (adres IP, czas, wywołana funkcja usługi i jej wynik, identyfikator Twojego konta; bez adresu e-mail) | Działanie i ochrona usługi oraz szukanie błędów | Logi dostawców hostingu (Google Cloud, Supabase) przez ograniczony czas; w Google Cloud do 30 dni |
 | Liczniki żądań na konto (identyfikator konta i liczba) | Ograniczenie, jak często jedno konto może synchronizować lub wyszukiwać, aby jedno konto nie spowalniało usługi innym | Upstash (UE); licznik wygasa w ciągu minuty |
 | Próby logowania: adres sieciowy (IP), skrót adresu e-mail i liczba prób | Ochrona przed zgadywaniem haseł | Upstash (UE); wygasa w ciągu 15 minut |
 | Rozpoczęte logowanie przez Google, Apple lub link z e-maila: losowe klucze, bez imienia i adresu e-mail | Pewność, że link do logowania zadziała tylko na telefonie, który o niego poprosił | Upstash (UE); usuwane po użyciu linku, najpóźniej po 10 minutach |
@@ -86,11 +86,11 @@ Aplikacja **nie ma analityki, reklam, śledzenia ani zewnętrznych SDK zbierają
 
 ### Jak długo je przechowujemy
 
-Do usunięcia konta. Token logowania jest na telefonie do wylogowania.
+Do usunięcia konta. Token logowania jest na telefonie do wylogowania. Logi techniczne naszego serwera, które zawierają identyfikator Twojego konta, są usuwane najpóźniej po 30 dniach; dotyczy to także usuniętego konta, więc mogą istnieć do 30 dni po jego usunięciu.
 
 ### Twoje prawa
 
-- **Usunięcie danych:** Ustawienia → Usuń konto. Po potwierdzeniu tożsamości usuwane są wszystkie Twoje dane na serwerze i konto logowania, a dane na telefonie są kasowane. Tego nie da się cofnąć.
+- **Usunięcie danych:** Ustawienia → Usuń konto. Po potwierdzeniu tożsamości usuwane są wszystkie Twoje dane na serwerze i konto logowania, a dane na telefonie są kasowane; tylko logi techniczne zostają do 30 dni (patrz wyżej). Tego nie da się cofnąć.
 - **Dostęp, poprawienie, kopia danych, sprzeciw, skarga** do organu ochrony danych (w Polsce: Prezes Urzędu Ochrony Danych Osobowych, UODO): napisz na **{{CONTACT_EMAIL}}**.
 
 ### Zmiany

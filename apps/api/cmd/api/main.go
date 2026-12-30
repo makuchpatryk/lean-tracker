@@ -24,6 +24,7 @@ import (
 	"example.com/lean-tracker/apps/api/platform/database"
 	"example.com/lean-tracker/apps/api/platform/httpapi"
 	"example.com/lean-tracker/apps/api/platform/jwtauth"
+	"example.com/lean-tracker/apps/api/platform/observability"
 	"example.com/lean-tracker/apps/api/platform/ratelimit"
 	"example.com/lean-tracker/apps/api/platform/userregistry"
 )
@@ -31,7 +32,8 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// Before the config is read there is no project id and no version, but a config error must be logged as well.
+	slog.SetDefault(newLogger("", ""))
 	if err := run(os.Getenv); err != nil {
 		slog.Error("api stopped", "error", err)
 		os.Exit(1)
@@ -46,6 +48,7 @@ func run(getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
+	slog.SetDefault(newLogger(cfg.GCPProjectID, cfg.AppVersion))
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -106,4 +109,13 @@ func run(getenv func(string) string) error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+// newLogger writes the logs for Cloud Logging (AD23) to stdout; a known version is on every line.
+func newLogger(gcpProjectID, version string) *slog.Logger {
+	logger := slog.New(observability.NewHandler(os.Stdout, gcpProjectID))
+	if version == "" {
+		return logger
+	}
+	return logger.With("version", version)
 }

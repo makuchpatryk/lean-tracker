@@ -93,11 +93,14 @@ jobs:
           AUTH_ADMIN_KEY: ${{ secrets.AUTH_ADMIN_KEY }}
           AUTH_SECRET_KEY: ${{ secrets.AUTH_SECRET_KEY }}
           OFF_CONTACT: ${{ vars.OFF_CONTACT }}
+          # Logs (AD23): the project names the trace of a request, the version is the image tag (see IMAGE above).
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          APP_VERSION: ${{ inputs.image_tag || github.sha }}
         run: |
           # An env file keeps the values off the command line and handles commas in URLs. GitHub masks the secrets in the log.
           envfile="$RUNNER_TEMP/cloudrun-env.json"
           # An empty value (AUTH_AUDIENCE or OFF_CONTACT not set in GitHub) is left out, so the API uses its default.
-          jq -n 'env | {DATABASE_URL, REDIS_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY, AUTH_SECRET_KEY, OFF_CONTACT} | with_entries(select(.value != ""))' > "$envfile"
+          jq -n 'env | {DATABASE_URL, REDIS_URL, AUTH_PROVIDER, AUTH_JWKS_URL, AUTH_AUDIENCE, AUTH_ADMIN_URL, AUTH_ADMIN_KEY, AUTH_SECRET_KEY, OFF_CONTACT, GCP_PROJECT_ID, APP_VERSION} | with_entries(select(.value != ""))' > "$envfile"
           gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE }}" \
             --image "$IMAGE" \
             --region "${{ vars.GCP_REGION }}" \
