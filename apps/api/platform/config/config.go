@@ -42,6 +42,12 @@ type Config struct {
 	// OFFContact is put into the User-Agent of the calls to Open Food Facts, which asks every client to say
 	// who it is. Optional: empty leaves it out.
 	OFFContact string // OFF_CONTACT, optional
+
+	// GCPProjectID names the trace in the log lines, so Cloud Logging groups the lines of one request (AD23).
+	// Empty (local runs): the lines carry a plain trace_id.
+	GCPProjectID string // GCP_PROJECT_ID, optional
+	// AppVersion is the image tag (a commit SHA); every log line carries it. Empty leaves it out.
+	AppVersion string // APP_VERSION, optional
 }
 
 // Load reads the configuration through getenv. The error names every missing or invalid variable and
@@ -61,6 +67,9 @@ func Load(getenv func(string) string) (Config, error) {
 		AuthSecretKey: getenv("AUTH_SECRET_KEY"),
 
 		OFFContact: getenv("OFF_CONTACT"),
+
+		GCPProjectID: getenv("GCP_PROJECT_ID"),
+		AppVersion:   getenv("APP_VERSION"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = defaultPort

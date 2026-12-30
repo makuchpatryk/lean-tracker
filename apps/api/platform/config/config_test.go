@@ -139,3 +139,14 @@ func TestLoadOFFContactIsOptional(t *testing.T) {
 		t.Fatalf("Load() = contact %q err %v, want the given value", cfg.OFFContact, err)
 	}
 }
+
+func TestLoadProjectAndVersionAreOptional(t *testing.T) {
+	cfg, err := config.Load(env(base(nil)))
+	if err != nil || cfg.GCPProjectID != "" || cfg.AppVersion != "" {
+		t.Fatalf("Load() = project %q version %q err %v, want empty, empty, nil", cfg.GCPProjectID, cfg.AppVersion, err)
+	}
+	cfg, err = config.Load(env(base(map[string]string{"GCP_PROJECT_ID": "my-project", "APP_VERSION": "8574643"})))
+	if err != nil || cfg.GCPProjectID != "my-project" || cfg.AppVersion != "8574643" {
+		t.Fatalf("Load() = project %q version %q err %v, want the given values", cfg.GCPProjectID, cfg.AppVersion, err)
+	}
+}
